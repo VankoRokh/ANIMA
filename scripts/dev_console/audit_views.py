@@ -47,6 +47,8 @@ class AuditViews:
         for text,fn in (('Добавить материал…',self.material_dialog),('Выбрать run / report…',self.choose_run_report),('Импорт spec…',self.import_spec),('Применить JSON draft',self.apply_json),('Подготовить immutable plan…',self.request_prepare)):
             ttk.Button(actions,text=text,command=fn).pack(anchor='w',pady=2)
         ttk.Label(page,text='Материалы / точные reports / bindings / dependencies — JSON draft. Без публикации.',wraplength=500).pack(anchor='w')
+        self.material_summary=tk.StringVar(value='Материалы ещё не выбраны')
+        ttk.Label(page,textvariable=self.material_summary,wraplength=500).pack(anchor='w',pady=6)
         self.editor=app.execution.text(page,height=18);self.editor.configure(state='normal',undo=True)
         self.editor.bind('<<Modified>>',self.editor_changed)
         page=pages['Проверка']
@@ -56,7 +58,9 @@ class AuditViews:
         ttk.Label(page,textvariable=self.permissions,wraplength=500).pack(anchor='w',pady=8)
         self.verification=tk.StringVar(value='Проверка не выполнена')
         ttk.Label(page,textvariable=self.verification,wraplength=500).pack(anchor='w',pady=8)
-        self.raw=app.execution.text(page,height=16)
+        self.raw_payload=''
+        ttk.Button(page,text='Технический JSON ▾',command=self.toggle_raw).pack(anchor='w',pady=5)
+        self.raw=app.execution.text(page,height=16);self.raw.master.pack_forget()
         self.load_spec(self.spec)
 
     def invalidate(self):
@@ -94,6 +98,7 @@ class AuditViews:
         if not isinstance(value,dict) or not isinstance(value.get('snapshots'),dict) or not all(key in value for key in ('package_id','purpose','scope','required_roles','materials','reproduction')):
             raise ValueError('Неверная структура draft spec; требуется A4 spec object')
         self.spec=copy.deepcopy(value);self.loading=True
+        self.material_summary.set('\n'.join(str(m.get('id'))+' — '+str(m.get('role'))+' — '+str(m.get('mode')) for m in value.get('materials',[]))+'\nТочных A3 selections: '+str(len(value.get('report_selections',[]))))
         for key,var in self.fields.items():
             item=value['snapshots'].get(key) if key in ('candidate','implementation','historical','preparation') else value.get(key,'')
             var.set(','.join(item) if isinstance(item,list) else str(item))
@@ -219,9 +224,16 @@ class AuditViews:
             if selection!=self.token():self.app.error('Stale target/settings/permissions');return
             self.task('verify',lambda:api.verify(settings,target,sources,runs),self.verified,True)
     def verified(self,value):
-        result=value['result'];lines=['Target: '+value['target'],'Observation UTC: '+value['utc']]+[f"{key}: {item['status']}" for key,item in result['checks'].items()]
-        lines += ['Authenticity: '+result['Authenticity']['status']+' (независимое подтверждение отсутствует)','Internal integrity: '+result['internal_integrity']['status'],'Overall: '+result['overall'],'External: '+str(result['external']),'Report source checks: '+str(result['report_source_checks']),'Наличие согласованного пакета не означает PASS всех испытаний или разрешение передачи.']
-        self.verification.set('\n'.join(lines));self.app.execution.set_text(self.raw,json.dumps(value,ensure_ascii=False,indent=2));self.last_verification=value
+        result=value['result'];lines=['Последнее наблюдение (не непрерывная проверка)','Target: '+value['target'],'Observation UTC: '+value['utc'],'Разрешения этого наблюдения: sources='+str(len(value['allowed_sources']))+', runs='+str(len(value['allowed_runs']))]+[f"{key}: {item['status']}" for key,item in result['checks'].items()]
+        lines += ['Authenticity: '+result['Authenticity']['status']+' (независимое подтверждение отсутствует)','Internal integrity: '+result['internal_integrity']['status'],'Overall: '+result['overall'],'External: '+('; '.join(item['id']+': '+item['status'] for item in result['external']) or 'нет'),'A3 sources: '+('; '.join(item['id']+': derived='+item['derived_files']+', primary='+item['primary_sources'] for item in result['report_source_checks']) or 'не заявлены'),'Findings: '+('; '.join(finding for dimension in result['checks'].values() for finding in dimension['findings']) or 'нет'),'Наличие согласованного пакета не означает PASS всех испытаний или разрешение передачи.']
+        self.verification.set('\n'.join(lines));self.raw_payload=json.dumps(value,ensure_ascii=False,indent=2)
+        if self.raw.master.winfo_manager():self.app.execution.set_text(self.raw,self.raw_payload)
+        self.last_verification=value
+    def toggle_raw(self):
+        if self.raw.master.winfo_manager():self.raw.master.pack_forget()
+        else:
+            self.raw.master.pack(fill='both',expand=True);self.app.execution.set_text(self.raw,self.raw_payload)
+
     def copy(self,value):self.app.root.clipboard_clear();self.app.root.clipboard_append(value)
     def copy_value(self,key):
         if self.result and self.result.get(key):self.copy(str(self.result[key]))
