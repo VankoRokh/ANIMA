@@ -98,3 +98,16 @@ def test_palette_contrast():
         for foreground,background in (('text','panel'),('text','selected'),('muted','bg')):
             a,b=sorted((luminance(palette[foreground]),luminance(palette[background])))
             assert (b+.05)/(a+.05)>=4.5
+
+
+def test_primary_hover_foreground():
+    run('''
+import tkinter as tk
+from scripts.dev_console.visual import VisualSystem
+root=tk.Tk();v=VisualSystem(root)
+for mode in ('light','dark','graphite'):
+ v.apply(mode)
+ foreground=v.style.lookup('Primary.TButton','foreground',('active',))
+ assert foreground==('#FFFFFF' if mode=='light' else '#14181F')
+root.destroy()
+''')

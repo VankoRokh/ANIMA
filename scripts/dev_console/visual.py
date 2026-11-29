@@ -28,6 +28,7 @@ class VisualSystem:
             self.style.configure('Metric.TLabel',background=p['panel'],foreground=p['text'],font='AnimaTitleFont')
             self.style.configure('Treeview',rowheight=30)
             self.style.configure('Primary.TButton',background=p['accent'],foreground='#14181F' if name!='light' else '#FFFFFF')
+            self.style.map('Primary.TButton',background=[('disabled',p['bg']),('pressed',p['accent']),('active',p['accent'])],foreground=[('disabled',p['muted']),('pressed','#14181F' if name!='light' else '#FFFFFF'),('active','#14181F' if name!='light' else '#FFFFFF')])
             self.style.configure('NavActive.TButton',background=p['selected'],foreground=p['text'])
             self.style.configure('Title.TLabel',font='AnimaTitleFont')
         self.style.theme_use(self.system)

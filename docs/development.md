@@ -1634,3 +1634,12 @@ Popup непосредственно закрывается по FocusOut, в д
 Native unpost/command сохраняет Tcl callback до idle destruction, предыдущее modal
 local grab восстанавливается после вложенного меню. Light fixtures повторяются
 с documented safety budget; результаты отдельных iterations не являются A6.5.
+
+R2 screenshot review: финальная wide Reports показывает все четыре test counters,
+раздельные execution/criterion/validation/source/audit поля; compact History сохраняет
+поиск/таблицу/pagination и vertical scroll к details/actions. Это сознательное
+отклонение от одновременного показа всех controls при 760×540, horizontal scroll
+всего приложения не требуется. На screenshot dialog выявлен недостаточный hover
+contrast Primary button: map исправлен, active/pressed теперь сохраняют accent и
+контрастный foreground; отдельный regression фиксирует это. Снимки после исправления
+должны использоваться вместо ранних visual-9a49277850/visual-522a7cc151 iterations.
