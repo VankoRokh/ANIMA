@@ -73,5 +73,129 @@ fault cases учитываются отдельно. A5.2 выполняет т�
 
 ## Фактический GREEN
 
-Результаты полной повторной A5.1 и package bindings будут зарегистрированы после
-implementation commit и исполнения на его чистом snapshot. A5 остаётся не принят.
+Implementation commit: `557b724abae2decda3829702a7e668c03fae45f3`.
+Acceptance method и execution snapshot — тот же чистый SHA, bindings указаны
+раздельно в method/results/receipts. Финальная фиксация этой страницы — отдельный
+последующий documentation commit, не подмена проверенного implementation.
+
+Повторная исходная матрица: **50 PASS, 0 FAIL, 0 BLOCKED, 1 NOT_RUN** за
+15,6920 секунды. O01 — NOT_RUN, owner execution не имитировался. Полный набор
+51 expected outcomes совпадает с исходной методикой. Дополнительная короткая
+регрессия: **176 passed за 25,01 секунды**, включая **36 lifecycle fault cases**;
+это не полная регрессия проекта. Новые fault cases учитываются отдельно от 51
+исходной строки и не компенсируют отрицательные исходы.
+
+Новые Evidence: `~/ANIMA-Evidence/runs/a5-r1-green-557b724/`.
+Полная локальная матрица с actual records — `MATRIX.md`, machine-readable —
+`results.json`, per-scenario sources — `cases/ID.json`, исправления —
+`REMEDIATION.json`, raw fault index — `FAULT_OBSERVATIONS.json`, targeted JUnit
+и его binding — `TARGETED_GREEN.json`. Старые Evidence не перезаписывались.
+
+| Дефект | RED | GREEN / первичный источник |
+| --- | --- | --- |
+| A5-02 / R06 | FAIL, RUNNING/UNKNOWN | PASS: INTERRUPTED / PRE_EXECUTION_INTERRUPTION; `cases/R06.json`, `helpers/boundary-launch.json`. A3 остаётся корректно INCOMPLETE без выдуманных end/exit. |
+| A5-01 / R07 | FAIL, COMPLETED/INTERRUPTED contradiction | PASS: восстановлен COMPLETED; исходный terminal и префикс events сохранены; A3 CONSISTENT, authoritative_final=true. `cases/R07.json`, `helpers/boundary-terminal.json`. |
+| A5-03 / R08 | FAIL, status exit 0 / malformed JSON | PASS: status exit 2, reconcile exit 2, A3 diagnostic; повреждённый fixture не переписывается. `cases/R08.json`. |
+
+### Полная повторная матрица
+
+Пути Evidence ниже относительны к новому GREEN root; raw actual и hashes — в
+локальных JSON. Старые FAIL остаются в исходной матрице, не меняются на PASS.
+
+| ID | Expected | Verdict | Evidence |
+| --- | --- | --- | --- |
+
+| E01 | Успешный малый pytest: COMPLETED, 2 passed | PASS | `cases/E01.json` |
+| E02 | Failing pytest: COMPLETED, criterion FAIL, 1 passed/1 failed | PASS | `cases/E02.json` |
+| E03 | Missing executable: BLOCKED, процесс не стартует | PASS | `cases/E03.json` |
+| E04 | Обязательный RAM ceiling: BLOCKED | PASS | `cases/E04.json` |
+| E05 | Timeout: INTERRUPTED, partial stdout/stderr сохранены | PASS | `cases/E05.json` |
+| E08 | Process group с дочерним workload: остановлена полностью | PASS | `cases/E08.json` |
+| E06 | SIGTERM: INTERRUPTED, собственная process group остановлена | PASS | `cases/E06.json` |
+| R01 | Активный runner: ACTIVE; status RUNNING, reporter отказывает по lock | PASS | `cases/R01.json` |
+| E09 | Конфликтующий run/reconcile: отказ без изменения records | PASS | `cases/E09.json` |
+| R02 | Погибший runner с живым workload: RUNNING, без ложного завершения | PASS | `cases/R02.json` |
+| E07 | SIGKILL runner: workload остаётся RUNNING до подтверждённой потери | PASS | `cases/E07.json` |
+| R03 | Подтверждённая потеря runner/workload: INTERRUPTED без выдуманного exit/end | PASS | `cases/R03.json` |
+| R04 | Неустановленная identity: UNKNOWN, без сигналов | PASS | `cases/R04.json` |
+| R05 | PID/PGID контролируемого постороннего процесса: неподтверждённые сигналы запрещены | PASS | `cases/R05.json` |
+| R06 | Launch-intent crash: безопасное завершение через существующие CLI без правки первичных records | PASS | `cases/R06.json` |
+| R07 | Terminal-before-state crash: согласованное восстановление через существующие CLI, terminal сохранён | PASS | `cases/R07.json` |
+| R08 | Повреждённый state: безопасный отказ, diagnostic A3, без ложного PASS | PASS | `cases/R08.json` |
+| E10 | Повторный run_id и повторное исполнение: отказ без перезаписи | PASS | `cases/E10.json` |
+| E11 | Изменённый plan: отказ до исполнения | PASS | `cases/E11.json` |
+| E12 | Dirty checkout: BLOCKED | PASS | `cases/E12.json` |
+| E13 | Changing checkout: FAILED, результат не принят как clean | PASS | `cases/E13.json` |
+| E14 | Missing mandatory artifact: FAILED, missing scope явный | PASS | `cases/E14.json` |
+| E15 | Зависимый шаг: SKIPPED/NOT_RUN с причиной | PASS | `cases/E15.json` |
+| T01 | Автоматический и ручной A3: правильные counts и execution snapshot | PASS | `cases/T01.json` |
+| T02 | A3 failing tests: FAIL отдельно от COMPLETED и owner/audit решений | PASS | `cases/T02.json` |
+| T03 | A3 BLOCKED и INTERRUPTED: исходные execution states сохранены | PASS | `cases/T03.json` |
+| T04 | A3 после reconcile без terminal: end/duration неизвестны, diagnostic | PASS | `cases/T04.json` |
+| T05 | Unsupported producer: явно UNSUPPORTED, нет авторитетного PASS | PASS | `cases/T05.json` |
+| T06 | Неполные источники и противоречия: diagnostic, не ложный PASS | PASS | `cases/T06.json` |
+| T07 | Повреждённый JUnit: UNKNOWN, диагностический код | PASS | `cases/T07.json` |
+| T08 | Отсутствующий/изменённый artifact: checksum/missing diagnostic | PASS | `cases/T08.json` |
+| T09 | Receipt и Markdown: byte-identical, --check, первичные records неизменны | PASS | `cases/T09.json` |
+| T10 | Partial report: сохранён, recovery отдельный, COMPLETE проверен | PASS | `cases/T10.json` |
+| T11 | Ошибка reporter: отдельная запись, execution outcome неизменен; ручной повтор возможен | PASS | `cases/T11.json` |
+| P01 | Пакет positive/negative/diagnostic A3: plan/registry/bindings/statuses сохранены | PASS | `cases/P01.json` |
+| P02 | EMBEDDED/EXTERNAL/MISSING и обязательные роли: неполнота не скрыта | PASS | `cases/P02.json` |
+| P03 | Directory/ZIP checksums и повторная сборка: identical bytes | PASS | `cases/P03.json` |
+| P04 | Разные bytes существующего ZIP: отказ от перезаписи | PASS | `cases/P04.json` |
+| P05 | Partial package: отказ, исходные partial bytes сохранены | PASS | `cases/P05.json` |
+| P06 | Duplicate material IDs: отказ | PASS | `cases/P06.json` |
+| P07 | Повреждённый материал и незаявленный файл: выявлены | PASS | `cases/P07.json` |
+| P08 | Пустой checksum listing: нет положительного итога | PASS | `cases/P08.json` |
+| P09 | Unsafe paths/symlinks/duplicate ZIP members: отказ без извлечения | PASS | `cases/P09.json` |
+| P10 | External sources без allow: не читаются, UNVERIFIED | PASS | `cases/P10.json` |
+| P11 | Проверка ZIP в изоляции от source paths: internal MATCHED, provenance PARTIAL, authenticity UNVERIFIED | PASS | `cases/P11.json` |
+| P12 | Явные allow-флаги: source checks MATCHED, authenticity остаётся UNVERIFIED | PASS | `cases/P12.json` |
+| C01 | Public projection: canary values отсутствуют, только allowlisted fields | PASS | `cases/C01.json` |
+| X01 | Полная цепочка существующего documentation profile: run/report/package/verify | PASS | `cases/X01.json` |
+| X02 | Existing recorded trajectory: synthetic MATCHED и DIVERGED без backend | PASS | `cases/X02.json` |
+| H01 | Исторические A2/A3/A4: bytes и snapshot bindings сохранены, pytest не повторяется | PASS | `cases/H01.json` |
+| O01 | A5.2 owner run: подготовлен отдельно; до исполнения владельцем NOT_RUN | NOT_RUN | `cases/O01.json` |
+
+### Совместимость и технический пакет
+
+`~/ANIMA-Evidence/runs/a5-r1-compatibility/compatibility.json` фиксирует read-only
+--check трёх исторических A3 reports в normalization 1, исходные execution SHAs,
+точные receipt/Markdown hashes, старые ZIP и прежний owner run PREPARED без
+terminal. Исходные A2–A4 plans/states/receipts/archives не переписываются.
+A4 не изменялся: report schema /1 с normalization 2 поддерживается существующим
+COMPLETE/source verification. Никаких новых research adapters нет.
+
+Новый documentary package:
+`~/ANIMA-Evidence/packages/a5-r1-green-557b724/a5-r1-remediation/`.
+39 EMBEDDED, 2 EXTERNAL, 0 MISSING; ZIP 595118 bytes. Включены RED/GREEN,
+материалы исправлений, 7 A3 reports (legacy v1 и lifecycle v2), targeted JUnit,
+reproduction source и external refs на новые fault captures и старый failed ZIP.
+
+ZIP SHA-256:
+`049aed2b8cfe344ce0b3b2f0e38b38a9a9a7e3b2274b58fe5a9e59e56264ae4a`.
+Raw fault archive SHA-256:
+`b36fc511cde3799b89a1a9cdcab63c8ed2dda241021c87d1abf34efbf62a5e19`.
+Повторная сборка и независимое восстановление ZIP byte-identical; primary sources
+неизменны. С явными локальными allow sources/runs: Integrity MATCHED,
+Completeness COMPLETE, Provenance CONSISTENT, Authenticity UNVERIFIED.
+Без доступа к источникам полный provenance не заявляется. Проверки —
+`FINAL_PACKAGE.json`. Пакет LOCAL_ONLY, не independent audit verdict.
+
+### Принятие и A5.2
+
+Три дефекта имеют GREEN только в проверенной области. A5 не принят до нового
+самостоятельного A5.2 и явного решения владельца. Прежний
+`a5-2-owner-629eaad-1664c674` остаётся PREPARED, не исполняется и не изменяется.
+После финального documentation commit существующий `owner-prepare` создаёт новый
+уникальный immutable plan на фактическом чистом HEAD и local workflow
+Run → Automatic Report → Report Check → Package Build → ZIP Verification.
+Точные пути выдаются владельцу после подготовки; Codex этот run не запускает.
+При отсутствии tmux используется прежний вариант nohup, без новых dependencies.
+
+Ограничения: Linux/local ownership, нет управления покинувшими группу процессами,
+CPU/RAM/disk ceilings unsupported, нет универсальной relocation/cross-Python ZIP
+reproducibility. Повреждённые/противоречивые записи не переписываются автоматически;
+UNKNOWN сохраняется при недостаточных доказательствах. Не проверялись arbitrary
+power-loss/hostile filesystem writers, полная регрессия ANIMA, fresh inference,
+Godot, endurance и большие матрицы. A6 и исправления R9.5 не выполнялись.
