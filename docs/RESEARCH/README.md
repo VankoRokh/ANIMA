@@ -19,6 +19,7 @@
 
 | Направление | Состояние и главное решение | Читать |
 | --- | --- | --- |
+| O / Runtime Observability | **PROPOSED / NOT_IMPLEMENTED**, O0–O6 не начаты; отдельный Runtime Monitor | [Концепция наблюдения](observability-concept.md) |
 | EXP-009 / Event Retrieval v1 | Контролируемый A/B/C/D; выбран отдельный индекс исходных Events, встроен в базовый релизный read path | [Поиск и происхождение данных](retrieval.md) |
 | Memory Encoding E1–E4 | E1 shadow PASS; E2/E3 — отдельные лабораторные границы; E4 authority/crash/scale только в изолированной лаборатории, production **NO-GO** | [Кодирование и отзыв](memory-encoding.md) |
 | Stage 7 / Semantic Boundary | Frozen read-only `classify_relation/0.1`; deterministic baseline PASS, model residual Inconclusive | [Семантика](semantics.md) |

@@ -15,7 +15,8 @@ A1 принят; A2 реализует локальное исполнение �
 ниже. A3 реализует локальную детерминированную техническую отчётность.
 A4 реализует локальный Audit Package Builder. A5 принят владельцем в проверенной области — [A5.3](TESTING/Infrastructure_A5_3.md).
 A6.0 фиксирует проект Development Console; A6.1 реализует базовую оболочку.
-A6.2–A6.5 **не реализованы**; пользовательский smoke A6.1 пока NOT_RUN.
+A6.2 реализует Execution Management; A6.3–A6.5 **не реализованы**.
+A6.1 принят владельцем в проверенной области; оставшиеся ручные проверки — A6.5.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
 релиза вне scope; независимый аудит не выполняется.
@@ -879,7 +880,7 @@ R9.5, изменение runtime или внешнюю публикацию.
 ### Статус, среда и технология
 
 A6.0 — принятая спецификация. A6.1 реализует Application Shell, описанную ниже;
-A6.2–A6.5 не начаты. Архитектура полного приложения ниже задаёт будущие границы,
+A6.2 реализован в границах ниже; A6.3–A6.5 не начаты. Архитектура полного приложения ниже задаёт будущие границы,
 а не объявляет все его функции реализованными.
 GUI — локальная необязательная оболочка над принятыми A2–A4, вне runtime ANIMA.
 Выбран Tkinter + ttk без сторонних обязательных пакетов. Проверка 29 ноября 2026:
@@ -1163,7 +1164,10 @@ GUI smoke на текущем Tk/x11 desktop — PASS. `git diff --check`,
 проверяет только Python files непосредственно в `scripts/`, не его subpackages).
 Пользовательская проверка ниже остаётся отдельной NOT_RUN.
 
-Пользовательский smoke A6.1 **NOT_RUN до проверки владельцем**:
+Владелец подтвердил открытие A6.1, семь разделов, фактический Git, resizing и
+diagnostics. Следующий checklist сохранён; неподтверждённые copy SHA/refresh,
+keyboard/contrast, settings persistence/Reload/Restore и закрытие остаются
+NOT_RUN для пользовательской A6.5, не превращаются автоматически в PASS:
 
 1. Запустить приложение, проверить заголовок и все семь разделов.
 2. Сверить полный SHA с `git rev-parse HEAD`, проверить copy SHA и refresh.
@@ -1171,6 +1175,133 @@ GUI smoke на текущем Tk/x11 desktop — PASS. `git diff --check`,
 4. В Настройках изменить допустимое значение, Save, закрыть и открыть приложение;
    проверить сохранение, Reload и при необходимости явный Restore defaults.
 5. Проверить корректное закрытие. Не запускать испытания: A6.2 не реализован.
+
+### A6.2 — Execution Management
+
+Entry point прежний: `.venv/bin/python -B -m scripts.dev_console`.
+Работают «Испытания» и «Процессы». `execution.py` — service extension к A6.1,
+`execution_views.py` — Tk views/controller; `app.py` подключает их и доставляет
+DTO через прежний bounded dispatcher. A2–A4 не изменены.
+
+**Каталог:** documentation через существующий `prepare --documentation`, открытие
+зарегистрированного run и импорт Codex JSON через `prepare --plan`. Project checks
+изучен: `bash scripts/check.sh` вызывает `check_project.py`, не производит JUnit
+и не определяет test criterion. Встроенный profile не добавлен. Его можно отдельно
+утвердить как generic plan с UNKNOWN criterion, не как pytest PASS. Другие/full/
+replay/fresh/Godot/endurance scopes — только отдельно согласованные prepared plans;
+в испытаниях A6.2 они не исполняются.
+
+Open и import — отдельные действия. Run должен находиться непосредственно в
+выбранном runs root; для другого root сначала изменить Settings. Open использует
+`runner.load/read_state`, проверяет ID/directory и ничего не пишет. Preview содержит
+полный JSON plan (до 1 MiB), checksum, saved state и provenance mismatches: run/stage,
+repo/SHA/tree, ordered argv/cwd/producers, inputs, timeouts/grace, resources,
+preconditions/artifacts. Подготовка/чтение/validation выполняются в workers.
+Не редактировать argv из GUI и не обходить backend validation подтверждением.
+
+Confirm повторно проверяет PREPARED, checksum и `runner.provenance`; token связан
+с run directory, checksum, Settings value/revision и текущим selection. Изменение
+selection/settings инвалидирует UI token; launch заново проверяет источники.
+Диалог явно указывает checksum/revision и необходимость согласования дорогого scope.
+Runner сохраняет окончательную authority и собственный execution lock; гонка после
+GUI preflight приводит к backend отказу, не автоматическому retry.
+
+Выбранный Python вызывает `-B -m scripts.dev_runner` с cwd выбранного repo.
+Adapter требует совпадения bytes `dev_runner.py`, `dev_report.py`,
+`run_core_acceptance.py` в выбранном checkout и GUI checkout, чтобы read-only APIs
+и CLI не расходились. Это не полная аттестация interpreter/dependencies; CLI errors
+остаются диагностикой. Detached `Popen(start_new_session=True, close_fds=True)`:
+stdin DEVNULL, stdout/stderr в уникальном mode-0600 operation log под
+`$XDG_STATE_HOME/anima-development-console/operations/` или
+`~/.local/state/anima-development-console/operations/`, вне checkout/Evidence.
+GUI-owned pipe нет, worker не ждёт workload. Ответ **DISPATCHED_NOT_ACCEPTED**
+означает только отправку команды. Для acceptance/state пользователь обновляет
+records; немедленный отказ runner виден в operation log через «Подробности».
+GUI не сигналит PID/PGID, не делает retry и не является supervisor.
+
+**Процессы:** при открытии и явном refresh читается одна страница прямых каталогов
+runs root (page_limit; Next/Previous, без полной сортировки/исторических фильтров).
+Порядок filesystem не является хронологией. PREPARED/RUNNING/terminal/negative и
+corrupt entries сохраняются. Таблица показывает ID/stage/SHA/saved state/reporting;
+выбор — UTC, известную duration, последний сохранённый reconciliation observation
+и diagnostics. RUNNING помечен «живость не проверена». Lifecycle v1/v2 читается
+существующими validators; максимум 128 observations на run, затем explicit UNKNOWN.
+Reconcile — только явная кнопка с подтверждением, вызов существующего API под его
+lock. UNKNOWN/lock conflict не обходятся heuristics или сигналами.
+
+A3 исполняется самим runner. Reporting отображает ABSENT, REPORTING_ERROR,
+PARTIAL_OR_UNKNOWN, DIAGNOSTIC_REPORT либо READY_DERIVED_ONLY; SOURCES_UNCHECKED.
+Проверка COMPLETE/file sizes/hashes и связанного run ID ограничена 32 отчётами;
+она **не** проверяет всю source provenance и не утверждает test PASS. Receipts не
+нормализуются повторно, A4 автоматически не запускается. Полный report explorer,
+`dev_report --check`, counts и historical filters остаются A6.3.
+
+**Логи:** только зарегистрированные step IDs и stdout/stderr через `runner.safe`;
+никаких произвольных относительных paths/symlinks и non-regular files. Worker читает
+до log_initial_bytes, view хранит максимум log_limit_bytes. Есть step/stream,
+manual refresh, opt-in Live tail (1 s), Pause, copy доступного текста и отметка
+bounded/truncation. При изменении inode/size/mtime cursor сбрасывается на tail;
+изменение при неизменных metadata не гарантируется обнаружить. Это окно, не
+доказательство полноты лога. Tail скрытого раздела не читает файлы; чтение/DTO
+bounded, Tk обновляется только main thread. Пагинация/log limits берутся из settings.
+
+**Проверки:** synthetic fixtures в `tests/test_dev_console_execution.py`, A6.1
+regression, релевантные runner/report tests и `--smoke`. Detached test запускает
+настоящий Tk GUI subprocess, вызывает тот же ExecutionViews→worker→service launch,
+наблюдает start marker, завершает GUI process до finish marker, затем получает
+COMPLETED, stdout start/end и автоматический A3 COMPLETE; новый GUI process читает
+persistent rows без старых Popen objects. Это автоматический synthetic test, не
+пользовательская приёмка. Наблюдение и копия новых records сохраняются при явном
+`ANIMA_CONSOLE_ACCEPTANCE_ROOT` (новый отсутствующий directory). Первичная совмещённая проверка: 148 PASS за 20,58 s (A6.2/A6.1/A2/A3/docs);
+после уточнения size/schema guards — 77 PASS за 11,10 s (A6.2/A6.1/docs).
+Detached observation: `~/ANIMA-Evidence/development-sources/A6.2/detached-a8d03ea9e7d1/`.
+Исторические runs не изменяются. Все GUI Python modules дополнительно проходят AST parsing;
+до A6.5 рекомендуется отдельно согласовать замену scripts/*.py на рекурсивную
+область стандартного project check. Сам check сейчас не расширяется.
+
+**Пользовательская A6.2 проверка — NOT_RUN:**
+
+1. Выбрать documentation, «Подготовить», проверить clean SHA/tree/argv и checksum.
+2. «Подтвердить и запустить», перейти в Процессы, обновить saved state.
+3. Выбрать run/step/stdout, проверить manual refresh/Live tail/Pause, затем terminal
+   state и отдельный reporting indicator. Ошибка не означает PASS.
+4. Для закрытия во время исполнения использовать отдельно подготовленный безопасный
+   synthetic plan; закрыть GUI после start marker, открыть снова, обновить список
+   и получить фактический результат. Documentation может закончиться до закрытия.
+5. Не запускать дорогостоящие prepared plans ради smoke. Cancel отсутствует.
+
+Для A6.5 сохранены визуальные предложения: структурированный dashboard вместо
+большого text block, группировка settings, согласованный русский UI, необязательная
+нейтральная dark theme после contrast/focus/resize проверки. Redesign сейчас нет.
+
+### Предложение cancel contract — NOT_IMPLEMENTED
+
+Отдельно согласовать versioned cooperative request, не внешние сигналы из GUI.
+Runner после получения execution lock создаёт новую incarnation nonce, привязанную
+к run ID/plan checksum и host/boot/process start identity. Endpoint живёт в отдельном
+локальном control root, не переписывает historical plans. Клиент атомарно публикует
+request UUID с этой binding под отдельным request lock; execution lock не нужен.
+Runner читает запрос в controlled wait loop, сверяет incarnation/binding и принимает
+его через существующую TERM/grace/KILL логику. Сам GUI не устанавливает ownership.
+
+До публикации endpoint — NOT_READY, запрос не откладывается для будущего runner.
+Повторный request UUID получает прежний acknowledgement; разные запросы не приводят
+к повторному termination. Terminal/closing endpoint даёт ALREADY_TERMINAL/TOO_LATE;
+запрос старой incarnation никогда не применяется к новому процессу. Потерянный или
+неподтверждённый runner — UNKNOWN, без сигнала и без автоматического restart;
+владелец отдельно вызывает reconcile. Это trusted local protocol, не sandbox/auth.
+
+Acknowledgement/outcome и границы принятия должны стать durable records, не менять
+известные exit codes/outcomes и не скрывать partial Evidence. Потребуются новая
+protocol extension и проверка влияния на A3 inventory/normalization; старые canonical
+v1/v2 receipts остаются неизменными, при изменённой normalization — новая версия.
+Fault tests: before/after endpoint/request/acceptance, concurrent requests, stale
+nonce, runner death, terminal race, busy execution lock, malformed request, unknown/
+foreign identity, сохранность partial logs и повторный reconcile. Реализация требует
+отдельного задания; A6.2 cancel API и кнопка отмены отсутствуют.
+
+[Runtime Observability](RESEARCH/observability-concept.md) зарегистрирована отдельно
+как PROPOSED / NOT_IMPLEMENTED, O0–O6 не начаты; это не функция Development Console.
 
 ### A6.1–A6.5: этапы и границы реализации
 

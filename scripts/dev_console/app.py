@@ -82,6 +82,8 @@ class Console:
                 ttk.Label(view, text=FUTURE[section], wraplength=650, justify='left').pack(anchor='w')
         self._build_overview()
         self._build_settings()
+        from .execution_views import ExecutionViews
+        self.execution = ExecutionViews(self)
         bottom = ttk.Frame(root, padding=8)
         bottom.grid(row=2, column=0, sticky='ew')
         bottom.columnconfigure(0, weight=1)
@@ -113,7 +115,7 @@ class Console:
         self.copy_button = ttk.Button(actions, text='Копировать полный SHA', command=self.copy_sha, state='disabled')
         self.copy_button.pack(side='left', padx=4)
         ttk.Label(view, text='A5 ACCEPTED_SCOPED — документированное решение владельца, '
-                  'не гарантия текущего checkout. Испытания из GUI в A6.1 не запускаются.',
+                  'не гарантия текущего checkout. Запуск требует отдельного подтверждения immutable plan.',
                   wraplength=650).pack(anchor='w', pady=8)
 
     def _build_settings(self):
@@ -175,6 +177,8 @@ class Console:
     def show(self, name):
         self.views[name].tkraise()
         self.current_section = name
+        if name == 'Процессы' and hasattr(self, 'execution'):
+            self.execution.refresh()
 
     def choose_path(self, key):
         value = (filedialog.askopenfilename(parent=self.root, title='Python executable')
@@ -237,6 +241,7 @@ class Console:
         self.copy_button.state(['disabled'])
         self.header.set('Repository: обновление после изменения settings…')
         self._populate_settings()
+        self.execution.reset()
         theme = settings.theme
         if theme != 'system' and theme not in self.style.theme_names():
             self.error(f'Theme {theme} недоступна; используется system.')
@@ -296,6 +301,9 @@ class Console:
                 self.settings_busy = False
                 for button in self.settings_buttons:
                     button.state(['!disabled'])
+            if result.key.startswith('execution:'):
+                self.execution.deliver(result)
+                continue
             if result.state == 'FAILED':
                 self.error(f'FAILED #{result.operation_id}: {result.error}', result.details)
                 if result.key == 'settings':
