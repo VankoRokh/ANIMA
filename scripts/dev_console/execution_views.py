@@ -3,6 +3,7 @@ import json
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from . import execution as api
+from .presentation import run_summary, plan_summary
 
 
 class ExecutionViews:
@@ -35,7 +36,11 @@ class ExecutionViews:
         ttk.Button(actions, text='Открыть run', command=self.open_run).pack(side='left', padx=3)
         ttk.Button(actions, text='Импорт JSON', command=self.import_plan).pack(side='left', padx=3)
         ttk.Button(actions, text='Обновить preview', command=lambda: self.open(self.selected['directory']) if self.selected else None).pack(side='left')
-        self.preview = self.text(tests)
+        notebook = ttk.Notebook(tests); notebook.pack(fill='both', expand=True)
+        main = ttk.Frame(notebook); technical = ttk.Frame(notebook)
+        notebook.add(main, text='План и команды'); notebook.add(technical, text='Технические данные')
+        self.plan_main = self.text(main)
+        self.preview = self.text(technical)
         ttk.Button(tests, text='Подтвердить и запустить…', command=self.confirm).pack(anchor='w', pady=8)
         ttk.Label(tests, text='Plan только для чтения. Импорт не запускает workload. Дорогой scope требует отдельного согласования.', wraplength=650).pack(anchor='w')
         toolbar = ttk.Frame(processes)
@@ -160,6 +165,7 @@ class ExecutionViews:
 
     def show_plan(self, value):
         self.selected = value
+        self.set_text(self.plan_main, plan_summary(value))
         self.set_text(self.preview, json.dumps(value, ensure_ascii=False, indent=2))
 
     def confirm(self):
@@ -188,6 +194,9 @@ class ExecutionViews:
             if offset != self.offset:
                 return
             self.rows, more = value
+            observed = getattr(self, 'last_observed', {})
+            if observed:
+                self.rows = [dict(row, **observed) if row['directory'] == observed['directory'] else row for row in self.rows]
             chosen = self.process_directory
             self.table.delete(*self.table.get_children())
             for index, row in enumerate(self.rows):
@@ -208,7 +217,8 @@ class ExecutionViews:
         if not selected:
             return
         row = self.rows[int(selected[0])]
-        self.process_details.set(json.dumps(row, ensure_ascii=False)[:8192])
+        if row['directory'] == self.process_directory and getattr(self, 'last_observed', {}): row = self.last_observed
+        self.process_details.set(run_summary(row))
         if row['directory'] != self.process_directory or self.process_selected is None:
             self.select_process(row['directory'])
 
@@ -255,10 +265,17 @@ class ExecutionViews:
         settings, directory = self.app.settings, self.process_directory
         def display(value):
             self.process_selected['state']['status'] = value['status']
-            self.process_details.set(json.dumps(value, ensure_ascii=False)[:8192])
-            self.last_observed = value
+            self.apply_observation(value)
             if directory in self.operation_logs and value['status'] == 'PREPARED': self.show_operation()
         self.task('selected-status', lambda: api.observe(settings, directory), display, self.context_token())
+
+    def apply_observation(self, value):
+        self.last_observed = value
+        for index, row in enumerate(self.rows):
+            if row['directory'] == value['directory']:
+                row.update(value)
+                self.table.item(str(index), values=(row['run_id'], row['stage'], row['sha'][:12], row['status'], row['reporting']))
+        self.process_details.set(run_summary(value))
 
     def watch(self):
         if self.app.closed: return

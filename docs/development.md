@@ -1388,3 +1388,18 @@ paths. Проверки и границы выше адресуют их без 
 documentation-only catalogue, cancel disabled, локальные XDG настройки. Задание A6.1 согласовано владельцем; перед расширением A6.2 — требуемые дополнительные
 профили и безопасный cancel contract. Выбор альтернативного toolkit/обязательной
 тёмной темы или внешней публикации потребует отдельного решения, не автоматизации.
+
+### A6.3a — UX foundation
+
+Три уровня: основное состояние/действия, расширенные причины/метрики и технические
+JSON/checksum/paths/logs. Dashboard заменяет основной JSON overview, plan summary
+сохраняет полный argv и отдельный immutable JSON. Settings получают смысловые
+категории и русские action labels, schema не меняется.
+
+Расхождение строки PREPARED/ABSENT и details COMPLETED/READY воспроизводится из
+исходного controller: `update_selected` обновлял только details, тогда как rows и
+Treeview оставались от последнего list refresh. Это подтверждённая причина в коде;
+точное расписание операций на пользовательском скриншоте не сохранено. Теперь
+единый observation обновляет matching row, модель и details; поздний list refresh
+для выбранного run использует тот же selected observation. Регрессия проверяет
+одинаковые execution/reporting значения. Primary records не изменяются.

@@ -102,8 +102,17 @@ class Console:
         view = self.views['Обзор']
         ttk.Label(view, text='Обзор проекта', font='TkHeadingFont').pack(anchor='w', pady=8)
         ttk.Label(view, textvariable=self.settings_warning, wraplength=650).pack(anchor='w', pady=4)
-        text_frame = ttk.Frame(view)
-        text_frame.pack(fill='both', expand=True)
+        notebook = ttk.Notebook(view); notebook.pack(fill='both', expand=True)
+        dashboard = ttk.Frame(notebook, padding=12); text_frame = ttk.Frame(notebook)
+        notebook.add(dashboard, text='Состояние проекта'); notebook.add(text_frame, text='Технические данные')
+        self.dashboard = {}
+        for title in ('Repository и Git', 'Рабочая среда', 'Хранилища', 'Результаты'):
+            group = ttk.LabelFrame(dashboard, text=title, padding=8); group.pack(fill='x', pady=5)
+            variable = tk.StringVar(value='Сведения ещё не получены')
+            self.dashboard[title] = variable
+            ttk.Label(group, textvariable=variable, wraplength=700).pack(anchor='w')
+        ttk.Button(dashboard, text='Подготовить испытание', command=lambda:self.show('Испытания')).pack(anchor='w', pady=5)
+        ttk.Button(dashboard, text='История и отчёты', command=lambda:self.show('История')).pack(anchor='w', pady=5)
         self.overview_text = tk.Text(text_frame, height=17, wrap='word', state='disabled', takefocus=True)
         scroll = ttk.Scrollbar(text_frame, command=self.overview_text.yview)
         self.overview_text.configure(yscrollcommand=scroll.set)
@@ -137,7 +146,13 @@ class Console:
         ttk.Label(view, text='Локальные настройки', font='TkHeadingFont').grid(row=0, column=0, columnspan=3, sticky='w', pady=8)
         ttk.Label(view, text=str(self.settings_path), wraplength=650).grid(row=1, column=0, columnspan=3, sticky='w', pady=6)
         self.fields = {}
-        for row, (key, label) in enumerate(LABELS.items(), start=2):
+        current_group = None
+        for index, (key, label) in enumerate(LABELS.items()):
+            category = 'Рабочая среда' if key in ('repository_path','python_executable') else 'Хранилища' if key.endswith('_root') else 'Внешний вид' if key in ('theme','font_scale') else 'Ограничения отображения'
+            row = 2 + index * 2
+            ttk.Separator(view).grid(row=row, column=0, columnspan=3, sticky='ew')
+            label = category + ' — ' + label
+            row += 1
             ttk.Label(view, text=label).grid(row=row, column=0, sticky='w', padx=4, pady=4)
             variable = tk.StringVar()
             self.fields[key] = variable
@@ -151,15 +166,15 @@ class Console:
             if key.endswith('_path') or key.endswith('_root') or key == 'python_executable':
                 ttk.Button(view, text='Выбрать…', command=lambda name=key: self.choose_path(name)).grid(row=row, column=2, padx=4)
         actions = ttk.Frame(view)
-        actions.grid(row=12, column=0, columnspan=3, sticky='w', pady=12)
+        actions.grid(row=24, column=0, columnspan=3, sticky='w', pady=12)
         self.settings_buttons = []
-        for text, action in (('Save', 'save'), ('Reload', 'load'), ('Restore defaults', 'restore')):
+        for text, action in (('Сохранить', 'save'), ('Перечитать', 'load'), ('Восстановить defaults', 'restore')):
             button = ttk.Button(actions, text=text, command=lambda mode=action: self._settings_task(mode))
             button.pack(side='left', padx=4)
             self.settings_buttons.append(button)
-        ttk.Label(view, textvariable=self.settings_warning, wraplength=650).grid(row=14, column=0, columnspan=3, sticky='w', pady=6)
+        ttk.Label(view, textvariable=self.settings_warning, wraplength=650).grid(row=26, column=0, columnspan=3, sticky='w', pady=6)
         ttk.Label(view, text='Save применяет настройки. Restore defaults сохраняет исходный файл в backup. '
-                  'Выбор пути не создаёт каталоги Evidence.', wraplength=650).grid(row=13, column=0, columnspan=3, sticky='w')
+                  'Выбор пути не создаёт каталоги Evidence.', wraplength=650).grid(row=25, column=0, columnspan=3, sticky='w')
         def bind_focus(parent):
             for child in parent.winfo_children():
                 child.bind('<FocusIn>', lambda event: self._reveal_setting(event.widget))
@@ -262,6 +277,12 @@ class Console:
 
     def _render_overview(self, value):
         self.overview_count += 1
+        git_value = value['git']
+        self.dashboard['Repository и Git'].set(f'{git_value.repository}\n{git_value.branch} | {git_value.sha} | {git_value.status}' if git_value else 'UNKNOWN: ' + str(value['git_error']))
+        paths = value.get('paths') or {}
+        self.dashboard['Рабочая среда'].set(str(paths.get('python', 'UNKNOWN')) + '\n' + str(self.gui_environment))
+        self.dashboard['Хранилища'].set('\n'.join(f'{key}: {item["status"]}' for key,item in paths.items() if key != 'python'))
+        self.dashboard['Результаты'].set('Последние доступные результаты — в Истории (ограниченный индекс). Глобальные показатели не вычисляются.')
         lines = [f'{key}: {value}' for key, value in self.gui_environment.items()]
         git = value['git']
         if git:
