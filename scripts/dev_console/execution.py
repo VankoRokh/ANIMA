@@ -72,11 +72,18 @@ def preview(settings, directory):
     state = state_record(base)
     mismatches = []
     if Path(plan['snapshot']['repo']).resolve() != Path(settings.repository_path).resolve():
-        mismatches.append('Repository отличается от settings')
+        mismatches.append('repository mismatch: выбран другой repository')
     try:
         runner.provenance(plan)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
-        mismatches.append(str(exc))
+        detail = str(exc)
+        try:
+            actual = json.loads(detail.split('Checkout mismatch/dirty: ', 1)[1])
+            if actual['status']: mismatches.append('dirty checkout: ' + actual['status'])
+            if any(actual[k] != plan['snapshot'][k] for k in ('sha', 'tree')): mismatches.append('snapshot mismatch: SHA/tree')
+            if actual['repo'] != plan['snapshot']['repo']: mismatches.append('repository mismatch: actual root')
+        except (ValueError, KeyError, IndexError):
+            mismatches.append('snapshot validation unavailable: ' + detail)
     return {'directory': str(base), 'plan': plan, 'checksum': runner.digest(base / 'plan.json'),
             'state': state, 'mismatches': mismatches}
 
@@ -89,19 +96,27 @@ class Confirmation:
     settings: str
 
 
+def checked(settings, directory, checksum):
+    try:
+        current = preview(settings, directory)
+    except (ValueError, OSError, KeyError) as exc:
+        raise ServiceError('invalid plan/state: ' + str(exc)) from exc
+    reasons = list(current['mismatches'])
+    if current['checksum'] != checksum: reasons.append('checksum changed')
+    if current['state']['status'] != 'PREPARED': reasons.append('state is not PREPARED: ' + current['state']['status'])
+    if reasons: raise ServiceError('; '.join(reasons) + '; Обновите preview.')
+    return current
+
+
 def confirm(settings, selected, revision):
-    current = preview(settings, selected['directory'])
-    if current['checksum'] != selected['checksum'] or current['state']['status'] != 'PREPARED' or current['mismatches']:
-        raise ServiceError('Подтверждение недопустимо: plan/state/checkout изменился.')
+    current = checked(settings, selected['directory'], selected['checksum'])
     return Confirmation(current['directory'], current['checksum'], revision, repr(settings))
 
 
 def launch(settings, token, revision, operation_root=None):
     if token.revision != revision or token.settings != repr(settings):
-        raise ServiceError('Устаревшее подтверждение settings revision.')
-    current = preview(settings, token.directory)
-    if current['checksum'] != token.checksum or current['state']['status'] != 'PREPARED' or current['mismatches']:
-        raise ServiceError('Подтверждение устарело: run/plan/checkout mismatch.')
+        raise ServiceError('settings revision changed; обновите preview.')
+    current = checked(settings, token.directory, token.checksum)
     argv, repo = cli(settings, ['run', token.directory])
     # Только local diagnostics, не primary run. Каждый startup имеет уникальную identity.
     xdg = os.environ.get('XDG_STATE_HOME', '')
@@ -186,9 +201,14 @@ def list_runs(settings, offset=0):
                 more = True
                 break
             base = Path(entry.path).absolute()
+            aggregate = not any((base / n).exists() for n in ('plan.json', 'plan.sha256', 'state.json', 'lifecycle.json')) and all((base / n).is_file() for n in ('method.json', 'method.sha256', 'results.json'))
             row = {'directory': str(base), 'run_id': entry.name, 'status': 'UNKNOWN', 'stage': '?',
                    'sha': '?', 'reporting': 'UNKNOWN', 'observation': 'Живость не проверена', 'utc': '?', 'duration': None, 'diagnostic': ''}
             try:
+                if aggregate:
+                    row.update(status='NON_RUN_AGGREGATE', diagnostic='Acceptance aggregate: method/checksum/results, без A2 records')
+                    rows.append(row)
+                    continue
                 base_path(settings, base)
                 plan = load_plan(base)
                 state = state_record(base)
@@ -237,3 +257,31 @@ def log_chunk(settings, directory, step_id, stream, cursor=None):
         end = start + len(data)
     return {'data': data, 'reset': reset, 'truncated': start > 0 or end < stat.st_size,
             'cursor': {'identity': identity, 'offset': end, 'mtime': stat.st_mtime_ns}}
+
+
+def observe(settings, directory):
+    base = base_path(settings, directory)
+    plan = load_plan(base)
+    saved = state_record(base)
+    value = {'directory': str(base), 'run_id': plan['run_id'], 'stage': plan['stage'],
+             'sha': plan['snapshot']['sha'], 'status': saved['status'], 'utc': saved['utc'],
+             'reporting': reporting(base), 'observation': 'Живость не проверена', 'diagnostic': ''}
+    folder = runner.safe(base, 'reconciliation')
+    latest = None
+    for index, path in enumerate(folder.iterdir()):
+        if index >= 128:
+            value['observation'] = 'UNKNOWN: observation limit'; break
+        record = read(base, 'reconciliation/' + path.name)
+        if latest is None or record.get('observed_utc', '') > latest.get('observed_utc', ''): latest = record
+    else:
+        if latest: value['observation'] = latest
+    terminal = runner.safe(base, 'terminal.json')
+    value['duration'] = read(base, 'terminal.json').get('duration') if terminal.exists() else None
+    return value
+
+
+def operation_log(path):
+    # Path выдаётся только собственным launch DTO, не из manifest/пользовательского поля.
+    with Path(path).open('rb') as stream:
+        stream.seek(0, 2); size = stream.tell(); stream.seek(max(0, size - 8192))
+        return stream.read(8192).decode('utf-8', errors='replace')

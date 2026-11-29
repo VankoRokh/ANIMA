@@ -1274,6 +1274,61 @@ Detached observation: `~/ANIMA-Evidence/development-sources/A6.2/detached-a8d03e
 большого text block, группировка settings, согласованный русский UI, необязательная
 нейтральная dark theme после contrast/focus/resize проверки. Redesign сейчас нет.
 
+### A6.2-R1 — уточнения Execution Management
+
+Baseline `ea137722aab820b5b6d1a46623f4cc07e4a92087`: финальные 149 PASS за
+20,64 s, GUI smoke и автоматический detached test PASS. Владелец выполнил GUI runs:
+
+| Run | Сохранённый результат |
+| --- | --- |
+| `docs-cc2f63fa8fee4a47be9d98edca87b5eb` | COMPLETED, 27 passed / 7,06 s, JUnit 3489 bytes |
+| `a6-2-owner-synthetic-ea13772-59d726` | COMPLETED, START/progress 1–20/FINISHED, owner-finish.txt 9 bytes |
+
+Records прочитаны без повторного исполнения. Закрытие GUI **владельцем до конца
+workload не подтверждено**; COMPLETED этого не доказывает. Автоматизированное
+доказательство detached execution отдельно сохраняет свой статус. Первоначальная
+причина сообщения «plan/state/checkout изменился» UNKNOWN: сохранённого контекста
+UI отказа нет, успешные поздние runs не восстанавливают его. Это ограничение не
+обходится предположением о dirty checkout или неверном выборе.
+
+R1 подтвердил общий selection как дефект: строка Processes раньше заменяла plan
+Tests. Теперь Tests и Processes имеют разные objects/revisions; stale callbacks
+отбрасываются, новый выбор сначала инвалидирует старый объект, даже при ошибке
+загрузки. Reconcile указывает Run ID/directory и привязан к process selection;
+launch — к test selection/checksum/settings revision. Preview можно явно обновить.
+Confirmation различает checksum changed, state is not PREPARED, repository/snapshot
+mismatch, dirty checkout, invalid plan/state и settings/selection change. Все A2
+validators и окончательная backend authority сохраняются.
+
+Таблица получила vertical/horizontal scrollbars и resizable vertical panes для
+таблицы/details/logs. Полные ID/status доступны в details, загруженное количество
+и доступность страниц показаны явно. Refresh сохраняет выбранную directory.
+После dispatch GUI переходит в Processes и выбирает именно отправленный run вне
+зависимости от страницы; selection закреплён отдельно от page membership.
+DISPATCHED_NOT_ACCEPTED не равен RUNNING; operation log доступен отдельной кнопкой.
+Если saved state остаётся PREPARED, показывается доступный startup log, а не
+утверждение об активном workload. Startup logs текущего сеанса известны GUI;
+после перезапуска они остаются локальными XDG files, автоматической привязки нет.
+
+Selected run обновляется отдельно от списка каждые 1,5 s только в Processes,
+не более 40 попыток до manual refresh/смены selection. Terminal execution с
+ABSENT/partial reporting продолжает ограниченные observations; готовый/diagnostic
+report останавливает ненужный watch. Failed reads также расходуют бюджет.
+Никаких автоматических run retry или reconciliation нет. Saved RUNNING по-прежнему
+не является доказательством живости. Остальные rows обновляются вручную.
+
+Acceptance aggregates с method.json/method.sha256/results.json и без всех A2
+plan/checksum/state/lifecycle markers явно обозначаются NON_RUN_AGGREGATE и остаются
+видимыми. Прочие незарегистрированные/неполные каталоги не скрываются, получают
+UNKNOWN/diagnostics. Это классификация структуры, не проверка integrity aggregate.
+
+Пользовательский R1 checklist (NOT_RUN): открыть A в Tests и B в Processes;
+проверить независимые preview/log/reconcile targets; refresh и сохранение selection;
+растянуть panes и прокрутить таблицу; запустить новый безопасный plan и проверить
+переход к нему, DISPATCHED и operation log; наблюдать terminal/reporting отдельно.
+Не повторять успешно завершённые runs. Полная история/фильтры — A6.3; визуальные
+предложения выше остаются A6.5. A2–A4 и historical Evidence не изменяются.
+
 ### Предложение cancel contract — NOT_IMPLEMENTED
 
 Отдельно согласовать versioned cooperative request, не внешние сигналы из GUI.

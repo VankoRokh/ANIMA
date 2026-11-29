@@ -9,6 +9,11 @@ class ExecutionViews:
     def __init__(self, app):
         self.app = app
         self.selection = 0
+        self.process_revision = 0
+        self.process_selected = None
+        self.process_directory = None
+        self.operation_logs = {}
+        self.watch_count = 0
         self.callbacks = {}
         self.selected = None
         self.rows = []
@@ -29,22 +34,36 @@ class ExecutionViews:
         ttk.Button(actions, text='Подготовить', command=self.prepare).pack(side='left', padx=3)
         ttk.Button(actions, text='Открыть run', command=self.open_run).pack(side='left', padx=3)
         ttk.Button(actions, text='Импорт JSON', command=self.import_plan).pack(side='left', padx=3)
+        ttk.Button(actions, text='Обновить preview', command=lambda: self.open(self.selected['directory']) if self.selected else None).pack(side='left')
         self.preview = self.text(tests)
         ttk.Button(tests, text='Подтвердить и запустить…', command=self.confirm).pack(anchor='w', pady=8)
         ttk.Label(tests, text='Plan только для чтения. Импорт не запускает workload. Дорогой scope требует отдельного согласования.', wraplength=650).pack(anchor='w')
         toolbar = ttk.Frame(processes)
         toolbar.pack(fill='x')
         for title, callback in (('Обновить статус', self.refresh), ('Предыдущие', lambda: self.page(-1)), ('Следующие', lambda: self.page(1)), ('Reconcile…', self.reconcile)):
-            ttk.Button(toolbar, text=title, command=callback).pack(side='left', padx=2)
-        self.table = ttk.Treeview(processes, columns=('run', 'stage', 'sha', 'state', 'report'), show='headings', height=5)
+            button = ttk.Button(toolbar, text=title, command=callback)
+            button.pack(side='left', padx=2)
+            if title == 'Предыдущие': self.previous_button = button
+            if title == 'Следующие': self.next_button = button
+        panes = ttk.Panedwindow(processes, orient='vertical')
+        panes.pack(fill='both', expand=True)
+        table_frame = ttk.Frame(panes)
+        details_frame = ttk.Frame(panes)
+        panes.add(table_frame, weight=1); panes.add(details_frame, weight=2)
+        table_frame.columnconfigure(0, weight=1); table_frame.rowconfigure(0, weight=1)
+        self.table = ttk.Treeview(table_frame, columns=('run', 'stage', 'sha', 'state', 'report'), show='headings', height=5)
         for key, title in zip(('run', 'stage', 'sha', 'state', 'report'), ('Run ID', 'Stage', 'SHA', 'Saved state', 'Reporting')):
             self.table.heading(key, text=title)
             self.table.column(key, width=135, minwidth=60, stretch=True)
-        self.table.pack(fill='x')
+        self.table.grid(row=0, column=0, sticky='nsew')
+        vertical = ttk.Scrollbar(table_frame, command=self.table.yview)
+        horizontal = ttk.Scrollbar(table_frame, orient='horizontal', command=self.table.xview)
+        vertical.grid(row=0, column=1, sticky='ns'); horizontal.grid(row=1, column=0, sticky='ew')
+        self.table.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
         self.table.bind('<<TreeviewSelect>>', self.select_row)
         self.process_details = tk.StringVar(value='Saved RUNNING не означает ACTIVE. Cancel API не реализован.')
-        ttk.Label(processes, textvariable=self.process_details, wraplength=650).pack(anchor='w', pady=4)
-        logs = ttk.Frame(processes)
+        ttk.Label(details_frame, textvariable=self.process_details, wraplength=650).pack(anchor='w', pady=4)
+        logs = ttk.Frame(details_frame)
         logs.pack(fill='x')
         self.step = tk.StringVar()
         self.steps = ttk.Combobox(logs, textvariable=self.step, state='readonly', width=18)
@@ -61,8 +80,10 @@ class ExecutionViews:
         ttk.Checkbutton(logs, text='Pause', variable=self.pause).pack(side='left')
         ttk.Button(logs, text='Копировать', command=self.copy_log).pack(side='left')
         self.log_status = tk.StringVar(value='Лог не выбран; чтение ограничено settings.')
-        ttk.Label(processes, textvariable=self.log_status, wraplength=650).pack(anchor='w')
-        self.log_text = self.text(processes, height=9)
+        ttk.Label(details_frame, textvariable=self.log_status, wraplength=650).pack(anchor='w')
+        self.log_text = self.text(details_frame, height=9)
+        ttk.Button(details_frame, text='Operation log выбранного run', command=self.show_operation).pack(anchor='w')
+        self.app.root.after(1500, self.watch)
 
     def text(self, parent, height=18):
         frame = ttk.Frame(parent)
@@ -90,7 +111,7 @@ class ExecutionViews:
 
     def deliver(self, result):
         callback, selection = self.callbacks.pop(result.operation_id, (None, None))
-        if callback is None or selection is not None and selection != self.selection:
+        if callback is None or (selection is not None and selection != (self.context_token() if isinstance(selection, tuple) else self.selection)):
             return
         if result.state == 'FAILED':
             self.app.error(f'FAILED: {result.error}', result.details)
@@ -98,7 +119,13 @@ class ExecutionViews:
             self.app.status.set(f'SUCCEEDED #{result.operation_id}: операция; не test PASS')
             callback(result.value)
 
+    def context_token(self):
+        return (self.process_revision, self.app.revision)
+
     def reset(self):
+        self.process_revision += 1
+        self.process_selected = None
+        self.process_directory = None
         self.selection += 1
         self.selected = None
         self.callbacks.clear()
@@ -134,9 +161,6 @@ class ExecutionViews:
     def show_plan(self, value):
         self.selected = value
         self.set_text(self.preview, json.dumps(value, ensure_ascii=False, indent=2))
-        self.steps.configure(values=[step['id'] for step in value['plan']['steps']])
-        self.step.set(value['plan']['steps'][0]['id'])
-        self.reset_logs(read=False)
 
     def confirm(self):
         if self.selected is None:
@@ -150,22 +174,29 @@ class ExecutionViews:
                     'Проверьте полный argv/scope в preview. Произвольный plan — доверенная программа, не sandbox. '
                     'Дорогой scope должен быть отдельно согласован.', parent=self.app.root):
                 if self.selection != selection or self.app.revision != revision:
-                    self.app.error('Подтверждение устарело.')
+                    self.app.error('selection changed / settings revision changed; обновите preview.')
                     return
                 self.task('launch', lambda: api.launch(settings, token, revision),
-                          lambda result: self.app.error('DISPATCHED_NOT_ACCEPTED: обновите status; backend acceptance ещё не подтверждён.', json.dumps(result, ensure_ascii=False)), selection)
+                          lambda result: self.dispatched(token.directory, result))
         self.task('confirm', lambda: api.confirm(settings, selected, revision), approved, selection)
 
     def refresh(self):
+        self.watch_count = 0
+        self.update_selected()
         settings, offset = self.app.settings, self.offset
         def display(value):
             if offset != self.offset:
                 return
             self.rows, more = value
+            chosen = self.process_directory
             self.table.delete(*self.table.get_children())
             for index, row in enumerate(self.rows):
                 self.table.insert('', 'end', iid=str(index), values=(row['run_id'], row['stage'], row['sha'][:12], row['status'], row['reporting']))
-            self.process_details.set(f'Страница offset={offset}; ещё записи: {more}. RUNNING: живость не проверена. Выберите строку для diagnostics/UTC/duration.')
+            self.previous_button.state(['!disabled'] if offset > 0 else ['disabled'])
+            self.next_button.state(['!disabled'] if more else ['disabled'])
+            for index, row in enumerate(self.rows):
+                if row['directory'] == chosen: self.table.selection_set(str(index))
+            self.process_details.set(f'Загружено {len(self.rows)}. Страница offset={offset}; ещё записи: {more}. RUNNING: живость не проверена. Выберите строку для diagnostics/UTC/duration.')
         self.task('runs', lambda: api.list_runs(settings, offset), display)
 
     def page(self, direction):
@@ -178,12 +209,64 @@ class ExecutionViews:
             return
         row = self.rows[int(selected[0])]
         self.process_details.set(json.dumps(row, ensure_ascii=False)[:8192])
-        self.open(row['directory'])
+        if row['directory'] != self.process_directory or self.process_selected is None:
+            self.select_process(row['directory'])
+
+    def select_process(self, directory):
+        self.process_revision += 1
+        self.process_directory = directory
+        self.process_selected = None
+        self.watch_count = 0
+        self.last_observed = {}
+        self.reset_logs(read=False)
+        settings = self.app.settings
+        token = self.context_token()
+        def loaded(value):
+            self.process_selected = value
+            self.steps.configure(values=[s['id'] for s in value['plan']['steps']])
+            self.step.set(value['plan']['steps'][0]['id'])
+            self.update_selected()
+        self.task('process-preview', lambda: api.preview(settings, directory), loaded, token)
 
     def reconcile(self):
-        if self.selected and messagebox.askyesno('Reconciliation', 'Явно выполнить A2 reconcile? Может обновить state по контракту runner.', parent=self.app.root):
-            settings, directory = self.app.settings, self.selected['directory']
-            self.task('reconcile', lambda: api.reconcile(settings, directory), lambda result: (self.app.error('Reconciliation observation', json.dumps(result, ensure_ascii=False)), self.refresh()))
+        if not self.process_selected: return
+        settings, directory = self.app.settings, self.process_selected['directory']
+        token = self.context_token()
+        if messagebox.askyesno('Reconciliation', f'Run ID: {self.process_selected["plan"]["run_id"]}\nDirectory: {directory}\nВыполнить A2 reconcile?', parent=self.app.root):
+            if token != self.context_token():
+                self.app.error('selection changed'); return
+            self.task('reconcile', lambda: api.reconcile(settings, directory), lambda result: (self.app.error('Reconciliation observation', json.dumps(result, ensure_ascii=False)), self.update_selected()), token)
+
+    def dispatched(self, directory, result):
+        self.operation_logs[directory] = result['operation_log']
+        self.app.show('Процессы')
+        self.select_process(directory)
+        self.process_details.set('DISPATCHED_NOT_ACCEPTED — ' + directory)
+        self.app.error('DISPATCHED_NOT_ACCEPTED: проверяется saved state, не живость.', json.dumps(result, ensure_ascii=False))
+
+    def show_operation(self):
+        path = self.operation_logs.get(self.process_directory)
+        if path: self.task('operation-log', lambda: api.operation_log(path), lambda text: self.app.error('Operation log', text), self.context_token())
+        else: self.app.error('Operation log неизвестен текущему GUI; local XDG operations содержит сохранённые startup logs.')
+
+    def update_selected(self):
+        if not self.process_selected: return
+        self.watch_count += 1
+        settings, directory = self.app.settings, self.process_directory
+        def display(value):
+            self.process_selected['state']['status'] = value['status']
+            self.process_details.set(json.dumps(value, ensure_ascii=False)[:8192])
+            self.last_observed = value
+            if directory in self.operation_logs and value['status'] == 'PREPARED': self.show_operation()
+        self.task('selected-status', lambda: api.observe(settings, directory), display, self.context_token())
+
+    def watch(self):
+        if self.app.closed: return
+        if self.app.current_section == 'Процессы' and self.process_selected and self.watch_count < 40:
+            value = getattr(self, 'last_observed', {})
+            if value.get('status') not in api.runner.TERMINAL or value.get('reporting') in ('ABSENT', 'PARTIAL_OR_UNKNOWN'):
+                self.update_selected()
+        self.app.root.after(1500, self.watch)
 
     def reset_logs(self, read=True):
         self.log_generation += 1
@@ -194,9 +277,9 @@ class ExecutionViews:
             self.read_log()
 
     def read_log(self):
-        if not self.selected or not self.step.get() or self.pause.get():
+        if not self.process_selected or not self.step.get() or self.pause.get():
             return
-        settings, directory = self.app.settings, self.selected['directory']
+        settings, directory = self.app.settings, self.process_selected['directory']
         step, stream, cursor = self.step.get(), self.stream.get(), self.cursor
         generation = self.log_generation
         def display(value):
@@ -206,7 +289,7 @@ class ExecutionViews:
             self.buffer = ((b'' if value['reset'] else self.buffer) + value['data'])[-settings.log_limit_bytes:]
             self.set_text(self.log_text, self.buffer.decode('utf-8', errors='replace'))
             self.log_status.set(f'{step}.{stream}: bounded view; УСЕЧЕНИЕ/окно bytes <= {settings.log_limit_bytes}; offset {self.cursor["offset"]}. Полнота не проверена.')
-        self.task('log', lambda: api.log_chunk(settings, directory, step, stream, cursor), display, self.selection)
+        self.task('log', lambda: api.log_chunk(settings, directory, step, stream, cursor), display, self.context_token())
 
     def schedule_tail(self):
         if self.tail_id:
