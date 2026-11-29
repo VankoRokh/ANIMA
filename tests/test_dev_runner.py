@@ -160,7 +160,7 @@ def test_signal_and_reconcile(setup, sig):
 
 def test_unknown_identity_reconciliation(setup):
     base = prepared(setup)
-    r.state(base, 'RUNNING', runner={'host': 'not-this-host'})
+    r.state(base, 'RUNNING', runner=None, step='one')
     assert r.reconcile(base)['decision'] == 'UNKNOWN'
     assert json.loads((base / 'state.json').read_text())['status'] == 'RUNNING'
     ident = r.identity(os.getpid()); ident['process']['start'] += 1
@@ -228,7 +228,7 @@ def test_output_and_record_symlink_protection(setup):
 
 def test_confirmed_active_runner_is_not_stale(setup):
     base = prepared(setup)
-    r.state(base, 'RUNNING', runner=r.identity(os.getpid()))
+    r.state(base, 'RUNNING', runner=r.identity(os.getpid()), step='one')
     assert r.reconcile(base)['decision'] == 'ACTIVE_RUNNER'
 
 

@@ -186,10 +186,9 @@ def event(base, obj):
 
 def state(base, status, **fields):
     obj = dict(status=status, utc=utc(), **fields)
+    validate_state(obj)
     event(base, dict(type='state', **obj))
-    temporary = 'state-' + uuid.uuid4().hex + '.tmp'
-    record(base, temporary, obj)
-    os.replace(safe(base, temporary), safe(base, 'state.json'))
+    publish_state(base, obj)
     return obj
 
 
@@ -278,6 +277,247 @@ def signal_group(saved, sig):
             pass
 
 
+# Execution sidecar v2 is intentionally separate from immutable plan protocol v1.
+LIFECYCLE = 'anima.dev-lifecycle/2'
+GATE = '''import json,os,sys
+fd=int(sys.argv[1]); argv=json.loads(sys.argv[2])
+try:
+    allowed=os.read(fd,2)
+finally:
+    os.close(fd)
+if allowed != b"G":
+    sys.exit(125)
+os.execvpe(argv[0],argv,os.environ)
+'''
+
+
+def utc_value(value):
+    require(type(value) is str, 'Invalid UTC type')
+    try:
+        parsed = datetime.fromisoformat(value)
+        require(parsed.utcoffset() is not None and parsed.utcoffset().total_seconds() == 0, 'Timestamp must be UTC')
+    except (ValueError, OverflowError):
+        raise ValueError('Invalid UTC timestamp') from None
+
+
+def validate_identity(value):
+    if value is None:
+        return
+    keys(value, 'host machine boot process')
+    require(all(type(value[k]) is str and bool(value[k]) for k in ('host', 'machine', 'boot')), 'Invalid host identity')
+    process = value['process']
+    if process is None:
+        return
+    keys(process, 'pid pgid session start zombie')
+    require(all(type(process[k]) is int and process[k] > 0 for k in ('pid', 'pgid', 'session', 'start')) and
+            type(process['zombie']) is bool, 'Invalid process identity')
+
+
+def validate_state(value):
+    require(type(value) is dict and type(value.get('status')) is str, 'Invalid state object')
+    status = value['status']
+    require(status in TERMINAL | {'PREPARED', 'RUNNING'}, 'Unsupported execution state')
+    if status == 'PREPARED':
+        keys(value, 'status utc')
+    elif status == 'RUNNING':
+        keys(value, 'status utc runner step' + (' workload' if 'workload' in value else ''))
+        identifier(value['step']); validate_identity(value['runner'])
+        if 'workload' in value: validate_identity(value['workload'])
+    else:
+        keys(value, 'status utc reason')
+        require((status=='COMPLETED' and value['reason'] is None) or (status!='COMPLETED' and type(value['reason']) is str and bool(value['reason'])), 'Invalid state reason')
+    utc_value(value['utc'])
+    return value
+
+
+def read_json(base, name):
+    value = parse_json(safe(base, name).read_bytes())
+    require(type(value) is dict, 'Expected record object: ' + name)
+    return value
+
+
+def read_state(base):
+    return validate_state(read_json(base, 'state.json'))
+
+
+def publish_state(base, value):
+    validate_state(value)
+    temporary = 'state-' + uuid.uuid4().hex + '.tmp'
+    record(base, temporary, value)
+    os.replace(safe(base, temporary), safe(base, 'state.json'))
+
+
+def lifecycle(base, plan):
+    value = read_json(base, 'lifecycle.json')
+    keys(value, 'schema run_id plan_sha256 launch')
+    require(value == {'schema': LIFECYCLE, 'run_id': plan['run_id'],
+            'plan_sha256': digest(safe(base, 'plan.json')), 'launch': 'pipe-gate/1'}, 'Invalid lifecycle binding')
+    return value
+
+
+def journal(base):
+    events = [parse_json(line) for line in safe(base, 'events.jsonl').read_bytes().splitlines()]
+    require(all(type(e) is dict for e in events), 'Invalid event record')
+    require(len({json.dumps(e, sort_keys=True, allow_nan=False) for e in events}) == len(events), 'Duplicate event record')
+    states = []
+    for item in events:
+        if item.get('type') != 'state':
+            continue
+        value = validate_state({k:v for k,v in item.items() if k != 'type'})
+        if not states:
+            require(value['status'] == 'PREPARED', 'Missing initial PREPARED')
+        else:
+            previous = states[-1]['status']
+            allowed = {'PREPARED': {'RUNNING', 'BLOCKED', 'INTERRUPTED'}, 'RUNNING': TERMINAL | {'RUNNING'}}
+            require(value['status'] in allowed.get(previous, set()), 'Conflicting terminal transition')
+        states.append(value)
+    require(states, 'Empty state journal')
+    return states
+
+
+def same_state(a, b):
+    return {k:v for k,v in a.items() if k != 'utc'} == {k:v for k,v in b.items() if k != 'utc'}
+
+
+def binding(base, plan, step):
+    return dict(schema=LIFECYCLE, run_id=plan['run_id'], plan_sha256=digest(safe(base,'plan.json')), step=step['id'])
+
+
+def launch_records(base, plan, step):
+    prefix = 'steps/' + step['id']
+    launch = read_json(base, prefix + '.launch.json')
+    require({k:launch.get(k) for k in ('schema','run_id','plan_sha256','step')} == binding(base,plan,step), 'Invalid launch binding')
+    keys(launch, 'schema run_id plan_sha256 step runner')
+    validate_identity(launch['runner'])
+    execution = read_json(base,'execution.json')
+    keys(execution,'schema run_id plan_sha256 runner')
+    require(execution['schema']==LIFECYCLE and execution['run_id']==plan['run_id'] and execution['plan_sha256']==launch['plan_sha256'] and execution['runner']==launch['runner'], 'Invalid execution ownership')
+    validate_identity(execution['runner'])
+    gate = None
+    if safe(base,prefix+'.gate.json').exists():
+        gate = read_json(base,prefix+'.gate.json')
+        keys(gate,'schema run_id plan_sha256 step identity')
+        require({k:gate[k] for k in ('schema','run_id','plan_sha256','step')} == binding(base,plan,step), 'Invalid gate binding')
+        validate_identity(gate['identity']); require(gate['identity'] and gate['identity']['process'], 'Unknown gate identity')
+        process=gate['identity']['process'];require(process['pid']==process['pgid']==process['session'],'Invalid gate process group')
+    permitted = safe(base,prefix+'.permit.json').exists()
+    if permitted:
+        permit=read_json(base,prefix+'.permit.json')
+        keys(permit,'schema run_id plan_sha256 step gate_sha256')
+        require(gate is not None and {k:permit[k] for k in ('schema','run_id','plan_sha256','step')}==binding(base,plan,step) and
+                permit['gate_sha256']==digest(safe(base,prefix+'.gate.json')), 'Unconfirmed launch permit')
+    if safe(base,prefix+'.released.json').exists():
+        released=read_json(base,prefix+'.released.json')
+        keys(released,'schema run_id plan_sha256 step permit_sha256')
+        require(permitted and {k:released[k] for k in ('schema','run_id','plan_sha256','step')}==binding(base,plan,step) and
+                released['permit_sha256']==digest(safe(base,prefix+'.permit.json')), 'Invalid release observation')
+    return launch, gate, permitted
+
+
+def workload_state(value):
+    validate_identity(value)
+    if value is None or value.get('process') is None:
+        return 'UNKNOWN'
+    result = alive(value)
+    current=host()
+    if any(current[k]!=value[k] for k in ('host','machine')): return 'UNKNOWN'
+    if current['boot']!=value['boot']: return 'LOST'
+    if members(value['process']['pgid']): return 'ACTIVE_OR_UNKNOWN'
+    return result
+
+
+def terminal_record(base, plan):
+    """Static validation only; never assert liveness or use current checkout HEAD."""
+    value=read_json(base,'terminal.json')
+    modern=safe(base,'lifecycle.json').exists()
+    names='status reason outcomes end_utc duration' + (' schema run_id plan_sha256' if modern else '')
+    keys(value,names)
+    if modern:
+        lifecycle(base,plan)
+        require(value['schema']==LIFECYCLE and value['run_id']==plan['run_id'] and value['plan_sha256']==digest(safe(base,'plan.json')), 'Invalid terminal identity')
+    require(value['status'] in TERMINAL and (value['reason'] is None or type(value['reason'])is str), 'Invalid terminal outcome/reason')
+    require((value['status']=='COMPLETED' and value['reason'] is None) or (value['status']!='COMPLETED' and type(value['reason'])is str and bool(value['reason'])), 'Invalid terminal reason')
+    if value['status']!='COMPLETED':
+        require(any(value['reason']==row.get(field) for row in value.get('outcomes',[]) if isinstance(row,dict) for field in ('reason','termination_reason','checkout_after_error')), 'Terminal reason/result mismatch')
+    utc_value(value['end_utc'])
+    require(type(value['duration']) in (int,float) and math.isfinite(value['duration']) and value['duration']>=0, 'Invalid terminal duration')
+    require(type(value['outcomes']) is list and [s.get('id') for s in value['outcomes'] if type(s)is dict]==[s['id'] for s in plan['steps']] and len(value['outcomes'])==len(plan['steps']), 'Invalid terminal step order')
+    env=read_json(base,'environment.json')
+    require(type(env.get('values'))is dict and not (set(env['values'])-ENV_KEYS), 'Invalid environment observation')
+    for step,row in zip(plan['steps'],value['outcomes']):
+        prefix='steps/'+step['id']
+        require(read_json(base,prefix+'.result.json')==row, 'Terminal/result mismatch')
+        require(row.get('criterion') in ('UNKNOWN','FAIL','NOT_RUN'), 'Invalid criterion')
+        start=read_json(base,prefix+'.start.json') if safe(base,prefix+'.start.json').exists() else None
+        if 'end_utc' in row:utc_value(row['end_utc'])
+        if 'duration' in row:
+            require(type(row['duration']) in (int,float) and math.isfinite(row['duration']) and row['duration']>=0,'Invalid process duration')
+        if row.get('identity') is not None or row.get('outcome')=='PROCESS_EXIT':require(start is not None,'Missing process start record')
+        if start:
+            for field in ('id','argv','cwd','producer','start_utc','identity','checkout_before'):
+                require(field in start and start[field]==row.get(field), 'Start/result mismatch')
+            validate_identity(start['identity']);utc_value(start['start_utc'])
+            require(row['argv']==[a.replace('{run_dir}',str(base)) for a in step['argv']] and row['cwd']==step['cwd'] and row['producer']==step['producer'],'Process/plan mismatch')
+            if modern:
+                launch,gate,_=launch_records(base,plan,step)
+                require(start.get('runner')==launch['runner'],'Start/runner ownership mismatch')
+                require(gate is not None and gate['identity']==start['identity'],'Gate/start ownership mismatch')
+            require(type(row.get('logs')) is dict,'Invalid process log references')
+            for stream in ('stdout','stderr'):
+                ref=row['logs'].get(stream)
+                require(type(ref)is dict and ref.get('path')==prefix+'.'+stream, 'Missing log reference')
+                target=safe(base,ref['path'])
+                require(target.is_file() and target.stat().st_size==ref.get('bytes') and digest(target)==ref.get('sha256'), 'Log integrity failure')
+            code,sig=row.get('exit_code'),row.get('signal')
+            require((code is None or (type(code)is int and 0<=code<=255)) and (sig is None or(type(sig)is int and sig>0)) and not(code is not None and sig is not None),'Invalid process result')
+        if value['status']=='COMPLETED':
+            require(start is not None and row.get('outcome')=='PROCESS_EXIT' and row.get('signal')is None and str(row.get('exit_code'))in step['outcomes'], 'Incomplete completed outcome')
+            try:expected_criterion=criterion(step,base,row['exit_code'])
+            except ET.ParseError as exc:raise ValueError('Invalid JUnit artifact') from exc
+            require(row['criterion']==expected_criterion, 'Criterion/result mismatch')
+            for boundary in ('checkout_before','checkout_after'):
+                observed=row.get(boundary,{})
+                require(all(observed.get(k)==plan['snapshot'][k] for k in ('repo','sha','tree')) and observed.get('status')=='' and observed.get('cwd')==step['cwd'],'Invalid saved checkout provenance')
+        references=row.get('artifacts',[])
+        require(type(references)is list and all(type(x)is dict for x in references),'Invalid artifacts')
+        mapped={x.get('path'):x for x in references}
+        require(len(mapped)==len(references) and set(mapped)<= {a['path'] for a in step['expected_artifacts']},'Invalid artifact listing')
+        for artifact_spec in step['expected_artifacts']:
+            target=safe(base,artifact_spec['path']);ref=mapped.get(artifact_spec['path'])
+            if value['status']=='COMPLETED' and artifact_spec['required']:
+                require(ref and target.is_file() and ref.get('availability')=='PRESENT','Missing mandatory artifact')
+            if ref and ref.get('availability')=='PRESENT':
+                require(target.is_file() and target.stat().st_size==ref.get('bytes') and digest(target)==ref.get('sha256'),'Artifact integrity failure')
+                require(artifact_spec['sha256'] is None or ref['sha256']==artifact_spec['sha256'],'Expected artifact hash mismatch')
+    return value
+
+
+def quiescent(base, plan, saved):
+    """No signals, no PID-only ownership inference."""
+    owner=saved.get('runner')
+    if safe(base,'lifecycle.json').exists():
+        lifecycle(base,plan)
+        execution=read_json(base,'execution.json')
+        keys(execution,'schema run_id plan_sha256 runner')
+        validate_identity(execution.get('runner'))
+        require(execution.get('schema')==LIFECYCLE and execution.get('run_id')==plan['run_id'] and execution.get('plan_sha256')==digest(base/'plan.json'),'Invalid execution binding')
+        if owner is None and saved['status']=='PREPARED':owner=execution['runner']
+        require(owner==execution['runner'],'Unconfirmed runner ownership')
+    require(owner is not None and alive(owner)=='LOST','Runner identity not confirmed lost')
+    identities=[]
+    if saved.get('workload') is not None:
+        prefix='steps/'+saved['step']
+        name=prefix+'.gate.json' if safe(base,prefix+'.gate.json').exists() else prefix+'.start.json'
+        require(read_json(base,name).get('identity')==saved['workload'],'Unconfirmed saved workload identity')
+        identities.append(saved['workload'])
+    for step in plan['steps']:
+        prefix='steps/'+step['id']
+        if safe(base,prefix+'.start.json').exists():identities.append(read_json(base,prefix+'.start.json').get('identity'))
+        if safe(base,prefix+'.gate.json').exists():identities.append(read_json(base,prefix+'.gate.json').get('identity'))
+    require(all(workload_state(i)=='LOST' for i in identities),'Active or unconfirmed workload')
+
+
+
 def output_root(root, repo):
     root = Path(root).expanduser().absolute()
     require(root.resolve() == root, 'Symlink output root')
@@ -313,6 +553,7 @@ def prepare(plan, root):
     exclusive(base / 'plan.sha256', (hashlib.sha256(data).hexdigest() + '\n').encode())
     for name in ('steps', 'artifacts', 'reconciliation'):
         (base / name).mkdir()
+    record(base, 'lifecycle.json', {'schema': LIFECYCLE, 'run_id': plan['run_id'], 'plan_sha256': digest(base/'plan.json'), 'launch': 'pipe-gate/1'})
     state(base, 'PREPARED')
     return base
 
@@ -376,12 +617,14 @@ def _execute(base):
     base = Path(base).absolute()
     with lock(base):
         plan = load(base)
-        require(json.loads(safe(base, 'state.json').read_text())['status'] == 'PREPARED', 'Run already started/terminal')
+        require(read_state(base)['status'] == 'PREPARED', 'Run already started/terminal')
         require(base.name == plan['run_id'], 'Run directory/ID mismatch')
         require(not safe(base, 'terminal.json').exists() and
                 not any(safe(base, 'steps').iterdir()) and
                 not any(safe(base, 'artifacts').iterdir()), 'Existing execution outputs')
         output_root(base.parent, plan['snapshot']['repo'])
+        lifecycle(base, plan)  # legacy PREPARED runs must be prepared under a new identity
+        record(base, 'execution.json', dict(schema=LIFECYCLE, run_id=plan['run_id'], plan_sha256=digest(base/'plan.json'), runner=identity(os.getpid())))
         cancel = []
         previous = {}
         def handler(sig, frame):
@@ -402,6 +645,7 @@ def _execute(base):
                 if cancel or time.monotonic() - start >= plan['timeout']:
                     status, reason = 'INTERRUPTED', 'cancelled' if cancel else 'overall timeout'
                     row.update(outcome='NOT_STARTED', reason=reason); outcomes.append(row); break
+                record(base, 'steps/'+step['id']+'.launch.json', dict(binding(base,plan,step), runner=identity(os.getpid())))
                 state(base, 'RUNNING', runner=identity(os.getpid()), step=step['id'])
                 event(base, {'type': 'launch_intent', 'step': step['id']})
                 prefix = 'steps/' + step['id']
@@ -415,12 +659,30 @@ def _execute(base):
                     with os.fdopen(outfd, 'wb') as stdout:
                         errfd = os.open(safe(base, prefix + '.stderr'), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
                         with os.fdopen(errfd, 'wb') as stderr:
-                            child = subprocess.Popen(argv, cwd=step['cwd'], env=plan['environment'],
-                                                     stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, start_new_session=True)
-                            child_identity = identity(child.pid)
-                            row['identity'] = child_identity
-                            record(base, prefix + '.start.json', dict(row, runner=identity(os.getpid())))
-                            state(base, 'RUNNING', runner=identity(os.getpid()), workload=child_identity, step=step['id'])
+                            read_fd, write_fd = os.pipe()
+                            try:
+                                child = subprocess.Popen([sys.executable, '-B', '-c', GATE, str(read_fd), json.dumps(argv)],
+                                    cwd=step['cwd'], env=plan['environment'], stdout=stdout, stderr=stderr,
+                                    stdin=subprocess.DEVNULL, start_new_session=True, pass_fds=(read_fd,))
+                                os.close(read_fd); read_fd = None
+                                event(base, {'type':'gated_child_created','step':step['id']})
+                                child_identity = identity(child.pid)
+                                validate_identity(child_identity)
+                                require(child_identity['process'] is not None, 'Gated child identity unavailable')
+                                record(base,prefix+'.gate.json',dict(binding(base,plan,step),identity=child_identity))
+                                row['identity'] = child_identity
+                                record(base, prefix + '.start.json', dict(row, runner=identity(os.getpid())))
+                                event(base, {'type':'gate_identity_saved','step':step['id']})
+                                record(base,prefix+'.permit.json',dict(binding(base,plan,step),gate_sha256=digest(safe(base,prefix+'.gate.json'))))
+                                event(base, {'type':'launch_authorized','step':step['id']})
+                                os.write(write_fd,b'G')
+                                os.close(write_fd); write_fd = None
+                                record(base,prefix+'.released.json',dict(binding(base,plan,step),permit_sha256=digest(safe(base,prefix+'.permit.json'))))
+                                event(base, {'type':'launch_released','step':step['id']})
+                                state(base, 'RUNNING', runner=identity(os.getpid()), workload=child_identity, step=step['id'])
+                            finally:
+                                if read_fd is not None: os.close(read_fd)
+                                if write_fd is not None: os.close(write_fd)
                             stop_reason = None
                             while True:
                                 code = child.poll()
@@ -495,7 +757,7 @@ def _execute(base):
                 elif not safe(base, 'steps/' + step['id'] + '.result.json').exists():
                     record(base, 'steps/' + step['id'] + '.result.json', next(r for r in outcomes if r['id'] == step['id']))
             record(base, 'environment.json', dict(values=plan['environment'], python=sys.version, platform=platform.platform(), **host()))
-            terminal = dict(status=status, reason=reason, outcomes=outcomes, end_utc=utc(), duration=time.monotonic() - start)
+            terminal = dict(schema=LIFECYCLE, run_id=plan['run_id'], plan_sha256=digest(base/'plan.json'), status=status, reason=reason, outcomes=outcomes, end_utc=utc(), duration=time.monotonic() - start)
             record(base, 'terminal.json', terminal)
             state(base, status, reason=reason)
             return terminal
@@ -523,32 +785,66 @@ def execute(base):
 
 
 def reconcile(base):
-    base = Path(base).absolute()
+    base=Path(base).absolute()
     with lock(base):
-        load(base)
-        saved = json.loads(safe(base, 'state.json').read_text())
-        observation = {'previous': saved, 'observed_utc': utc(), 'decision': 'UNCHANGED'}
-        if saved['status'] == 'RUNNING':
-            try:
-                runner = alive(saved.get('runner', {}))
-                workload = saved.get('workload')
-                active = []
-                if workload and workload.get('process') and host()['boot'] == workload.get('boot'):
-                    active = members(workload['process']['pgid'])
-                observation.update(runner=runner, group_members=active)
-                if runner == 'ACTIVE':
-                    observation['decision'] = 'ACTIVE_RUNNER'
-                elif active:
-                    observation['decision'] = 'WORKLOAD_ACTIVE_OR_IDENTITY_UNKNOWN'
-                elif runner == 'LOST' and workload and alive(workload) == 'LOST':
-                    observation['decision'] = 'CONFIRMED_LOSS'
+        plan=load(base);require(base.name==plan['run_id'],'Run directory/ID mismatch')
+        saved=read_state(base)
+        observation={'previous':saved,'observed_utc':utc(),'decision':'UNCHANGED'}
+        target=None;existing_transition=False
+        try:
+            states=journal(base);last=states[-1]
+            require(any(same_state(saved,s) for s in states),'State is not registered in journal')
+            if safe(base,'terminal.json').exists():
+                terminal=terminal_record(base,plan)
+                if saved['status'] in ('RUNNING','PREPARED'):quiescent(base,plan,saved)
+                if last['status'] in TERMINAL:
+                    require(last['status']==terminal['status'] and last['reason']==terminal['reason'],'Terminal/event reason or outcome mismatch')
+                    require(same_state(saved,last) or saved['status']=='RUNNING','Conflicting terminal state')
+                    target=last;existing_transition=True
                 else:
-                    observation['decision'] = 'UNKNOWN'
-            except (OSError, ValueError, KeyError):
-                observation['decision'] = 'UNKNOWN'
-        record(base, 'reconciliation/' + uuid.uuid4().hex + '.json', observation)
-        if observation['decision'] == 'CONFIRMED_LOSS':
-            state(base, 'INTERRUPTED', reason='confirmed process loss; exit/end time unknown')
+                    require(same_state(saved,last) and saved['status'] in ('RUNNING','PREPARED'),'Invalid terminal recovery journal')
+                    target=dict(status=terminal['status'],reason=terminal['reason'])
+                if saved['status']==terminal['status'] and saved.get('reason')==terminal['reason']:
+                    target=None
+                else:
+                    observation.update(decision='RECOVERED_TERMINAL',terminal_sha256=digest(base/'terminal.json'),outcome=terminal['status'])
+            elif saved['status']=='RUNNING':
+                runner_status=alive(saved['runner']) if saved['runner'] else 'UNKNOWN'
+                observation['runner']=runner_status
+                if runner_status=='ACTIVE':observation['decision']='ACTIVE_RUNNER'
+                elif runner_status!='LOST':observation['decision']='UNKNOWN'
+                else:
+                    modern=safe(base,'lifecycle.json').exists()
+                    step=next(s for s in plan['steps'] if s['id']==saved['step'])
+                    gate=None;permitted=True
+                    if modern:
+                        lifecycle(base,plan);launch,gate,permitted=launch_records(base,plan,step)
+                        require(launch['runner']==saved['runner'],'Launch/runner identity mismatch')
+                    owned=gate['identity'] if gate else saved.get('workload')
+                    if modern and not permitted:
+                        # Protocol proof, not absence of PID: no byte can be released without a durable permit.
+                        if gate and workload_state(owned)!='LOST':
+                            observation['decision']='WORKLOAD_ACTIVE_OR_IDENTITY_UNKNOWN'
+                        else:observation['decision']='PRE_EXECUTION_INTERRUPTION'
+                    elif owned and workload_state(owned)=='LOST':observation['decision']='CONFIRMED_LOSS'
+                    elif owned:observation['decision']='WORKLOAD_ACTIVE_OR_IDENTITY_UNKNOWN'
+                    else:observation['decision']='UNKNOWN'
+                    if observation['decision'] in ('PRE_EXECUTION_INTERRUPTION','CONFIRMED_LOSS'):
+                        reason='confirmed pre-execution interruption; gate not released' if observation['decision']=='PRE_EXECUTION_INTERRUPTION' else 'confirmed process loss; exit/end time unknown'
+                        if last['status'] in TERMINAL:
+                            require(last['status']=='INTERRUPTED' and last['reason']==reason,'Conflicting recovery transition')
+                            target=last;existing_transition=True
+                        else:
+                            require(same_state(saved,last),'State/event mismatch')
+                            target=dict(status='INTERRUPTED',reason=reason)
+            else:
+                require(same_state(saved,last),'State/event mismatch')
+        except (ValueError,OSError,KeyError,TypeError,StopIteration) as exc:
+            observation.update(decision='UNKNOWN',diagnostic=str(exc));target=None
+        record(base,'reconciliation/'+uuid.uuid4().hex+'.json',observation)
+        if target is not None:
+            if existing_transition:publish_state(base,target)
+            else:state(base,target['status'],reason=target['reason'])
         return observation
 
 
@@ -593,7 +889,7 @@ def main():
             return 0 if result['status'] == 'COMPLETED' else 2
         elif args.op == 'status':
             load(Path(args.directory).absolute())
-            print(safe(Path(args.directory).absolute(), 'state.json').read_text(), end='')
+            print(json.dumps(read_state(Path(args.directory).absolute()), sort_keys=True))
         else:
             print(json.dumps(reconcile(args.directory)))
     except (ValueError, OSError, subprocess.SubprocessError) as exc:

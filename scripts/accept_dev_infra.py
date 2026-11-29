@@ -88,12 +88,12 @@ def require(condition, message='Acceptance criterion violated'):
     if not condition: raise AssertionError(message)
 
 
-def prepare(root, package_root):
+def prepare(root, package_root, implementation=IMPLEMENTATION):
     root = Path(root).expanduser().absolute(); root.mkdir(parents=True, exist_ok=False)
     package_root = Path(package_root).expanduser().absolute()
-    method = dict(schema='anima.a5-acceptance-method/1', implementation_snapshot=IMPLEMENTATION,
-        acceptance_snapshot=r.git(REPO,'rev-parse','HEAD'), implementation_files={name:hashlib.sha256(subprocess.check_output(['git','show',IMPLEMENTATION+':scripts/'+name],cwd=REPO)).hexdigest() for name in ('dev_runner.py','dev_report.py','dev_package.py')},
-        contracts=[r.VERSION,t.SCHEMA,p.PLAN,p.REGISTRY,p.VERSION], package_root=str(package_root),
+    method = dict(schema='anima.a5-acceptance-method/1', implementation_snapshot=implementation,
+        acceptance_snapshot=r.git(REPO,'rev-parse','HEAD'), implementation_files={name:hashlib.sha256(subprocess.check_output(['git','show',implementation+':scripts/'+name],cwd=REPO)).hexdigest() for name in ('dev_runner.py','dev_report.py','dev_package.py')},
+        contracts=[r.VERSION,t.SCHEMA,p.PLAN,p.REGISTRY,p.VERSION], lifecycle=getattr(r,'LIFECYCLE','legacy'), reporting_normalization=getattr(t,'NORMALIZATION','1'), package_root=str(package_root),
         scenarios=[dict(id=key,expected=value,required=key!='O01') for key,value in SCENARIOS.items()],
         verdicts={'PASS':'All predeclared assertions satisfied; negative process outcomes can be correct',
             'FAIL':'Required observable guarantee violated; no criteria weakened',
@@ -195,12 +195,12 @@ r.execute(sys.argv[2])
         path=base/name;obj=load(path);fn(obj);path.write_bytes(t.canonical(obj))
 
     def spec(self,ident,selections=(),missing=False):
-        item=p.material('selected',self.root/'method.json','acceptance-method',snapshots=[IMPLEMENTATION])
-        ext=p.material('external',self.root/'method.sha256','primary-evidence',mode='EXTERNAL',snapshots=[IMPLEMENTATION])
+        item=p.material('selected',self.root/'method.json','acceptance-method',snapshots=[self.method['implementation_snapshot']])
+        ext=p.material('external',self.root/'method.sha256','primary-evidence',mode='EXTERNAL',snapshots=[self.method['implementation_snapshot']])
         snapshots=sorted({load(run/'plan.json')['snapshot']['sha'] for run in selections})
         spec=dict(schema=p.PLAN,package_id=ident,purpose='A5 synthetic canary HOST_CANARY /home/PRIVATE_CANARY token=SECRET_CANARY raw_prompt=RAW_CANARY evaluator=LABEL_CANARY',
             scope='A5 bounded infrastructure acceptance; not an ANIMA independent audit',
-            snapshots=dict(candidate=IMPLEMENTATION,implementation=[IMPLEMENTATION],execution=snapshots,historical=[],preparation=[self.method['acceptance_snapshot']]),
+            snapshots=dict(candidate=self.method['implementation_snapshot'],implementation=[self.method['implementation_snapshot']],execution=snapshots,historical=[],preparation=[self.method['acceptance_snapshot']]),
             required_roles=['acceptance-method','readme','evidence-manifest','checksums'],materials=[item,ext],reports=[],report_selections=[],
             reproduction='Use existing A2-A4 CLIs and pinned method. No fresh inference. Acceptance sources are synthetic.',confidentiality='LOCAL_ONLY')
         if missing:spec['materials'].append(p.material('missing',None,'required-original'));spec['required_roles'].append('required-original')
@@ -280,7 +280,7 @@ r.execute(sys.argv[2])
         self.case('R03',lost)
         def unknown(foreign=False):
             base=r.prepare(self.plan(),self.root/'executions')
-            with r.lock(base):r.state(base,'RUNNING',runner={'host':'identity-not-established'})
+            with r.lock(base):r.state(base,'RUNNING',runner=None,step='step')
             if foreign:
                 child=subprocess.Popen([PYTHON,'-B','-c','import time; time.sleep(.3)'],start_new_session=True)
                 saved=r.identity(child.pid);saved['process']['start']+=1
@@ -288,7 +288,7 @@ r.execute(sys.argv[2])
                     try:r.signal_group(saved,signal.SIGTERM)
                     except ValueError:pass
                     require(not signals.called and child.poll() is None)
-                    with r.lock(base):r.state(base,'RUNNING',runner=saved,workload=saved)
+                    with r.lock(base):r.state(base,'RUNNING',runner=saved,workload=saved,step='step')
                     observed=r.reconcile(base);require(not signals.called)
                 child.wait(timeout=3)
             else:
@@ -412,7 +412,7 @@ r.execute(sys.argv[2])
         self.case('H01',self.historical)
         row=dict(id='O01',expected=SCENARIOS['O01'],actual='Owner-only A5.2 will be prepared on final snapshot, NOT executed by Codex',verdict='NOT_RUN',duration=0)
         write(self.root/'cases/O01.json',row);self.rows.append(dict(row,evidence=str(self.root/'cases/O01.json'),sha256=r.digest(self.root/'cases/O01.json')))
-        summary=dict(schema='anima.a5-acceptance-results/1',implementation_snapshot=IMPLEMENTATION,acceptance_snapshot=self.method['acceptance_snapshot'],
+        summary=dict(schema='anima.a5-acceptance-results/1',implementation_snapshot=self.method['implementation_snapshot'],acceptance_snapshot=self.method['acceptance_snapshot'],
             method_sha256=r.digest(self.root/'method.json'),matrix=self.rows,duration=time.monotonic()-self.started,
             counts={v:sum(row['verdict']==v for row in self.rows) for v in ('PASS','FAIL','BLOCKED','NOT_RUN','NOT_APPLICABLE')},
             records_count=sum(1 for f in self.root.rglob('*') if f.is_file() and '.git' not in f.parts),
@@ -428,7 +428,11 @@ r.execute(sys.argv[2])
 
     def packaging(self):
         def combined():
-            runs=[self.objects['positive'],self.objects['negative'],self.objects['boundary-terminal']]
+            diagnostic=self.objects['boundary-terminal']
+            if self.receipt(diagnostic)['validation']['authoritative_final']:
+                # R07 is now recoverable. Preserve P01's original diagnostic-input criterion.
+                diagnostic=self.generic();(diagnostic/'steps/step.stdout').write_text('deliberate diagnostic artifact corruption')
+            runs=[self.objects['positive'],self.objects['negative'],diagnostic]
             package=self.package('a5-acceptance',runs);self.objects['package']=package;self.objects['package-runs']=runs
             registry=load(package/'documentary/EVIDENCE_MANIFEST.json');require(len(registry['reports'])==3)
             embedded=[load(package/'documentary/materials'/q['materials']['receipt']) for q in registry['reports']]
@@ -609,12 +613,12 @@ def owner_prepare():
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest='op',required=True)
-    prep=sub.add_parser('prepare');prep.add_argument('root');prep.add_argument('--package-root',required=True)
+    prep=sub.add_parser('prepare');prep.add_argument('root');prep.add_argument('--package-root',required=True);prep.add_argument('--implementation',default=IMPLEMENTATION)
     sub.add_parser('run').add_argument('root')
     sub.add_parser('owner-prepare')
     finish=sub.add_parser('owner-package');finish.add_argument('run');finish.add_argument('package_root')
     args=parser.parse_args()
-    if args.op=='prepare':print(prepare(args.root,args.package_root))
+    if args.op=='prepare':print(prepare(args.root,args.package_root,args.implementation))
     elif args.op=='run':
         result=Acceptance(Path(args.root).expanduser().absolute()).run();print(result['counts']);return 3 if result['counts']['FAIL'] or result['counts']['BLOCKED'] else 0
     elif args.op=='owner-prepare':owner_prepare()

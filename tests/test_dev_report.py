@@ -139,7 +139,7 @@ def test_partial_and_state_contradiction(setup, mode):
             (base/'state.json').write_bytes(report.canonical(last))
         else:
             (base/'terminal.json').unlink()
-            runner.state(base,'RUNNING',runner={'host':'unknown'})
+            runner.state(base,'RUNNING',runner=None,step='one')
             if mode=='reconciled':
                 runner.record(base,'reconciliation/synthetic.json',{'decision':'CONFIRMED_LOSS','previous':{'status':'RUNNING'}})
                 runner.state(base,'INTERRUPTED',reason='confirmed loss')
@@ -173,8 +173,8 @@ def test_new_sources_and_version_get_new_reports(setup, monkeypatch):
     base=make(setup);first,_=read(base)
     runner.record(base,'reconciliation/additional.json',{'decision':'UNCHANGED'})
     second,_=read(base);assert first!=second
-    monkeypatch.setattr(report,'NORMALIZATION','2')
-    third,_=report.generate(base,version='2');assert third!=second
+    # Explicit legacy normalization remains a separate immutable namespace.
+    third,_=report.generate(base,version='1');assert third!=second
     assert first.is_dir() and second.is_dir()
 
 

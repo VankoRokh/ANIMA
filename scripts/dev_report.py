@@ -18,7 +18,7 @@ from scripts import dev_runner as runner
 from scripts.run_core_acceptance import summarize_junit
 
 SCHEMA = 'anima.dev-validation/1'
-NORMALIZATION = '1'
+NORMALIZATION = '2'
 DERIVED = {'reports', 'reporting-errors'}
 
 
@@ -208,6 +208,41 @@ def generic_adapter(source, step, row):
 ADAPTERS = {'generic': generic_adapter, 'pytest-junit': junit_adapter}
 
 
+def lifecycle_sources(source, plan):
+    """Normalization v2 only: v1 canonical payload rules remain frozen."""
+    names=['lifecycle.json','execution.json']
+    for step in plan.get('steps',[]):
+        if isinstance(step,dict) and isinstance(step.get('id'),str):
+            try:runner.identifier(step['id'])
+            except ValueError:continue
+            names += ['steps/'+step['id']+suffix for suffix in ('.launch.json','.gate.json','.permit.json','.released.json')]
+    names += [n for n in source.files if n.startswith('state-') and n.endswith('.tmp')]
+    for name in names:
+        if name in source.files:source.json(name)
+    try:
+        runner.lifecycle(source.base,plan)
+        runner.read_state(source.base)
+        states=runner.journal(source.base)
+        if 'execution.json' in source.files:
+            execution=source.json('execution.json')
+            runner.keys(execution,'schema run_id plan_sha256 runner')
+            runner.require(execution['schema']==runner.LIFECYCLE and execution['run_id']==plan['run_id'] and execution['plan_sha256']==runner.digest(source.base/'plan.json'),'Invalid execution record')
+            runner.validate_identity(execution['runner'])
+        for step in plan['steps']:
+            prefix='steps/'+step['id']
+            if prefix+'.launch.json' in source.files:
+                runner.launch_records(source.base,plan,step)
+            elif any(prefix+suffix in source.files for suffix in ('.gate.json','.permit.json','.released.json','.start.json')):
+                raise ValueError('Missing launch transaction')
+        for name in names:
+            if name.startswith('state-') and name.endswith('.tmp') and name in source.files:
+                pending=runner.validate_state(source.json(name))
+                runner.require(any(runner.same_state(pending,s) for s in states),'Unregistered state staging record')
+        if 'terminal.json' in source.files:runner.terminal_record(source.base,plan)
+    except (ValueError,OSError,KeyError,TypeError) as exc:
+        source.issue('INVALID_LIFECYCLE_V2', 'lifecycle.json')
+
+
 def normalize(source, version=NORMALIZATION):
     plan = source.json('plan.json') or {}
     checksum = source.read('plan.sha256')
@@ -233,6 +268,8 @@ def normalize(source, version=NORMALIZATION):
         source.issue('RUN_ID_MISMATCH', 'plan.json')
     if plan.get('protocol_version') != runner.VERSION:
         source.unsupported.append({'source': 'plan.json', 'reason': 'Unsupported protocol version'})
+    if version != '1':
+        lifecycle_sources(source, plan)
     state = source.json('state.json') or {}
     terminal = source.json('terminal.json', required=False)
     environment = source.json('environment.json', required=False)
@@ -287,7 +324,7 @@ def normalize(source, version=NORMALIZATION):
     if terminal is None:
         source.missing.append('terminal.json')
         if state.get('status') in runner.TERMINAL and not (
-                state.get('status') == 'INTERRUPTED' and any(x['record'].get('decision') == 'CONFIRMED_LOSS' for x in reconciliation)):
+                state.get('status') == 'INTERRUPTED' and any(x['record'].get('decision') in (('CONFIRMED_LOSS','PRE_EXECUTION_INTERRUPTION') if version != '1' else ('CONFIRMED_LOSS',)) for x in reconciliation)):
             source.issue('TERMINAL_RECORD_MISSING', 'terminal.json')
     planned = plan.get('steps', []) if usable_plan else []
     if not isinstance(planned, list) or not all(isinstance(s, dict) and isinstance(s.get('id'), str) for s in planned):
@@ -424,7 +461,11 @@ def normalize(source, version=NORMALIZATION):
     attempted = [r['id'] for r in rows if r['attempted']]
     if counts['completed'] > counts['attempted'] or counts['attempted'] > counts['planned']:
         source.issue('EXECUTION_COUNTS_MISMATCH', 'steps')
-    if launches != attempted:
+    launch_consistent = launches == attempted
+    if version != '1':
+        planned_ids = [s['id'] for s in planned]
+        launch_consistent = len(launches) == len(set(launches)) and launches == [s for s in planned_ids if s in launches] and all(s in launches for s in attempted)
+    if not launch_consistent:
         source.issue('LAUNCH_ORDER_OR_ATTEMPTS_MISMATCH', 'events.jsonl')
     known = {'plan.json', 'plan.sha256', 'state.json', 'events.jsonl', 'environment.json', 'terminal.json'}
     unexpected = sorted(set(source.files) - source.used - known)
@@ -470,9 +511,11 @@ def markdown(obj):
     return '\n'.join(lines).encode('utf-8')
 
 
-def generate(directory, check=False, version=NORMALIZATION, recover_partial=False):
-    runner.require(version == NORMALIZATION, 'Unsupported normalization version')
+def generate(directory, check=False, version=None, recover_partial=False):
     base = Path(directory).expanduser().absolute()
+    if version is None:
+        version = '2' if path(base, 'lifecycle.json').exists() else '1'
+    runner.require(version in ('1','2'), 'Unsupported normalization version')
     with locked(base):
         source = Sources(base)
         obj = normalize(source, version)

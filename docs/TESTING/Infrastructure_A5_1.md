@@ -261,3 +261,5 @@ path bindings A4 без универсальной relocation, нет OS-level h
 sandbox/power-loss acceptance, Godot NOT_APPLICABLE opt-in, другие дорогие
 профили NOT_RUN. После обязательных remediation/retests и A5.2 требуется
 отдельное решение владельца; A5 в этом задании **не принят**.
+
+[Последующая remediation A5-R1](Infrastructure_A5_R1.md) регистрируется отдельно; исходные FAIL и критерии выше сохраняются.

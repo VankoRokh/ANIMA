@@ -335,12 +335,71 @@ Exit code и время смерти при reconciliation неизвестны;
 ручного разбора исходных records. Автоматическое восстановление повреждённых
 файлов не выполняется. Уничтожение runner не обещает terminal record.
 
+### A5-R1 — versioned lifecycle, gated launch и восстановление
+
+Immutable plan остаётся `anima.dev-run/1`. Новые prepare добавляют sidecar
+`lifecycle.json`: `schema=anima.dev-lifecycle/2`, run_id, exact plan_sha256,
+`launch=pipe-gate/1`. Sidecar не добавляется к историческим runs. Старый PREPARED
+plan нельзя исполнить новым runner без нового prepare/run_id; завершённые
+исторические runs по-прежнему читаются и проверяются. Legacy RUNNING не получает
+доказательство нового gate по отсутствию PID.
+
+`execution.json` связывает schema/run_id/plan hash с полной runner identity.
+Перед первым RUNNING шага сохраняется `steps/ID.launch.json` с тем же binding
+и runner. После Popen собственного gated session child сохраняется
+`steps/ID.gate.json` с identity; затем start record и `steps/ID.permit.json`
+с hash gate record. Только после fsync этих records parent отправляет байт G
+по pipe. `steps/ID.released.json` с hash permit — наблюдение успешной передачи,
+не утверждение о завершении или даже успешном exec workload. Permit без released
+не доказывает отсутствие исполнения: авария могла произойти сразу после write.
+
+Child имеет только read end; parent — только write end после spawn. До G child
+не выполняет workload, при EOF/неверном token выходит fail-closed. При exec
+read FD закрывается, controlling channel workload не наследуется. Все parent
+FD закрываются в finally; гибель parent закрывает последний writer. Процессы
+не возобновляются автоматически. Нет daemon/scheduler или нового research executor.
+
+Reconcile проверяет sidecar/execution/launch/permit bindings и подтверждённую
+потерю runner. До durable permit сочетание проверенного pipe protocol и его
+records доказывает pre-execution interruption даже в окне child-created без PID
+record; одно лишь отсутствие PID этого не доказывает. После permit необходима
+проверка зарегистрированной identity/group; active/unknown workload оставляет
+неопределённость. Foreign/mismatched PID/start/host/boot не разрешает сигналов.
+Причины `PRE_EXECUTION_INTERRUPTION` и `CONFIRMED_LOSS` различаются. Неизвестные
+exit/end/duration не реконструируются.
+
+Status строго проверяет JSON без duplicate keys и точную структуру state:
+PREPARED — status/utc; RUNNING — status/utc/runner/step и optional workload;
+terminal — status/utc/reason. UTC timezone обязателен; nullable identity означает
+неизвестную identity, присутствующая полная identity валидируется структурно
+(host/machine/boot, nullable process, положительные integer PID/PGID/session/start,
+boolean zombie). Structural validity не означает alive. Неизвестные fields/types,
+версии или malformed bytes дают ненулевой exit без перезаписи источника.
+
+Terminal v2 содержит schema/run_id/plan_sha256 и прежние status/reason/outcomes/
+end_utc/duration. Reconcile под тем же exclusive lock проверяет immutable plan,
+ordered exact step records, start/producer/argv/cwd, saved checkout provenance,
+log/artifact integrity, согласованность причины и journal, подтверждённую потерю
+runner и отсутствие неподтверждённых workload. COMPLETED с недостающим обязательным
+artifact не восстанавливается. FAILED из-за исходно отсутствующего producer
+artifact сохраняет отрицательную семантику, не превращается в COMPLETED.
+
+Если terminal корректен, смерть wrapper не заменяет известный outcome на
+INTERRUPTED. Terminal/step/log/artifact bytes сохраняются; добавляется observation
+и обновляется только state. При уже записанном совпадающем terminal event state
+публикуется из него без второго terminal transition. Авария между observation,
+event и state publication допускает повторный reconcile: исходный префикс events
+сохраняется, valid staging state records остаются Evidence. Противоречивый terminal,
+причина, journal, ownership или material дают UNKNOWN с диагностикой; нет ложного
+авторитетного результата. Это локальная crash-window recovery, не гарантия всех
+сценариев потери питания или hostile filesystem writer.
+
 ## A3 — автоматическая техническая отчётность
 
 Общий versioned receipt дополняет исходные JUnit XML, JSON и JSONL, сохраняя
 producer schema/version, пути и hashes оригиналов. Исторические receipts не
 переписываются. Реализация A3: `python3 -B -m scripts.dev_report`; формат
-receipt — `anima.dev-validation/1`, версия нормализации — `1`.
+receipt — `anima.dev-validation/1`, версия нормализации новых lifecycle runs — `2`; историческая `1` сохраняется.
 
 | Категория receipt | Обязательное содержание |
 | --- | --- |
@@ -450,7 +509,9 @@ Reporter не проверяет живость процессов и не вы�
 runner держит flock — reporter отказывает. Стабильный RUNNING без lock допускает
 только диагностический snapshot. Если terminal уже записан, а последний state
 ещё RUNNING, фиксируется `TERMINAL_STATE_CONTRADICTION`, authoritative final false.
-Сценарий воспроизведён synthetic fixture; lifecycle A2 этим этапом не исправляется.
+Исторический сценарий A5.1 сохранён; его исправление и повторные испытания
+регистрируются в [A5-R1](TESTING/Infrastructure_A5_R1.md). До reconcile противоречие
+по-прежнему diagnostic; после проверенного восстановления возможен authoritative receipt.
 После reconciliation без terminal record сохраняются частичные результаты,
 INTERRUPTED и unknown end/exit/duration; timestamp наблюдения не считается временем
 смерти процесса. Повреждённые JSON/JSONL/XML дают явную диагностику; unsafe paths
@@ -486,7 +547,11 @@ Backend attempt/generation/completion counts из неизвестных experim
 не подменяются этими process counts.
 
 Производные материалы:
-`RUN/reports/dev-validation-1/SOURCE_SHA256/{receipt.json,report.md,COMPLETE.json}`.
+`RUN/reports/dev-validation-VERSION/SOURCE_SHA256/{receipt.json,report.md,COMPLETE.json}`.
+Без lifecycle sidecar используется frozen normalization 1; для lifecycle v2 —
+normalization 2. Старые canonical bytes под version 1 не меняются. V2 дополнительно
+использует strict state/journal/terminal validation и регистрирует launch records
+и valid state staging files; данные v2 не приписываются legacy runs.
 SOURCE_SHA256 вычисляется из canonical listing первичных paths/bytes/hashes.
 `COMPLETE.json` записывается последним и связывает bytes/hashes обоих файлов.
 `reports/`, `reporting-errors/` и bytes `run.lock` не входят в primary listing;
@@ -766,7 +831,8 @@ A5.2 требует самостоятельного исполнения вла
 A5 проверяет реализованные A2–A4 на отдельном малом корпусе. Для каждого случая
 нужны план, ожидаемое поведение, process/criterion outcomes, partial logs, artifacts
 и проверка связей. A5.1 выполнен: 47 PASS, 3 FAIL, 1 NOT_RUN; три blocking defects зарегистрированы
-в отдельной методике. A5.2 остаётся NOT_RUN; инфраструктура A5 **не принята**.
+в отдельной методике. Исторические FAIL сохраняются; [A5-R1](TESTING/Infrastructure_A5_R1.md) отдельно
+проверяет исправления. A5.2 остаётся NOT_RUN; инфраструктура A5 **не принята**.
 Self-tests A2–A4 не заменяют комплексную приёмку и решение владельца.
 
 | Случай | Ожидаемая проверка |
