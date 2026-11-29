@@ -270,3 +270,22 @@ def test_unknown_saved_workload_does_not_authorize_terminal(setup):
         assert r.reconcile(base)['decision']=='UNKNOWN'
         assert not signals.called
     assert r.read_state(base)['status']=='RUNNING'
+
+
+def test_boot_change_does_not_prove_preexecution(setup,monkeypatch):
+    base,marker=fixture_run(setup);fault(base,'launch_intent',marker)
+    previous=r.host();changed=dict(previous,boot='different-boot')
+    monkeypatch.setattr(r,'host',lambda:changed)
+    with mock.patch.object(os,'killpg') as signals:
+        result=r.reconcile(base)
+        assert result['decision']=='UNKNOWN' and not signals.called
+    assert r.read_state(base)['status']=='RUNNING' and not marker.exists()
+
+
+def test_metadata_records_sync_parent_directory(setup,monkeypatch):
+    base=r.prepare(setup[1],setup[2]);synced=[]
+    original=r.sync_directory
+    def track(path):synced.append(Path(path));return original(path)
+    monkeypatch.setattr(r,'sync_directory',track)
+    r.record(base,'steps/proof.json',{'proof':'durable'})
+    assert base/'steps' in synced

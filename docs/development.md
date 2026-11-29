@@ -362,7 +362,9 @@ FD закрываются в finally; гибель parent закрывает п�
 Reconcile проверяет sidecar/execution/launch/permit bindings и подтверждённую
 потерю runner. До durable permit сочетание проверенного pipe protocol и его
 records доказывает pre-execution interruption даже в окне child-created без PID
-record; одно лишь отсутствие PID этого не доказывает. После permit необходима
+record; одно лишь отсутствие PID этого не доказывает. При смене boot до permit
+pre-execution proof не переносится через перезагрузку: сохраняется UNKNOWN.
+После permit необходима
 проверка зарегистрированной identity/group; active/unknown workload оставляет
 неопределённость. Foreign/mismatched PID/start/host/boot не разрешает сигналов.
 Причины `PRE_EXECUTION_INTERRUPTION` и `CONFIRMED_LOSS` различаются. Неизвестные

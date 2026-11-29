@@ -199,3 +199,11 @@ reproducibility. Повреждённые/противоречивые запи�
 UNKNOWN сохраняется при недостаточных доказательствах. Не проверялись arbitrary
 power-loss/hostile filesystem writers, полная регрессия ANIMA, fresh inference,
 Godot, endurance и большие матрицы. A6 и исправления R9.5 не выполнялись.
+
+### Дополнительная граница durable proof
+
+После первого GREEN дополнительно проверены fsync directory entries metadata и
+консервативный UNKNOWN при boot change до permit. Это усиление того же A5-02,
+не новое средство исполнения. Первые GREEN и пакеты сохраняются; окончательный
+повтор на обновлённом implementation регистрируется отдельно ниже. Промежуточный
+owner plan на 463f284 не исполнялся и не будет выдан как финальный A5.2.

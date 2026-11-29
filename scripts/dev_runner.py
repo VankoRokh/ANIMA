@@ -173,8 +173,15 @@ def exclusive(path, data):
         stream.write(data); stream.flush(); os.fsync(stream.fileno())
 
 
+def sync_directory(directory):
+    fd=os.open(directory,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
+
 def record(base, name, obj):
     exclusive(safe(base, name), (json.dumps(obj, ensure_ascii=False, sort_keys=True) + '\n').encode())
+    sync_directory(safe(base,name).parent)
 
 
 def event(base, obj):
@@ -345,6 +352,7 @@ def publish_state(base, value):
     temporary = 'state-' + uuid.uuid4().hex + '.tmp'
     record(base, temporary, value)
     os.replace(safe(base, temporary), safe(base, 'state.json'))
+    sync_directory(base)
 
 
 def lifecycle(base, plan):
@@ -822,6 +830,7 @@ def reconcile(base):
                         require(launch['runner']==saved['runner'],'Launch/runner identity mismatch')
                     owned=gate['identity'] if gate else saved.get('workload')
                     if modern and not permitted:
+                        require(all(host()[k]==launch['runner'][k] for k in ('host','machine','boot')), 'Pre-execution proof requires original host/boot')
                         # Protocol proof, not absence of PID: no byte can be released without a durable permit.
                         if gate and workload_state(owned)!='LOST':
                             observation['decision']='WORKLOAD_ACTIVE_OR_IDENTITY_UNKNOWN'
