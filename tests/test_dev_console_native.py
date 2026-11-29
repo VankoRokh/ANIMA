@@ -8,10 +8,12 @@ def test_real_native_dialogs_and_wheel():
 import tkinter as tk
 from tkinter import filedialog,ttk
 from scripts.dev_console.interactions import install
-from scripts.dev_console.widget_events import install_wheel
+from scripts.dev_console.widget_events import install_wheel,resolve
 from scripts.dev_console.visual import VisualSystem
 r=tk.Tk();v=VisualSystem(r);install(r);install_wheel(r);errors=[];r.report_callback_exception=lambda *e:errors.append(str(e[1]))
-r.tk.eval('toplevel .native; ttk::entry .native.input; pack .native.input');r.update();r.tk.call('destroy','.native')
+r.tk.eval('toplevel .native; ttk::entry .native.input; pack .native.input');r.update();assert resolve(r,'.native.input') is None
+r.tk.call('destroy','.native');assert resolve(r,'.native.input') is None and resolve(r,123) is None
+removed=ttk.Entry(r);removed.destroy();assert resolve(r,removed) is None
 def cancel():
  for name in r.tk.splitlist(r.tk.call('winfo','children','.')):
   if str(name)!='.':
@@ -26,6 +28,14 @@ try:filedialog.askdirectory(parent=r)
 except tk.TclError:pass
 frame=ttk.Frame(r);frame.pack();canvas=tk.Canvas(frame,height=100);canvas.pack();inner=ttk.Frame(canvas);canvas.create_window(0,0,window=inner,anchor='nw');text=tk.Text(inner,height=3);text.pack();text.insert('1.0','line\\n'*100);canvas.configure(scrollregion=(0,0,100,2000));r.update()
 before=text.yview();outer=canvas.yview();text.event_generate('<Button-5>');r.update();assert text.yview()!=before and canvas.yview()==outer
+from scripts.dev_console.visual import confirm_action
+modal=tk.Toplevel(r);modal.update_idletasks();modal.grab_set()
+def escape():
+ dialogs=[w for w in r.winfo_children() if isinstance(w,tk.Toplevel) and w.title()=='Cancel check']
+ assert dialogs
+ d=dialogs[0];d.focus_force();d.event_generate('<Escape>')
+r.after(100,escape);assert confirm_action(r,'Cancel check','Read only test','Scope') is False
+assert r.grab_current()==modal;modal.grab_release();modal.destroy()
 assert not errors,errors
 r.destroy()
 '''

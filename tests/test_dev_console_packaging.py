@@ -98,18 +98,19 @@ def test_gui_package_cycle_and_reopen(spec,settings,setup,tmp_path,monkeypatch):
     import os,subprocess,sys
     from dataclasses import asdict
     if not os.environ.get('DISPLAY'):pytest.skip('desktop unavailable')
-    run_settings,plan,tmp=setup;base=r.prepare(plan,run_settings.runs_root);r.execute(base)
+    run_settings,plan,tmp=setup;settings=replace(settings,runs_root=run_settings.runs_root);base=r.prepare(plan,run_settings.runs_root);r.execute(base)
     report,_=dev_report.generate(base,check=True)
     before={str(p.relative_to(base)):p.read_bytes() for p in base.rglob('*') if p.is_file()}
     env=dict(os.environ,XDG_STATE_HOME=str(tmp_path/'state'))
     script='''
+import gc;gc.disable()
 import tkinter as tk,json,sys,time
 from pathlib import Path
 from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
-from scripts.dev_console import audit_views
+from tests.gui_audit_driver import click,approve,native_select
 root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[2]).parent/'absent-settings',initial_settings=validate(json.loads(sys.argv[1])),strict_callbacks=True)
-a=app.audit;app.show('Аудит');audit_views.messagebox.askyesno=lambda *args,**kw:True
+a=app.audit;app.show('Аудит')
 root.update()
 def wait(predicate):
  end=time.monotonic()+10
@@ -118,9 +119,10 @@ def wait(predicate):
 wait(lambda:not app.settings_busy and app.dispatcher.pending==0)
 a.load_spec(json.loads(sys.argv[2]));a.add_report(sys.argv[3],sys.argv[4])
 wait(lambda:len(a.spec.get('report_selections',[]))==1 and app.dispatcher.pending==0)
-a.request_prepare();wait(lambda:a.selected is not None and app.dispatcher.pending==0)
-a.request_build();wait(lambda:a.result is not None and app.dispatcher.pending==0)
-a.target=a.result['zip'];a.allowed_runs=[sys.argv[3]];a.request_verify()
+approve(root,'Подготовка плана');a.request_prepare();wait(lambda:a.selected is not None and app.dispatcher.pending==0)
+approve(root,'Сборка пакета');a.request_build();wait(lambda:a.result is not None and app.dispatcher.pending==0)
+a.set_target(a.result['zip']);wait(lambda:bool(a.dependencies) and app.dispatcher.pending==0)
+approve(root,'Предоставление доступа');a.grant('runs',sys.argv[3]);approve(root,'Проверка пакета');a.request_verify()
 wait(lambda:getattr(a,'last_verification',None) is not None and app.dispatcher.pending==0)
 assert a.last_verification['result']['checks']['Integrity']['status']=='MATCHED'
 assert a.last_verification['result']['Authenticity']['status']=='UNVERIFIED'

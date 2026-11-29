@@ -40,7 +40,7 @@ def tools(settings):
 
 def open_plan(settings,directory):
     base=backend.local(str(Path(directory).absolute()))
-    if base.parent!=Path(settings.packages_root).resolve():raise ValueError('Выберите соответствующий packages root в Настройках')
+    if not base.is_relative_to(Path(settings.packages_root).resolve()):raise ValueError('Выберите соответствующий packages root в Настройках')
     path=backend.safe(base,'plan.json');plan=backend.validate(read(path))
     checksum=backend.sha(backend.read_small(path))
     if checksum!=backend.safe(base,'plan.sha256').read_text().strip() or plan['package_id']!=base.name:raise ValueError('Package plan identity/checksum mismatch')
@@ -50,14 +50,16 @@ def open_plan(settings,directory):
     zip_path=backend.safe(base,'package.zip')
     try:previous=last_verification(str(zip_path)) if zip_path.is_file() else None
     except (ValueError,OSError,KeyError,TypeError):previous={'utc':None,'result':{'overall':'CORRUPT_LOCAL_OBSERVATION; package not classified from this record'}}
-    return dict(last_verification={'utc':previous.get('utc'),'overall':previous.get('result',{}).get('overall')} if previous else None, zip_sha256=backend.runner.digest(zip_path) if zip_path.is_file() and zip_path.stat().st_size<=backend.MAX_TOTAL+1048576 else None, directory=str(base),plan=plan,checksum=checksum,state=state,zip=str(zip_path) if zip_path.is_file() else None,
+    return dict(last_verification={'utc':previous.get('utc'),'overall':previous.get('result',{}).get('overall')} if previous else None, zip_sha256=None, directory=str(base),plan=plan,checksum=checksum,state=state,zip=str(zip_path) if zip_path.is_file() else None,
                 bytes=zip_path.stat().st_size if zip_path.is_file() else None,
                 counts={mode:sum(m['mode']==mode for m in plan['materials']) for mode in ('EMBEDDED','EXTERNAL','MISSING')},
                 verification='NOT_CHECKED; recorded completion/ZIP presence is not integrity')
 
 
-def index(settings,offset=0):
-    root=Path(settings.packages_root);rows=[];more=False
+def index(settings,offset=0,root=None):
+    root=backend.local(str(Path(root or settings.packages_root).absolute()))
+    if not root.is_relative_to(Path(settings.packages_root).resolve()):raise ValueError('Index root outside packages root')
+    rows=[];more=False
     if not root.exists():return rows,more
     with os.scandir(root) as entries:
         seen=0
@@ -66,6 +68,9 @@ def index(settings,offset=0):
             if seen<offset:seen+=1;continue
             if len(rows)>=settings.page_limit:more=True;break
             try:
+                kind,reason=classify(entry.path)
+                if kind!='REGISTERED':
+                    rows.append(dict(id=entry.name,directory=entry.path,state=kind,diagnostic=reason));continue
                 item=open_plan(settings,entry.path)
                 row=dict(id=item['plan']['package_id'],directory=item['directory'],purpose=item['plan']['purpose'],candidate=item['plan']['snapshots']['candidate'],state=item['state'],zip=item['zip'],bytes=item['bytes'],counts=item['counts'],verification=item.get('last_verification') or 'NOT_CHECKED')
             except (ValueError,OSError,KeyError,TypeError) as exc:
@@ -107,10 +112,12 @@ def state_root():
     return (Path(xdg) if Path(xdg).is_absolute() else Path.home()/'.local/state')/'anima-development-console/package-verification'
 
 
-def verify(settings,target,allowed_sources=(),allowed_runs=(),record=True):
+def verify(settings,target,allowed_sources=(),allowed_runs=(),record=True,expected_identity=None):
     tools(settings)
     # No derived allowlist from manifest: only explicit owner selection.
+    if expected_identity is not None and target_identity(target)!=expected_identity:raise ValueError('Verification target bytes changed after confirmation')
     value=backend.verify(target,allowed_sources=tuple(allowed_sources),allowed_runs=tuple(allowed_runs))
+    if expected_identity is not None and target_identity(target)!=expected_identity:raise ValueError('Verification target bytes changed during observation')
     result=dict(target=str(target),utc=backend.runner.utc(),allowed_sources=list(allowed_sources),allowed_runs=list(allowed_runs),result=value,limitation='Observation only; not a continuing verification or publication permission')
     if record:
         location=state_root().resolve()
@@ -138,3 +145,90 @@ def open_directory(directory):
     path=backend.local(str(Path(directory).absolute()))
     if not path.is_dir():raise ValueError('Not a directory')
     subprocess.Popen(['xdg-open',str(path)],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True)
+
+
+def classify(directory):
+    base=Path(directory)
+    if (base/'plan.json').exists():
+        try:
+            obj=read(base/'plan.json')
+            if obj.get('schema')!=backend.PLAN:return 'UNSUPPORTED','Historical/unsupported plan schema; no migration'
+            return 'REGISTERED','A4 plan present; checksum validation follows'
+        except (ValueError,OSError,AttributeError):return 'MALFORMED','Unreadable/malformed plan record'
+    if (base/'.anima-package-root').is_file():
+        marker=(base/'.anima-package-root')
+        if marker.is_symlink():return 'MALFORMED','Symlink package root marker'
+        if marker.stat().st_size>128 or marker.read_text()!=backend.VERSION+'\n':return 'UNSUPPORTED','Unsupported package root marker version'
+        return 'PACKAGE_ROOT','Корень A4 packages; двойной щелчок открывает вложенный индекс'
+    if all((base/name).exists() for name in ('method.json','results.json')):return 'AGGREGATE','Acceptance aggregate, not A4 package'
+    if any((base/name).exists() for name in ('documentary','package.zip','BUILD_COMPLETE.json','plan.sha256')):return 'PARTIAL','A4 artifacts exist but plan is missing'
+    return 'UNREGISTERED','No recognized A4 registration metadata'
+
+
+def declarations(target):
+    content=backend.read_payload(backend.local(str(Path(target).absolute())))
+    obj=backend.runner.parse_json(content['EVIDENCE_MANIFEST.json'])
+    return {'embedded':[{'id':m['id'],'role':m['role']} for m in obj['materials'] if m['mode']=='EMBEDDED'],
+            'external':[m['source'] for m in obj['materials'] if m['mode']=='EXTERNAL'],
+            'missing':[m['id'] for m in obj['materials'] if m['mode']=='MISSING'],
+            'runs':[r['run_directory'] for r in obj.get('reports',[]) if r.get('run_directory')],
+            'warning':'Untrusted declarations only; no external path was read'}
+
+
+def role_options(spec):
+    roles=set(backend.GENERATED_ROLES)
+    roles.update(m['role'] for m in spec.get('materials',[]))
+    if spec.get('report_selections'):
+        # Roles produced by the current add_report contract, read from its code constants.
+        import ast,inspect
+        tree=ast.parse(inspect.getsource(backend.add_report))
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Tuple) and len(node.elts)==3 and all(isinstance(v,ast.Constant) and isinstance(v.value,str) for v in node.elts):
+                if node.elts[1].value in ('receipt.json','report.md','COMPLETE.json'):roles.add(node.elts[2].value)
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='material' and len(node.args)>=3 and isinstance(node.args[2],ast.Constant):roles.add(node.args[2].value)
+    return sorted(roles)
+
+
+def simple_errors(spec):
+    errors=[]
+    for key in ('package_id','purpose','scope','reproduction'):
+        if not isinstance(spec.get(key),str) or not spec[key].strip():errors.append(key+': обязательное поле')
+    try:backend.runner.identifier(spec.get('package_id'))
+    except (ValueError,TypeError):errors.append('package_id: недопустимый идентификатор')
+    try:backend.git_sha(spec.get('snapshots',{}).get('candidate'))
+    except (ValueError,TypeError):errors.append('candidate: требуется полный SHA (40 hex)')
+    if not spec.get('required_roles'):errors.append('required_roles: выберите хотя бы одну роль')
+    if not spec.get('materials') and not spec.get('report_selections'):errors.append('materials: выберите материал или конкретный report')
+    return errors
+
+
+def zip_checksum(item):
+    path=backend.safe(backend.local(item['directory']),'package.zip')
+    return backend.runner.digest(path)
+
+
+def target_identity(target):
+    """Bind explicit selected target; does not dereference manifest sources."""
+    path=backend.local(str(Path(target).absolute()))
+    if path.is_file():
+        backend.runner.require(path.stat().st_size<=backend.MAX_TOTAL+1024*1024,'Oversized ZIP')
+        return backend.runner.digest(path)
+    content=backend.read_payload(path)
+    return backend.sha(backend.canonical({name:backend.sha(data) for name,data in sorted(content.items())}))
+
+
+def validate_draft(value):
+    if not isinstance(value,dict) or value.get('schema')!=backend.PLAN:raise ValueError('schema: требуется A4 package spec/1')
+    for key in ('package_id','purpose','scope','reproduction'):
+        if not isinstance(value.get(key),str):raise ValueError(key+': требуется строка')
+    snapshots=value.get('snapshots')
+    if not isinstance(snapshots,dict) or not isinstance(snapshots.get('candidate'),str):raise ValueError('snapshots.candidate: требуется строка')
+    for key in ('implementation','execution','historical','preparation'):
+        if not isinstance(snapshots.get(key),list) or any(not isinstance(v,str) for v in snapshots[key]):raise ValueError('snapshots.'+key+': требуется список SHA')
+    if not isinstance(value.get('required_roles'),list) or any(not isinstance(v,str) for v in value['required_roles']):raise ValueError('required_roles: требуется список ролей')
+    for key in ('materials','reports','report_selections'):
+        if not isinstance(value.get(key,[]),list) or any(not isinstance(v,dict) for v in value.get(key,[])):raise ValueError(key+': требуется список объектов')
+    for material in value['materials']:
+        if any(not isinstance(material.get(key),str) for key in ('id','role','mode')):raise ValueError('materials: требуется id/role/mode')
+    result=copy.deepcopy(value);result.setdefault('report_selections',[]);return result

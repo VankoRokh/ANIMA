@@ -103,6 +103,8 @@ class Console:
         self.audit=AuditViews(self)
         from .interactions import install
         install(root)
+        from .widget_events import install_wheel
+        install_wheel(root)
         bottom = ttk.Frame(root, padding=8)
         bottom.grid(row=2, column=0, sticky='ew')
         bottom.columnconfigure(0, weight=1)
@@ -240,6 +242,7 @@ class Console:
         if visible:self.navigation.grid()
         else:self.navigation.grid_remove()
         if hasattr(self,'browser'):self.browser.adapt(self.root.winfo_width())
+        if hasattr(self,'audit'):self.audit.adapt(self.root.winfo_width())
 
     def choose_path(self, key):
         value = (filedialog.askopenfilename(parent=self.root, title='Python executable')
@@ -470,7 +473,7 @@ class Console:
         from .interactions import manager
         manager(self.root).close()
         if hasattr(self,'audit') and self.audit.active_operations and not self.smoke and not self.strict_callbacks:
-            if not messagebox.askyesno('Package operation выполняется','Закрыть без ожидания? Detached packaging не гарантируется; возможен partial package. Reopen восстановит фактические records.',parent=self.root):return
+            if not self.audit.ask('Закрытие во время package operation','Возможен partial package. Закрыть без ожидания?', 'Detached packaging не гарантируется. Reopen восстановит actual records; операция не повторяется автоматически.'):return
         self.closed = True
         self.dispatcher.close()  # без join и без сигналов subprocess
         self.root.after_cancel(self.after_id)

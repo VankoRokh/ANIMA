@@ -1918,3 +1918,112 @@ Text/Treeview/Canvas под исходным widget; Combo/Listbox сохран�
 применяется ко всем существующим разделам и новым modal/native mapped widgets,
 не меняя popup bindings R2.1. Shared compact confirmations используют существующий
 visual system и disclosure полного scope, Esc/WM close означают отказ.
+
+### A6.4-R1 — уточнение рабочего процесса аудита
+
+Исходный implementation — `ff2027f1d0048dcf32620f5bb4edc6fe5dfe33d0`.
+A6.4 owner acceptance ранее BLOCKED; исправление GUI и автоматические checks
+не являются новой пользовательской приёмкой. A5/A6.3-R2.1 ACCEPTED_SCOPED
+сохраняются. A6.5, cancellation и Observability не начаты. A2–A4 не изменены.
+
+Подтверждённые причины и изменения:
+
+| ID | Причина в исходном GUI | Изменение / граница проверки |
+| --- | --- | --- |
+| F01 | Global Map handlers предполагали Python widget; native Tcl controls приходят строковым pathname | `widget_events.resolve`; реальные file/directory dialogs, повторный выбор ZIP; callback diagnostics/strict mode сохранены |
+| F02 | Индекс требовал plan.json непосредственно в каждом каталоге | PACKAGE_ROOT, AGGREGATE, UNREGISTERED, PARTIAL, UNSUPPORTED и MALFORMED различаются с причиной; двойной щелчок по PACKAGE_ROOT открывает ограниченный вложенный индекс |
+| F03 | Четыре шага были заголовком одной длинной формы | Четыре отдельных представления, видимый шаг, постоянные Назад/Далее/Подготовить/Собрать; подготовку immutable plan нельзя пропустить |
+| F04 | Отказ backend возникал без проверки полей до диалога | Обязательные поля отмечены *, локально проверяются ID/candidate/назначение/scope/reproduction/materials/roles; backend остаётся authority |
+| F05 | Обязательные роли требовали ввода идентификаторов | Checkboxes с описаниями и исходными IDs; generated roles и роли actual A4 add_report; ничего не выбирается молча; дополнительная отсутствующая роль задаётся явно |
+| F06 | Значения формы накладывались на отдельный JSON при collect | Один canonical draft; form changes сразу отражены в JSON; неприменённый JSON блокирует изменения формы/материалов и операции до Apply/Discard |
+| F07 | System messagebox содержал длинные технические структуры | Общий compact transient confirmation, отдельное раскрытие scope/paths/fingerprint/allowlists, Esc/close = отказ; восстановление предшествующего modal grab |
+| F08 | Действия находились в длинных вертикальных формах | Верхние action groups, adaptive перенос, отдельные шаги/панели, scroll; основные prepare/build controls остаются над формой |
+| F09 | Ошибки сообщались преимущественно через status bar, результат содержал словари | Заметная локальная ошибка; четыре dimension cards, отдельные internal/external/A3 findings; raw JSON/traceback отдельно |
+| F10 | Единого маршрутизатора колеса не было | Общий app bindtag, один ближайший scrollable widget; дочерний Text не прокручивает одновременно outer Canvas; native dropdowns сохраняют Tk behavior |
+| F11 | Prepare/build не закрепляли согласованную новую строку; index читал hash каждого ZIP | Selected summary и строка обновляются одним item; selection закреплён независимо от страницы; stale callbacks отвергаются; ZIP hash только при build/явном copy checksum/verify |
+| F12 | Смена target сохраняла allowlists/raw result; dependencies не были видны | Новая цель очищает разрешения/observation/JSON; manifest declarations отображаются без external reads; grant конкретного файла/run подтверждается отдельно; лишние permissions отмечаются |
+
+Пять изученных каталогов `a5-r1-final-379c239`, `a5-1-94cc753-ea0a6ae`,
+`a5-r1-green-557b724`, `a5-r1-red-629eaad`, `a5-2-owner-9933ab6-f20c9d5c`
+содержат `.anima-package-root` и вложенные packages: это PACKAGE_ROOT,
+а не malformed plan. Исторические schema не мигрируют и недостающие метаданные
+не создаются. Индекс ограничен `page_limit`, не рекурсивен и не является verifier.
+Переход на вложенный root выполняется явно; возврат — «Корень пакетов».
+
+Мастер: «Создание пакета» → 1) обязательные scope fields → 2) конкретные
+материалы/report и явный выбор required roles → 3) обзор фактического draft,
+расширенный редактируемый JSON, подготовка → 4) immutable plan и отдельное
+подтверждение build. Импорт spec/открытие immutable plan доступны с первого шага.
+A3 suggestions включают validation-receipt, technical-report, report-completion,
+execution-plan; generated roles берутся из A4. Дополнительная обязательная роль
+может оставаться отсутствующей: это не основание улучшать Completeness.
+Подготовка читает только явно выбранные источники, показанные в confirmation;
+GUI предварительная проверка не вычисляет Evidence integrity/provenance.
+
+Verify preview связывает действие с текущим target fingerprint, settings revision,
+selection generation и точным набором permissions. Перед и после A4 verification
+проверяется неизменность выбранного target; это не доказательство отсутствия всех
+промежуточных изменений. Directory fingerprint использует A4 bounded read_payload,
+ZIP — scoped streaming digest с A4 размерным пределом. Никакого доступа к external
+файлам из declarations; пути остаются недоверенными строками до explicit grant.
+Текущая цель, текущие grants и permissions прошлого observation разделены.
+Stored verification после reopening обозначен историческим, не текущим.
+Authenticity UNVERIFIED означает отсутствие независимого подтверждения.
+Ни build, ни TECHNICAL_CHECKS_ONLY не разрешают передачу/публикацию материалов.
+
+Read-only проверка owner package `a6-4-owner-demo-01`: 4 EMBEDDED, 0 EXTERNAL,
+0 MISSING; ZIP 56494 bytes, SHA-256
+`8630dfd4b4058cf22acb8ace6f76c53487e9d7bee899bbf0fba8f5773709986f`.
+Candidate — `285997315d29a0ddd80545a911a1f1c8777ce445`; report selection сохранён
+`dev-validation-2/b5509149f62d7d75af1ef22113f966f657fda591402f1eabbcf86499903ead54`.
+Повторная проверка без rebuild: Integrity MATCHED, Completeness COMPLETE,
+Provenance CONSISTENT, internal MATCHED, A3 derived/primary MATCHED,
+Authenticity UNVERIFIED, Overall TECHNICAL_CHECKS_ONLY, findings нет.
+Достаточен один явно разрешённый headless run; сохранённое owner observation
+также разрешало GUI JUnit file, хотя EXTERNAL не заявлены. Это лишнее разрешение,
+не свидетельство external material. Scoped before/after inventory: 20 package files
+и 21 выбранный primary run file неизменны; pytest не повторялся.
+
+Локальные R1 evidence:
+`~/ANIMA-Evidence/development-sources/A6.4-R1/audit-r1-20261129T224827Z/`.
+Здесь owner verification, stored observation, selected-original hashes,
+historical classification, RED observations, JUnit/logs и реальные screenshots.
+Они локальные, в Git не публикуются. Screenshots фиксируют actual widgets и явно
+названный demonstration scope; это не independent audit и не owner UX verdict.
+
+Пользовательская проверка R1: запустить `.venv/bin/python -B -m scripts.dev_console`;
+открыть owner package/ZIP дважды после reopening, убедиться в отсутствии callback
+exception; пройти четыре шага нового draft, выбрать A3 report и required roles
+без ручного ввода IDs; проверить ошибку пустого поля и Apply/Discard JSON;
+отменить confirmation, затем отдельно prepare/build нового ID; сверить строку и
+summary; проверить declarations без grants, разрешить только нужный run и verify;
+сменить ZIP — grants/старый raw result должны очиститься. Проверить колесо над
+формой, Text и таблицами, popup и compact 760×540. Owner rerun R1 — NOT_RUN.
+
+Ограничения: selected-package metadata индекс не проверяет ZIP integrity;
+unsupported исторические форматы требуют отдельного контракта; compact views
+используют вертикальный scroll, одновременный показ всех сведений не обещается;
+закрытие во время package operation может оставить partial package, detached
+packaging не гарантируется. Новый backend, retry, recovery и автоматические grants
+не добавлены. Системные native dialogs сохраняют собственное оформление и bindings.
+
+R1 проверка: короткая A6/A3/A4/documentation regression — 162 PASS,
+3 deselected / 18,44 s. Финальные adapter/native-target tests — 14 PASS,
+4 deselected / 3,44 s. Synthetic wizard через widgets, явные подтверждения и
+source verification выполнялся успешно; отмена не выполняла prepare.
+Общий GUI smoke прошёл. Audit layout probe охватывает light/dark/graphite и
+760×540/900×900/1440×900; построение widgets не равно UX acceptance.
+
+Существенное незакрытое ограничение: расширенная GUI suite дала 15 PASS и
+2 FAIL / 103,00 s: native ZIP reopening и второй GUI process с package reopening
+превышали исходный 15 s deadline. Повторные отрицательные результаты сохранены.
+Phase timestamps показывают задержку startup/event delivery до 11–14 s при
+простаивающих worker threads; faulthandler указывает на Tk update/mainloop.
+Причина UNKNOWN; не установлено, совпадает ли она с исторической нестабильностью
+R2. Новый Tcl pathname callback defect при этом отдельно воспроизведён RED и
+проверен GREEN на real native dialogs. Нельзя считать это полным GREEN всего F01.
+Deadlines и исходные acceptance criteria не увеличены/не ослаблены. Native driver
+ожидает mapped dialog/local grab, передаёт корректные root coordinates и проверяет
+mapped button; callback assertions попадают в strict diagnostics.
+До успешного полного GUI reopening и самостоятельной проверки владельцем A6.4-R1
+остаётся BLOCKED по приёмке. Эта запись не исправляет исторические timeout FAIL.

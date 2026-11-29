@@ -68,7 +68,7 @@ class VisualSystem:
 
 def confirmation(root,value,checksum):
     from .interactions import manager
-    manager(root).close();dialog=tk.Toplevel(root);dialog.title('Подтверждение запуска');dialog.transient(root)
+    manager(root).close();previous=root.grab_current();dialog=tk.Toplevel(root);dialog.title('Подтверждение запуска');dialog.transient(root)
     dialog.geometry('560x520');dialog.minsize(400,380);accepted=[False]
     plan=value['plan'];body=ttk.Frame(dialog,padding=16);body.pack(fill='both',expand=True)
     ttk.Label(body,text='Подтверждение запуска',style='Title.TLabel').pack(anchor='w',pady=8)
@@ -84,6 +84,7 @@ def confirmation(root,value,checksum):
     ttk.Button(buttons,text='Запустить',style='Primary.TButton',command=approve).pack(side='right',padx=4)
     dialog.bind('<Escape>',lambda event:dialog.destroy());dialog.protocol('WM_DELETE_WINDOW',dialog.destroy)
     dialog.update_idletasks();dialog.grab_set();dialog.focus_set();root.wait_window(dialog)
+    if previous is not None and previous.winfo_exists() and previous.winfo_viewable():previous.grab_set()
     return accepted[0]
 
 
@@ -103,7 +104,7 @@ def report_fields(obj,verification):
 
 def confirm_action(root,title,summary,details):
     from .interactions import manager
-    manager(root).close();dialog=tk.Toplevel(root);dialog.title(title);dialog.transient(root);dialog.geometry('540x430');accepted=[False]
+    manager(root).close();previous=root.grab_current();dialog=tk.Toplevel(root);dialog.title(title);dialog.transient(root);dialog.geometry('540x430');accepted=[False]
     body=ttk.Frame(dialog,padding=14);body.pack(fill='both',expand=True)
     ttk.Label(body,text=title,style='Title.TLabel').pack(anchor='w')
     ttk.Label(body,text=summary,wraplength=480).pack(anchor='w',fill='x',pady=12)
@@ -114,4 +115,5 @@ def confirm_action(root,title,summary,details):
     def approve():accepted[0]=True;dialog.destroy()
     ttk.Button(bar,text='Подтвердить',style='Primary.TButton',command=approve).pack(side='right',padx=8)
     dialog.bind('<Escape>',lambda event:dialog.destroy());dialog.grab_set();dialog.focus_set();root.wait_window(dialog)
+    if previous is not None and previous.winfo_exists() and previous.winfo_viewable():previous.grab_set()
     return accepted[0]
