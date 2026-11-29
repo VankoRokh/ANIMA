@@ -1868,3 +1868,35 @@ checksum → подтвердить build; проверить ZIP без allow �
 allow-source; различить четыре dimensions и UNVERIFIED authenticity; copy ZIP/hash,
 reopen и убедиться, что stored verification помечен historical. Проверить compact
 scroll/navigation/context menu. Никакой автоматической публикации. A6.5 не начат.
+
+A6.4 demonstration: package `a6-4-demonstration-d775ac0-860714`, ZIP
+`~/ANIMA-Evidence/packages/a6-4-demonstration-d775ac0-860714/package.zip`,
+64297 bytes, SHA-256
+`14caa3f719d14a061b13f9b8c9339f4d14cf0dc8d080a164d319d2a5dd2cd804`.
+EMBEDDED=5, EXTERNAL=1, MISSING=1 (optional note, не реконструирован).
+Implementation/preparation `d775ac02bdb013ec67253b3946ca53734fe81cb7`,
+candidate/execution 2859973 остаются раздельными. Повторный build дал те же ZIP bytes.
+Без allow-source/run: Integrity MATCHED, Completeness FAILED, Provenance PARTIAL,
+Overall INCOMPLETE_OR_INCONSISTENT. С exact owner GUI JUnit source и headless run:
+Integrity MATCHED, Completeness COMPLETE, Provenance CONSISTENT, internal MATCHED,
+external MATCHED, A3 derived/primary MATCHED, Authenticity UNVERIFIED,
+Overall TECHNICAL_CHECKS_ONLY. Это demo, не полный аудит ANIMA.
+
+Локальные records и screenshots:
+`~/ANIMA-Evidence/development-sources/A6.4/a6-4-demonstration-d775ac0-860714/`.
+`demonstration.json`, no-permission/explicit-permissions verification JSON,
+originals.sha256.json и owner-acceptance-binding.json сохраняют exact sources/results.
+Выбранные originals до/после GUI prepare/build/verify побайтово неизменны.
+Final screenshots: final-light-audit-1440x900.png (Пакеты),
+final-dark-audit-900x900.png и final-graphite-audit-760x540.png (Проверка).
+Presentation snapshot `cac4a96` отдельно от package implementation записан в
+presentation-binding.json. Исходный JSON теперь раскрывается отдельно, external и
+report-source findings показаны человекочитаемо; recorded allow scope обозначен
+вместе с UTC, current controls не выдаются за разрешения прошлого observation.
+На compact screenshot требуется vertical scroll — это известное ограничение,
+а не обещание одновременного отображения всех действий. Без новых цветов/redesign.
+
+Дополнительная точечная regression: 9 packaging GUI/adapter tests PASS / 20,65 s,
+включая import/checksum guard, negative producer и два execution snapshots.
+Окончательные короткие checks повторяются на final documentation/test commit.
+Полная ANIMA regression, fresh/Godot/endurance и A6.5 NOT_RUN/out of scope.

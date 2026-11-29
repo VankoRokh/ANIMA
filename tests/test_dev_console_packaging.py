@@ -64,9 +64,11 @@ def test_pagination_malformed_and_unsupported(spec,settings):
 
 def test_concrete_a3_reports_and_snapshots(setup,settings,spec):
     settings_run,plan,tmp=setup;root=settings_run.runs_root
+    plan['steps'][0]['argv'][-1]='raise SystemExit(1)'
     base=r.prepare(plan,root);r.execute(base)
     source={str(p.relative_to(base)):p.read_bytes() for p in base.rglob('*') if p.is_file()}
     selected,obj=dev_report.generate(base,check=True)
+    assert obj['steps'][0]['normalized']['status']=='FAIL'
     value=a.add_report(spec,'a3',selected,base)
     assert value['snapshots']['candidate']!=value['snapshots']['execution'][0]
     item=a.prepare(settings,value);built=a.build(settings,a.confirm(settings,item,0),0)
@@ -169,3 +171,27 @@ for theme in ('light','dark','graphite'):
 app.settings_busy=False;app.close()
 '''
     subprocess.run([sys.executable,'-B','-c',code,json.dumps(asdict(settings)),str(tmp_path/'absent')],check=True,timeout=25)
+
+
+def test_import_and_checksum_guard(spec,settings,tmp_path):
+    path=tmp_path/'spec.json';path.write_text(json.dumps(spec))
+    imported=a.read(path);assert imported==spec
+    item=a.prepare(settings,imported);token=a.confirm(settings,item,0)
+    (Path(item['directory'])/'plan.sha256').write_text('changed')
+    with pytest.raises(ValueError,match='checksum'):a.build(settings,token,0)
+
+
+def test_two_execution_snapshots(setup,settings,spec):
+    import subprocess
+    run_settings,plan,tmp=setup;root=run_settings.runs_root
+    first=r.prepare(plan,root);r.execute(first);one,_=dev_report.generate(first,check=True)
+    repo=Path(plan['snapshot']['repo']);(repo/'another-source').write_text('new')
+    subprocess.run(['git','-C',str(repo),'add','.'],check=True)
+    subprocess.run(['git','-C',str(repo),'commit','-qm','second synthetic snapshot'],check=True)
+    second_plan=copy.deepcopy(plan);second_plan['run_id']='second';second_plan['snapshot']['sha']=r.git(repo,'rev-parse','HEAD');second_plan['snapshot']['tree']=r.git(repo,'rev-parse','HEAD^{tree}')
+    second=r.prepare(second_plan,root);r.execute(second);two,_=dev_report.generate(second,check=True)
+    value=a.add_report(spec,'one',one,first);value=a.add_report(value,'two',two,second)
+    assert len(value['snapshots']['execution'])==2
+    item=a.prepare(settings,value);result=a.build(settings,a.confirm(settings,item,0),0)
+    verification=a.verify(settings,result['zip'],allowed_runs=[str(first),str(second)],record=False)['result']
+    assert all(row['primary_sources']=='MATCHED' for row in verification['report_source_checks'])
