@@ -1649,3 +1649,50 @@ R2 matrix: сохранены старые 1024×680/1440×900 × .75/1/2, Histo
 и assertion доступной view width >100; добавлены 760×540/900×900 и четыре темы.
 Дублирующий старый cold-render subprocess с 10 s guard удалён, функциональное
 покрытие не сокращено. Ранний timeout этого duplicate fixture не считается PASS.
+
+### R2 final validation boundary
+
+Implementation screenshot binding: clean `ddb8009cf825b8bc9cfc61d6f1c4fd5dd24092b8`,
+local final set `~/ANIMA-Evidence/development-sources/A6.3-R2/visual-9c2f81a24e/`:
+light/dark/graphite-reports-wide.png, reports-compact.png, history-compact.png,
+active-navigation.png, confirmation-synthetic.png. Это фактические XComposite pixels;
+первые шесть — existing registered data, последний — synthetic dialog без launch.
+Визуально проверены palette/cards, active navigation, полный dialog heading и
+primary hover correction. В compact 760×540 часть Result cards находится ниже
+fold: нужен vertical scroll. Это зарегистрированное отклонение, не скрытый PASS.
+
+На implementation snapshot: 137 коротких A6/A3/docs tests PASS / 14,04 s,
+GUI smoke PASS; static/project/documentation/AST 13 GUI modules PASS. Матрица
+48 theme/size/scale сочетаний проверялась поэтапно: system/light/dark/graphite
+fixtures прошли в соответствующих iterations; полный консолидированный запуск
+после объединения legacy assertions на итоговом SHA — **NOT_RUN** (длительность
+свыше короткого цикла A1). Самостоятельная команда ниже не повторяет owner runs.
+
+**Остаются FAIL:** финальный повтор `test_gui_explorer_and_check` и
+`test_detached_actual_gui_process` дал 2 FAIL / 34,75 s: timeout cold GUI/source
+check или reopen subprocess при 12 s observer bound. Ранее отдельный прогон тех же
+сценариев завершался 2 PASS / 29,09 s; он не переносится как PASS на финальный SHA.
+Причина нестабильной desktop responsiveness **UNKNOWN**. Отрицательные результаты
+не скрыты повышением guard ещё раз. Это блокирует объявление R2 полностью прошедшим
+и готовым к дальнейшему принятию; A5/backend acceptance этим не переопределяется.
+Foreign-window focus остаётся SKIPPED/BLOCKED для автоматического подтверждения;
+ручной owner Alt-Tab обязателен. Собственно popup outside/Escape/navigation/command/
+owner lifecycle tests прошли, но не доказывают поведение всех desktop focus policies.
+
+Самостоятельная consolidated regression (длительная, NOT_RUN на финальном SHA):
+
+```bash
+cd /home/vanko/Projects/ANIMA
+mkdir -p "$HOME/ANIMA-Evidence/development-sources/A6.3-R2"
+task_dir=$(mktemp -d "$HOME/ANIMA-Evidence/development-sources/A6.3-R2/owner-check.XXXXXX")
+nohup .venv/bin/python -B -m pytest -q -p no:cacheprovider \
+  tests/test_dev_console_visual.py tests/test_dev_console_interactions.py \
+  tests/test_dev_console_reporting.py tests/test_dev_console_execution.py \
+  --junitxml="$task_dir/junit.xml" >"$task_dir/console.log" 2>&1 </dev/null &
+printf 'PID=%s\nRESULTS=%s\n' "$!" "$task_dir"
+```
+
+Запускать из обычного desktop terminal с доступным DISPLAY. Это synthetic test
+suite и реальные краткие GUI windows, не full ANIMA regression и не A6.5 verdict.
+Для R2 принятия нужны green финальные GUI scenarios либо отдельное согласованное
+решение по environment limitation, owner visual review и manual focus/Alt-Tab.
