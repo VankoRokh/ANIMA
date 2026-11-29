@@ -13,8 +13,8 @@
 A1 принят; A2 реализует локальное исполнение через `python3 -m scripts.dev_runner`
 на Python standard library для Linux. Фактический интерфейс описан в разделе A2
 ниже. A3 реализует локальную детерминированную техническую отчётность.
-A4 реализует локальный Audit Package Builder. A5 (Infrastructure Acceptance)
-и A6 (Development Console) остаются будущими этапами, **не реализованы/не приняты**.
+A4 реализует локальный Audit Package Builder. A5 принят владельцем в проверенной области — [A5.3](TESTING/Infrastructure_A5_3.md).
+A6.0 фиксирует проект Development Console; A6.1–A6.5 **не реализованы**.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
 релиза вне scope; независимый аудит не выполняется.
@@ -826,7 +826,7 @@ receipts не перемещаются и не переписываются.
 Это регистрация доступности, а не новый аудит, проверка authenticity или verdict. Preparation receipt не заменяет итоговый отчёт. Содержимое
 оригиналов не публикуется без проверки допустимости публикации.
 
-## A5 — приёмка инфраструктуры (не принята)
+## A5 — приёмка инфраструктуры (ACCEPTED_SCOPED)
 
 Методика и результаты A5.1: [Infrastructure A5.1](TESTING/Infrastructure_A5_1.md).
 A5.2 требует самостоятельного исполнения владельцем и отдельного решения.
@@ -835,8 +835,9 @@ A5 проверяет реализованные A2–A4 на отдельном
 и проверка связей. Историческая A5.1: 47 PASS, 3 FAIL, 1 NOT_RUN; исходные FAIL сохраняются.
 [A5-R1](TESTING/Infrastructure_A5_R1.md): исправления проверены на
 `379c239b45ed8a50b4c5d9068d7bfc9ee58a4b71`, повторная матрица — 50 PASS,
-0 FAIL, 0 BLOCKED, 1 NOT_RUN. Новый A5.2 остаётся NOT_RUN; инфраструктура A5
-**не принята** до самостоятельного исполнения и решения владельца.
+0 FAIL, 0 BLOCKED, 1 NOT_RUN. Самостоятельный A5.2 завершён; отдельное наблюдение O01-owner и решение
+ACCEPTED_SCOPED зарегистрированы в [A5.3](TESTING/Infrastructure_A5_3.md).
+Исходные матрицы с O01 NOT_RUN остаются неизменными.
 Self-tests A2–A4 не заменяют комплексную приёмку и решение владельца.
 
 | Случай | Ожидаемая проверка |
@@ -872,10 +873,215 @@ receipts/adapters реализуется отдельно в A3, сборщик 
 доказательство приёмки — к A5. A2 не получает автоматического разрешения на fresh experiments, исправление
 R9.5, изменение runtime или внешнюю публикацию.
 
-## A6 — Development Console (будущий этап)
+## A6 — Development Console: проект A6.0
 
-Согласованная граница: локальный графический интерфейс поверх принятых A2–A4.
-GUI и CLI используют общие механизмы; закрытие GUI не должно останавливать
-самостоятельное испытание. GUI не является частью runtime ANIMA. На A3/A4 GUI
-не реализуется, графические зависимости не добавляются. Приёмка A5 и
-Development Console A6 требуют собственных согласованных задач.
+### Статус, среда и технология
+
+A6.0 — спецификация, **не реализованное приложение**. A6.1–A6.5 не начаты.
+GUI — локальная необязательная оболочка над принятыми A2–A4, вне runtime ANIMA.
+Выбран Tkinter + ttk без сторонних обязательных пакетов. Проверка 29 ноября 2026:
+
+| Среда | Python | tkinter / ttk | Tcl / Tk | Краткий desktop probe |
+| --- | --- | --- | --- | --- |
+| `/usr/bin/python3` | 3.14.4 | доступны | 8.6.17 / 8.6.17 | PASS: скрытый Tk root, ttk.Frame, update_idletasks, destroy |
+| `.venv/bin/python` | 3.14.4 | доступны | 8.6.17 / 8.6.17 | PASS: тот же probe |
+
+ОС: Linux x86-64, kernel 7.0.0-44-generic, glibc 2.43. DISPLAY и WAYLAND_DISPLAY
+присутствуют; фактический `tk windowingsystem` — x11. Это подтверждает работу Tk
+через X11-интерфейс текущего desktop, не native Wayland поддержку и не все DPI/WM
+конфигурации. Доступные ttk themes: clam, alt, default, classic. По умолчанию
+системная theme; необязательная нейтральная тёмная palette на clam — после ручной
+проверки контраста. Новых пакетов не установлено. На другой машине отсутствие
+Tk/display блокирует только GUI, а не CLI/runtime; не выполнять auto-install.
+
+Probe проверяет среду, но не заменяет GUI Acceptance A6.5. Для интерактивного
+ручного smoke допустим `python3 -m tkinter` или `.venv/bin/python -m tkinter`;
+окно закрывает пользователь. Tk поставляется текущей Python/OS установкой,
+зависимость runtime ANIMA на него не вводится. В будущей реализации Tk imports
+изолируются внутри GUI entry point, с понятной ошибкой при недоступной среде.
+
+### Архитектура и жизненный цикл приложения
+
+Основной интерфейс операций — существующие CLI как argv arrays, без shell=True.
+Команды запускаются выбранным Python с cwd repository. Пути передаются отдельными
+аргументами. CLI остаётся источником validation, ownership, locks, reconciliation,
+normalization и package checks; GUI не реализует альтернативные алгоритмы.
+
+Допустимые read-only Python APIs: `dev_runner.load/read_state`, A3 inventory и
+canonical receipt parsing, A4 schema validation. Обёртка вызывает существующие
+validators и обрабатывает их errors, а не копирует проверки. Запрещены прямые
+записи GUI в plan/state/events/receipt/COMPLETE/manifest. API boundary оформляется
+в одном service adapter; при несовпадении версии interpreter/module и repository
+операция блокируется, GUI предлагает согласовать checkout/Python, не мигрирует
+старые records автоматически. Headless CLI остаётся самостоятельно используемым.
+
+```mermaid
+flowchart LR
+  UI["Tk main thread: views"] --> Q["Task queue / service adapter"]
+  Q --> CLI["Existing A2 / A3 / A4 CLI"]
+  CLI --> E["Persistent local records"]
+  Q --> D["Detached run process"]
+  D --> E
+  E --> Q
+  Q --> UI
+```
+
+Tk widgets изменяет только главный thread. Короткий worker executor выполняет
+filesystem/Git/CLI операции, возвращая DTO/error через bounded queue; `after()`
+забирает результаты и обновляет views. Число workers ограничено (предлагается 2),
+сериализация mutating операций одного run/package дополнительно делегируется
+существующим locks. A3 generation и A4 build/hash могут длиться долго: UI остаётся
+отзывчивым, показывает отдельный operation state. Отмена GUI task не означает
+отмену subprocess или испытания.
+
+Run стартует отдельным process session с stdin DEVNULL и stdout/stderr в файл
+вне primary run directory, например в local console operation logs. Контрольный
+FD/PIPE GUI не удерживается; окно не является родителем supervisor, который
+гарантированно нужен для жизни run. На Linux использовать стандартный
+`Popen(..., start_new_session=True)`; доказать в A6.2/A6.5, что закрытие GUI не
+посылает сигналов runner и run завершается после потери UI. Старт не требует tmux;
+существующий owner nohup workflow — проверенный способ самостоятельной цепочки,
+его нельзя объявлять универсальным workflow engine. Не создавать daemon/БД/
+scheduler или постоянный GUI heartbeat, от которого зависит испытание.
+
+После повторного открытия GUI строит список из фактических persistent records.
+Saved RUNNING отображается как «RUNNING, живость не проверена», не как ACTIVE.
+Только явный reconcile через A2 даёт observation ACTIVE/LOST/UNKNOWN и может
+обновить state по действующему контракту. GUI не сигналит PID/PGID самостоятельно.
+
+**Отмена:** A2 имеет обработчики SIGTERM/SIGINT и внутренний `signal_group`, но
+нет публичной операции cancel с atomic lock/ownership проверкой активного run.
+`status` не проверяет живость; reconcile не является cancel. Кнопка отмены run
+отсутствует/disabled с объяснением. A6.2 отдельно проектирует минимальный публичный
+cancel contract и его отрицательные tests; реализация требует согласования,
+а не выводится из наличия signal handler. Не использовать kill по сохранённому PID.
+
+### Семь разделов и пользовательские действия
+
+| Раздел | Содержимое и действия | Источник истины / ограничения |
+| --- | --- | --- |
+| Обзор | Repository, branch, HEAD, clean/dirty, последние runs, быстрые «Подготовить», «Открыть plan», «Проверить report» | Git отдельно от execution SHA; незавершённая полная цепочка видна отдельно |
+| Испытания | Поддерживаемый profile, prepare; открыть существующий PREPARED; preview snapshot/tree/argv/cwd/timeouts/preconditions/resources/artifacts; подтвердить run | `dev_runner prepare/run`; argv read-only, нет поля свободной команды |
+| Процессы | Saved execution state, последний observation, bounded stdout/stderr viewer, UTC/duration если известны, явный reconcile | `status/reconcile`; UNKNOWN/BLOCKED/errors видны; отмена недоступна до отдельного контракта |
+| История | Runs с фильтрами stage/SHA/status/date, отрицательные/partial results, schema/lifecycle version | Выбранные runs roots, без обхода всего Evidence; legacy v1 и lifecycle v2 сохраняются |
+| Отчёты | Counts/criteria, validation/normalization, authoritative flag, receipt/Markdown/COMPLETE, generate/check, открыть primary files | A3; diagnostic не зелёный PASS; execution, criterion, adoption, audit verdict раздельны |
+| Аудит | Выбрать runs и дополнительные материалы, роли/modes/dependencies, package plan preview, prepare/build/verify, ZIP | A4; dimensions раздельно; allow-source/allow-run только явным выбором, нет публикации |
+| Настройки | Repo, Evidence/runs/packages roots, Python, theme, font/scale, log/page limits | XDG local config вне tracked paths; сохраняются только явные поля, без полного environment/секретов |
+
+Будущая таблица runs: run_id, stage, execution SHA (short + copy full), saved
+status, last observation, начало UTC, duration/unknown, reporting status, package
+status. Дата берётся из source record с указанием смысла (prepare/start/end),
+не из mtime как будто это время смерти. Sorting/filtering не исключает FAIL,
+BLOCKED, INTERRUPTED и corrupt entries; последние получают diagnostics row.
+
+### Профили, подтверждения и существующие интерфейсы
+
+Две равноправные модели:
+
+1. Владелец выбирает documentation profile; GUI вызывает prepare, показывает
+   новый immutable plan, затем отдельное явное подтверждение запуска.
+2. Codex заранее подготовил plan; GUI открывает его исходный run directory и
+   проверяет plan/checksum/state через A2, показывает те же детали и подтверждение.
+
+JSON, просто выбранный с диска, не равен зарегистрированному PREPARED run:
+`prepare --plan` создаёт новый run directory. Существующий saved plan не
+переписывается и не редактируется через GUI. Trust boundary: локальный plan
+исполняет argv как developer tool, не sandbox; «открыть» никогда не означает
+«исполнить». Ошибка validation не обходится подтверждением пользователя.
+
+| Возможность | Уже поддерживается | Что остаётся A6.2+ |
+| --- | --- | --- |
+| Малый profile | `prepare --documentation REPO`, pytest documentation + JUnit | GUI adapter и preview/confirmation; новые профили не выдумывать |
+| Подготовленный plan | `prepare --plan FILE`; run зарегистрированного PREPARED directory | Удобный выбор directory/JSON и различение import/open |
+| Состояние/reconcile | A2 CLI, strict read_state и lifecycle v2 recovery | Асинхронное отображение и explicit reconciliation action |
+| Owner chain | `accept_dev_infra owner-prepare/owner-package` и local shell workflow, привязанные к конкретному owner run | Не переиспользовать как общий engine; универсальная цепочка требует отдельного scoped решения |
+| Reports/packages | A3 generate/check; A4 prepare --spec/build/verify | Формы selection/spec preview, schema-aware errors, большие операции в worker |
+| Безопасный cancel | Публичного контракта нет | Отдельное предложение и согласование A6.2; до этого disabled |
+| Другие targeted/full/live profiles | Есть executors и generic argv plan, но готового GUI profile catalogue нет | Ограниченный versioned catalogue с тестами; без arbitrary command textbox |
+
+Не запускать автоматически full regression, fresh inference, endurance, Godot.
+Новый дорогой профиль требует отдельного утверждённого плана и явного
+подтверждения scope/стоимости; default catalogue включает только documentation.
+После COMPLETED reporting/package операции имеют собственные состояния:
+IDLE/RUNNING/SUCCEEDED/DIAGNOSTIC/FAILED/UNKNOWN. SUCCEEDED worker означает успех
+операции, а не test PASS или adoption. Отдельный sequence indicator показывает
+«execution завершён, отчёт отсутствует» или «ZIP ещё не проверен».
+
+### Визуальная структура
+
+Основной экран 1920×1080: default window около 1440×900, минимально полезное
+1024×680 с resizing, без обязательного fullscreen. Слева navigation 190–220 px,
+сверху repo/branch/SHA и dirty badge, центр — resizable PanedWindow с таблицей
+и деталями выбранного объекта, снизу status bar с task progress и diagnostics.
+При уменьшении окна детали переходят в tabbed view, таблицы получают горизонтальный
+scrollbar; кнопки не обрезаются. Русский основной текст, статусы/IDs оригинальные.
+
+Treeview показывает одну страницу данных (предлагается 100 rows), детали — tabs
+Plan / Process / Logs / Report / Artifacts. Не полагаться только на цвет:
+подписанные badges и текстовые причины обязательны. Логи — read-only Text с
+переключением stdout/stderr, tail/pause/copy и явной отметкой усечения; initial
+read не более 256 KiB, ring buffer до 1 MiB, дальнейшее чтение кусками по offset.
+Большие receipts/logs не открываются целиком по умолчанию. Markdown — bounded
+plain-text view или внешний локальный viewer, без browser HTML/JS execution.
+Никаких анимаций, внешних web/fonts, графических тяжёлых dependencies.
+
+Dialogs: выбор repo/Python/run/spec, immutable plan preview, подтверждение run
+с snapshot/argv/scope, явный allowlist external file/run для verify. Expensive
+scope нельзя скрыть за общей кнопкой «Запустить». File-open для primary материалa
+проверяет путь через service boundary; shell interpolation не допускается.
+Keyboard traversal, видимый focus, копирование полного SHA/ID, масштабирование
+шрифта и проверка контраста входят в A6.5 manual checklist.
+
+### Надёжность и локальные данные
+
+| Ситуация | Поведение GUI |
+| --- | --- |
+| Закрытие/повторное открытие | Никаких kill/cancel при close; предупредить о незавершённых UI operations, восстановить view из records; persistent run продолжает работу |
+| Checkout отсутствует / dirty / SHA сменился | Read-only history доступна, launch prepare/run блокируется backend либо показывается точная причина; reset/checkout автоматически не выполняются |
+| Повреждён state / неизвестная schema | Diagnostic row и оригинал read-only; не реконструировать данные и не считать RUNNING живым |
+| Lock занят / двойной запуск | Показать отказ backend, сохранить введённый selection, не retry автоматически |
+| Partial report/package | Показывать отсутствие completion; report recovery только явный --recover-partial, package требует нового ID по A4 |
+| Missing files / external недоступен | MISSING/UNVERIFIED, отсутствие не PASS; проверка external только после отдельного разрешения |
+| Worker exception / ненулевой CLI exit | Сохранить локальный operation log, различить отказ, diagnostic exit 3 и execution outcome; UI не переписывает результат |
+| Большие логи / множество runs | Bounded reads, пагинация, отмена только чтения UI; explicit refresh с ограниченной частотой, без full Evidence scan/rehash |
+| Active RUNNING | Локальное UI обновление коротких views допустимо; никакого длительного polling сеанса Codex, automatic reconcile или retry experiments |
+
+Настройки: `$XDG_CONFIG_HOME/anima-development-console/settings.json` либо
+`~/.config/anima-development-console/settings.json`. Operation logs/view cache:
+XDG state/cache директории приложения, отдельно от primary run directory, чтобы
+не менять A3 source listing после отчёта. Конкретная config schema/version и
+atomic save определяются A6.1. Runs/packages roots остаются настраиваемыми
+стандартными A2/A4 paths. Cache — необязательная производная view, без отдельной
+управляющей БД и без authoritative status. Paths не пересылаются наружу.
+
+### A6.1–A6.5: план реализации, не разрешение начать
+
+Предполагаемый изолированный namespace — `scripts/dev_console/`, entry point
+`python3 -m scripts.dev_console`; файлов пока нет. Не переносить GUI в `anima/`.
+
+| Этап | Цель, зависимости и граница | Предполагаемые модули | Observable criteria и короткие tests | Пользовательская проверка |
+| --- | --- | --- | --- | --- |
+| A6.1 Application Shell | Tk/ttk shell, семь navigation views, settings, task dispatcher; A6.0 и desktop probe | `__main__.py`, `app.py`, `settings.py`, `tasks.py`, `views/` | Навигация/ошибки settings, mock worker queue, main-thread update; headless tests без Tk root и opt-in GUI smoke | Запуск/закрытие, resize, focus, theme/DPI на desktop |
+| A6.2 Execution Management | A6.1; documentation prepare/open/run, detached execution, status/reconcile; cancel отдельно согласовать | `services.py`, `execution.py`, `views/tests.py`, `views/processes.py` | Synthetic subprocess survives UI close, duplicate/dirty/invalid plan отказ, unknown identity и lock errors; без повторной реализации ownership | Подтвердить plan, закрыть UI во время малого run, открыть и получить фактический результат |
+| A6.3 Reporting & History | A6.1/2; bounded index/logs, v1/v2 compatibility, A3 adapter | `history.py`, `log_view.py`, `views/history.py`, `views/reports.py` | Synthetic legacy/current/diagnostic fixtures, tail cap, pagination, --check/recovery semantics | Найти FAIL/partial, открыть logs/receipt, убедиться в раздельных execution/criterion states |
+| A6.4 Audit Management | A6.1/3; формы selection/spec, A4 prepare/build/verify; без публикации | `audit.py`, `views/audit.py` | EMBEDDED/EXTERNAL/MISSING, explicit allow, corrupt/partial/duplicate cases через backend; worker responsive | Собрать малый local package, проверить ZIP и четыре dimensions |
+| A6.5 GUI Acceptance | A6.1–4 и исходные backend contracts | `tests/test_dev_console*.py`, отдельная GUI acceptance методика | Bounded end-to-end tests с synthetic repos; UI failures не меняют primary records; закрытие UI и повторный attach | Linux desktop, resizing, клавиатура, contrast/scale, самостоятельное выполнение владельцем и решение о приёмке |
+
+Минимально практически полезная версия: A6.1+A6.2 с bounded stdout/stderr view и
+read-only историей prepared/active/completed runs. Она запускает только заранее
+подготовленный или documentation plan, переживает закрытие GUI и явно показывает
+pending report/package. A6.3 добавляет полноценную историю/отчётность, A6.4 — audit
+selection. Это последовательность проектирования, а не частичная реализация A6.0.
+
+### Риски и решения владельца
+
+Основные риски: различие системного/venv interpreter при import APIs, особенности
+WM/DPI и X11 bridge в Wayland session, ошибочное трактование saved state как alive,
+наследование stdio при detach, долгие hashing/large-log задачи и дрейф абсолютных
+paths. Проверки и границы выше адресуют их без новых runtime полномочий.
+
+Для A6.0 ответов владельца не требуется: приняты defaults Tk/ttk, системная theme,
+documentation-only catalogue, cancel disabled, локальные XDG настройки. Перед
+A6.1 согласуется отдельное задание; перед расширением A6.2 — требуемые дополнительные
+профили и безопасный cancel contract. Выбор альтернативного toolkit/обязательной
+тёмной темы или внешней публикации потребует отдельного решения, не автоматизации.

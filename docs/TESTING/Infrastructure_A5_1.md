@@ -263,3 +263,5 @@ sandbox/power-loss acceptance, Godot NOT_APPLICABLE opt-in, другие дор�
 отдельное решение владельца; A5 в этом задании **не принят**.
 
 [Последующая remediation A5-R1](Infrastructure_A5_R1.md) регистрируется отдельно; исходные FAIL и критерии выше сохраняются.
+
+[Итоговая приёмка A5.3 и отдельное owner observation](Infrastructure_A5_3.md) зарегистрированы позднее; исторические матрицы этой страницы не изменяются.
