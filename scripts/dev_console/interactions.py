@@ -116,7 +116,9 @@ def action(widget, name):
 def install(root):
     tag='AnimaTextActions'
     def attach(event=None):
-        widget=event.widget if event else root
+        from .widget_events import resolve
+        widget=resolve(root,event.widget if event else root)
+        if widget is None:return
         if widget.winfo_class() in ('Entry','TEntry','Text','TCombobox') and tag not in widget.bindtags():
             widget.bindtags((tag,)+widget.bindtags())
     root.bind_all('<Map>',attach,add='+')

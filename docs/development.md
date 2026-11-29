@@ -1900,3 +1900,21 @@ report-source findings показаны человекочитаемо; recorded
 включая import/checksum guard, negative producer и два execution snapshots.
 Окончательные короткие checks повторяются на final documentation/test commit.
 Полная ANIMA regression, fresh/Godot/endurance и A6.5 NOT_RUN/out of scope.
+
+### A6.4-R1 — общие GUI events
+
+F01 RED на ff2027f: реальный Tcl-created toplevel/ttk::entry вызывает два
+`'str' object has no attribute 'winfo_class'`. Подтверждённая причина: Tkinter
+Event.widget может быть Tcl pathname без Python wrapper, global Map handler
+считал любой target Python widget. widget_events.resolve принимает только живой
+Python widget; native Tcl controls сохраняют штатные bindings/styles. Ожидаемые
+KeyError/TclError destruction cases обработаны явно, прочие callback exceptions
+по-прежнему попадают в diagnostics/strict mode. Real native file/directory dialogs
+проверяются через Tk events, не только controller stubs.
+
+Общий wheel bindtag: Button-4/5 и MouseWheel направляются к одному ближайшему
+Text/Treeview/Canvas под исходным widget; Combo/Listbox сохраняют native behavior.
+Если дочерний Text скроллится, outer Canvas не получает второй scroll. Механизм
+применяется ко всем существующим разделам и новым modal/native mapped widgets,
+не меняя popup bindings R2.1. Shared compact confirmations используют существующий
+visual system и disclosure полного scope, Esc/WM close означают отказ.

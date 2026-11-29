@@ -37,6 +37,9 @@ class VisualSystem:
         root.bind_all('<Map>',lambda event:self.paint(event.widget,False),add='+')
 
     def paint(self,widget,recursive=True):
+        from .widget_events import resolve
+        widget=resolve(self.root,widget)
+        if widget is None:return
         try:
             if not recursive and self.painted.get(str(widget))==self.mode:return
             self.painted[str(widget)]=self.mode
@@ -96,3 +99,19 @@ def report_fields(obj,verification):
     for key,label in (('adoption_decision','Решение владельца'),('independent_audit_verdict','Независимый аудит')):
         value=obj.get(key) or {};result[label]=str(value.get('value') or 'Не зарегистрировано')
     return result
+
+
+def confirm_action(root,title,summary,details):
+    from .interactions import manager
+    manager(root).close();dialog=tk.Toplevel(root);dialog.title(title);dialog.transient(root);dialog.geometry('540x430');accepted=[False]
+    body=ttk.Frame(dialog,padding=14);body.pack(fill='both',expand=True)
+    ttk.Label(body,text=title,style='Title.TLabel').pack(anchor='w')
+    ttk.Label(body,text=summary,wraplength=480).pack(anchor='w',fill='x',pady=12)
+    text=tk.Text(body,height=8,wrap='word');text.insert('1.0',details);text.configure(state='disabled')
+    ttk.Button(body,text='Область доступа / технические сведения ▾',command=lambda:text.pack(fill='both',expand=True) if not text.winfo_manager() else text.pack_forget()).pack(anchor='w')
+    bar=ttk.Frame(body);bar.pack(side='bottom',fill='x',pady=8)
+    ttk.Button(bar,text='Отмена',command=dialog.destroy).pack(side='right')
+    def approve():accepted[0]=True;dialog.destroy()
+    ttk.Button(bar,text='Подтвердить',style='Primary.TButton',command=approve).pack(side='right',padx=8)
+    dialog.bind('<Escape>',lambda event:dialog.destroy());dialog.grab_set();dialog.focus_set();root.wait_window(dialog)
+    return accepted[0]
