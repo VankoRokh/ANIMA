@@ -348,7 +348,7 @@ plan нельзя исполнить новым runner без нового prepa
 Перед первым RUNNING шага сохраняется `steps/ID.launch.json` с тем же binding
 и runner. После Popen собственного gated session child сохраняется
 `steps/ID.gate.json` с identity; затем start record и `steps/ID.permit.json`
-с hash gate record. Только после fsync этих records parent отправляет байт G
+с hash gate record. Только после fsync данных и directory entries этих records parent отправляет байт G
 по pipe. `steps/ID.released.json` с hash permit — наблюдение успешной передачи,
 не утверждение о завершении или даже успешном exec workload. Permit без released
 не доказывает отсутствие исполнения: авария могла произойти сразу после write.
@@ -834,7 +834,7 @@ A5 проверяет реализованные A2–A4 на отдельном
 нужны план, ожидаемое поведение, process/criterion outcomes, partial logs, artifacts
 и проверка связей. Историческая A5.1: 47 PASS, 3 FAIL, 1 NOT_RUN; исходные FAIL сохраняются.
 [A5-R1](TESTING/Infrastructure_A5_R1.md): исправления проверены на
-`557b724abae2decda3829702a7e668c03fae45f3`, повторная матрица — 50 PASS,
+`379c239b45ed8a50b4c5d9068d7bfc9ee58a4b71`, повторная матрица — 50 PASS,
 0 FAIL, 0 BLOCKED, 1 NOT_RUN. Новый A5.2 остаётся NOT_RUN; инфраструктура A5
 **не принята** до самостоятельного исполнения и решения владельца.
 Self-tests A2–A4 не заменяют комплексную приёмку и решение владельца.

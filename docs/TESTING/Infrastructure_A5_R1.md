@@ -207,3 +207,39 @@ Godot, endurance и большие матрицы. A6 и исправления 
 не новое средство исполнения. Первые GREEN и пакеты сохраняются; окончательный
 повтор на обновлённом implementation регистрируется отдельно ниже. Промежуточный
 owner plan на 463f284 не исполнялся и не будет выдан как финальный A5.2.
+
+## Окончательный повтор после durable-proof guard
+
+Финальный implementation и snapshot метода/исполнения:
+`379c239b45ed8a50b4c5d9068d7bfc9ee58a4b71`.
+Предыдущий GREEN на 557b724 и его пакет сохраняются отдельной итерацией.
+На финальном implementation исходная матрица вновь дала **50 PASS, 0 FAIL,
+0 BLOCKED, 1 NOT_RUN** за **17,1250 секунды**; **178 targeted tests passed за
+27,55 секунды**, включая **38 отдельных lifecycle cases**. Их primary captures
+зафиксированы read-only, при необходимости после завершения test fixture; все
+38 точных identities и durations — в `targeted-junit.xml`.
+
+Final Evidence root: `~/ANIMA-Evidence/runs/a5-r1-final-379c239/`.
+`results.json`/`MATRIX.md` содержат всю матрицу и per-case bindings;
+`REMEDIATION.json` сопоставляет прежние FAIL с final GREEN без изменения критериев;
+`FAULT_OBSERVATIONS.json` и `primary-fault-observations.zip` сохраняют все 38 captures.
+R06/R07/R08 и остальные строки имеют те же expected outcomes, что таблица выше;
+все required строки PASS, только O01 NOT_RUN. Final `COMPATIBILITY.json`
+подтверждает frozen v1 reports, старые ZIP и неисполнение прежнего owner plan.
+
+Окончательный пакет:
+`~/ANIMA-Evidence/packages/a5-r1-final-379c239/a5-r1-final-remediation/`.
+39 EMBEDDED, 2 EXTERNAL, 0 MISSING; ZIP **580957 bytes**.
+ZIP SHA-256:
+`ded46ef1370757d139582b2112fe940f4c36867f5d8820f82abbd3dafc6e5300`.
+Primary fault archive SHA-256:
+`e9112600ae934be652f6c460a0150f8f0e2a0debf824930c5a688802e74dac85`.
+Повторная сборка и независимое payload/ZIP восстановление byte-identical.
+С явными allow sources/runs Integrity MATCHED, Completeness COMPLETE,
+Provenance CONSISTENT, Authenticity UNVERIFIED. Подробности — `FINAL_PACKAGE.json`.
+Исторический failed ZIP и первоначальные отрицательные Evidence неизменны.
+
+После отдельного финального results commit создаётся новый owner plan на его
+фактическом чистом SHA. Ни прежний629-owner, ни промежуточный463-owner не
+исполнялись и не изменяются. Владелец получает только последний prepared run.
+A5.2 и решение о принятии A5 остаются NOT_RUN / NOT_COMPUTED; A6 не начинается.
