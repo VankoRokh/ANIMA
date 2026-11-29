@@ -111,7 +111,7 @@ class AuditViews:
 
     def fail(self,message,details=None):
         message=str(message or 'Неизвестная ошибка')
-        self.notice.set('Ошибка: '+message.splitlines()[0][:240]+(' — полный список в diagnostics' if len(message.splitlines())>1 else ''));self.app.error(message,details)
+        self.notice.set('Ошибка: '+message.splitlines()[0][:240]+(' — полный список в diagnostics' if len(message.splitlines())>1 else ''));self.app.error('Ошибка: '+message.splitlines()[0][:240],details or message)
 
     def form_changed(self,key):
         if getattr(self,'loading',False):return
@@ -277,7 +277,7 @@ class AuditViews:
         if errors:self.fail(self.field_errors(errors));return
         settings=self.app.settings;selection=self.token()
         if self.ask('Подготовка плана', 'Пакет: '+spec['package_id']+'\nНазначение: '+spec['purpose'][:160]+'\nCandidate: '+spec['snapshots']['candidate']+'\nМатериалов: '+str(len(spec['materials']))+'; A3 reports: '+str(len(spec.get('report_selections',[]))), 'Фактическая область чтения / записи:\n'+json.dumps({'package_id':spec['package_id'],'scope':spec['scope'],'required_roles':spec['required_roles'],'output_root':settings.packages_root,'materials':[m.get('source') for m in spec['materials']],'reports':spec.get('report_selections',[])},ensure_ascii=False,indent=2)):
-            if selection!=self.token():self.app.error('Stale draft/settings');return
+            if selection!=self.token():self.fail('Stale draft/settings');return
             self.task('prepare',lambda:api.prepare(settings,spec),self.show_plan,True)
 
     def show_plan(self,item):
@@ -290,11 +290,11 @@ class AuditViews:
         return f"Пакет: {p['package_id']}\nНазначение: {p['purpose']}\nCandidate: {p['snapshots']['candidate']}\nСборка: {item['state']}\nМатериалы: {counts}\nZIP: {'сохранён (целостность не проверена)' if item['zip'] else 'отсутствует'}\nBytes: {item['bytes']}\nПроверка: NOT_CHECKED; локально, передача отдельно разрешается владельцем.\nStored verification (не текущая): {stored}"
 
     def request_build(self):
-        if not self.selected:self.app.error('Выберите immutable plan');return
+        if not self.selected:self.fail('Выберите immutable plan');return
         settings=self.app.settings;item=self.selected;revision=self.app.revision;selection=self.token()
         def approved(token):
             if self.ask('Сборка пакета','Пакет '+item['plan']['package_id']+'; scope: '+item['plan']['scope'],f"Package: {item['plan']['package_id']}\nScope: {item['plan']['scope']}\nPlan SHA256: {token.checksum}\nDirectory: {token.directory}\nСобрать локально без публикации?"):
-                if selection!=self.token():self.app.error('Stale package selection');return
+                if selection!=self.token():self.fail('Stale package selection');return
                 self.task('build',lambda:api.build(settings,token,revision),self.built,True)
         self.task('confirm-build',lambda:api.confirm(settings,item,revision),approved)
 
@@ -310,7 +310,8 @@ class AuditViews:
         self.table.delete(*self.table.get_children())
         for index,row in enumerate(self.rows):
             self.table.insert('','end',iid=str(index),values=(row['id'],row['state'],row.get('candidate','UNKNOWN')))
-            if self.selected and row['directory']==self.selected['directory']:self.table.selection_set(str(index))
+            if self.selected and row['directory']==self.selected['directory']:
+                self.table.selection_set(str(index));self.table.focus(str(index));self.table.see(str(index))
 
     def enter_root(self,event=None):
         item=self.table.identify_row(event.y) if event is not None else None
@@ -357,6 +358,7 @@ class AuditViews:
     def open_plan(self,directory):
         self.invalidate();settings=self.app.settings;self.task('open-plan',lambda:api.open_plan(settings,directory),self.show_plan)
     def set_target(self,target):
+        self.notice.set('')
         self.generation+=1;self.target=str(target);self.allowed_sources=[];self.allowed_runs=[];self.dependencies={};self.dependency_rows=[];self.dependency_list.delete(0,'end')
         self.raw_payload='';self.app.execution.set_text(self.raw,'');self.last_verification=None
         for var in self.dimension_vars.values():var.set('NOT_CHECKED')

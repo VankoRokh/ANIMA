@@ -184,3 +184,40 @@ def test_empty_double_click_does_not_enter_previous_root():
     view=AuditViews.__new__(AuditViews);view.table=Mock();view.table.identify_row.return_value='';view.open_index=Mock()
     view.enter_root(SimpleNamespace(y=900))
     view.table.selection.assert_not_called();view.open_index.assert_not_called()
+
+
+def test_operation_refusals_use_visible_error_channel():
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.selected=None;view.target=None;view.fail=Mock();view.task=Mock()
+    view.request_build();view.request_verify()
+    assert view.fail.call_count==2;view.task.assert_not_called()
+
+
+def test_target_change_clears_notice_and_all_previous_payloads():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.app=SimpleNamespace(execution=Mock());view.generation=3
+    for name in ('notice','dependency_list','raw','verification','permissions','tabs','load_dependencies'):setattr(view,name,Mock())
+    view.dimension_vars={'Integrity':Mock()};view.raw_payload='OLD';view.allowed_runs=['old'];view.allowed_sources=['old'];view.last_verification={'target':'old'}
+    view.set_target('/tmp/new.zip')
+    assert view.target=='/tmp/new.zip' and view.allowed_runs==[] and view.allowed_sources==[] and not view.raw_payload and view.last_verification is None
+    view.notice.set.assert_called_once_with('');view.dimension_vars['Integrity'].set.assert_called_once_with('NOT_CHECKED')
+
+
+def test_pinned_selection_is_scrolled_into_view():
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.table=Mock();view.table.get_children.return_value=[];view.rows=[{'id':'old','directory':'old','state':'PREPARED'},{'id':'new','directory':'new','state':'PREPARED'}];view.selected={'directory':'new'}
+    view.render_rows();view.table.selection_set.assert_called_once_with('1');view.table.see.assert_called_once_with('1')
+
+
+def test_multiline_error_keeps_status_bounded_and_details_complete():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.notice=Mock();view.app=SimpleNamespace(error=Mock())
+    view.fail('field: required\nsecond: required')
+    assert '\n' not in view.app.error.call_args.args[0]
+    assert view.app.error.call_args.args[1]=='field: required\nsecond: required'
