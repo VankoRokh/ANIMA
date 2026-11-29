@@ -15,7 +15,7 @@ A1 принят; A2 реализует локальное исполнение �
 ниже. A3 реализует локальную детерминированную техническую отчётность.
 A4 реализует локальный Audit Package Builder. A5 принят владельцем в проверенной области — [A5.3](TESTING/Infrastructure_A5_3.md).
 A6.0 фиксирует проект Development Console; A6.1 реализует базовую оболочку.
-A6.2 реализует Execution Management; A6.3–A6.5 **не реализованы**.
+A6.2 реализует Execution Management; A6.3 реализует History/Reports и UX refinement; A6.4–A6.5 **не реализованы**.
 A6.1 принят владельцем в проверенной области; оставшиеся ручные проверки — A6.5.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
@@ -880,7 +880,7 @@ R9.5, изменение runtime или внешнюю публикацию.
 ### Статус, среда и технология
 
 A6.0 — принятая спецификация. A6.1 реализует Application Shell, описанную ниже;
-A6.2 реализован в границах ниже; A6.3–A6.5 не начаты. Архитектура полного приложения ниже задаёт будущие границы,
+A6.2 реализован в границах ниже; A6.3 реализован в границах ниже; A6.4–A6.5 не начаты. Архитектура полного приложения ниже задаёт будущие границы,
 а не объявляет все его функции реализованными.
 GUI — локальная необязательная оболочка над принятыми A2–A4, вне runtime ANIMA.
 Выбран Tkinter + ttk без сторонних обязательных пакетов. Проверка 29 ноября 2026:
@@ -1403,3 +1403,82 @@ Treeview оставались от последнего list refresh. Это п�
 единый observation обновляет matching row, модель и details; поздний list refresh
 для выбранного run использует тот же selected observation. Регрессия проверяет
 одинаковые execution/reporting значения. Primary records не изменяются.
+
+
+### A6.3b — History и A3 Report Explorer
+
+`reporting.py` — bounded read-only index/report views и делегирование операций A3;
+`browser_views.py` — независимые history/report selections с settings revisions и
+stale callback suppression. `presentation.py` — общий язык summaries, не criterion
+calculator. Entry point прежний: `.venv/bin/python -B -m scripts.dev_console`.
+В интерфейсе функциональны История и Отчёты; Аудит остаётся NOT_IMPLEMENTED (A6.4).
+
+Индекс читает только первые 500 прямых каталогов выбранного runs root, без
+рекурсивного Evidence scan. Scope/число indexed/matched/partial/страница показаны
+явно. Фильтры: Run ID, stage, saved state, SHA substring и диапазон дат YYYY-MM-DD
+по UTC state record. Сортировка хронологическая по UTC state **внутри индекса**,
+не глобальная хронология вне его области и не start/end time. Unknown timestamps
+не реконструируются. Страницы используют page_limit; обновление перечитывает индекс.
+Registered, NON_RUN_AGGREGATE, MALFORMED и UNSUPPORTED остаются видимыми; отрицательные
+runs не исключаются. Dashboard показывает до пяти последних записей по UTC state
+в первых 20 каталогах; это отдельно обозначенная частичная область, без глобальных
+показателей. Полная индексация большого хранилища не обещается.
+
+История открывает summary выбранного run, конкретный report либо Processes с точной
+directory. Processes также открывает report выбранного run. Переход не выполняет
+run/reconcile/generation. Report selection не заменяет Tests/Processes selection;
+при смене report/run/settings старые отображения очищаются и callbacks игнорируются.
+
+Explorer перечисляет до 32 report directories normalization 1/2, включая partial;
+показывает конкретный relative report path, version и наличие COMPLETE. Receipt
+schema — существующая `anima.dev-validation/1`. Основное представление разделяет
+execution, validation, normalization, adoption и independent audit verdict, выводит
+только сохранённые counts/duration. Expanded view содержит steps/criterion outcomes,
+producers, diagnostics, snapshot и ограничения; technical tabs — исходный JSON с
+artifacts/source references и Markdown. JSON/record чтение ограничено 1 MiB;
+Markdown больше 1 MiB явно усекается. Неизвестные значения остаются UNKNOWN;
+generic UNKNOWN не становится PASS. Неизвестная schema/malformed receipt — ошибка,
+а не положительный результат. Settings сгруппированы в четыре смысловых блока;
+пользовательские actions локализованы, settings schema/atomic save неизменны.
+
+Три разные операции через **существующий** `dev_report.generate`:
+
+- Сформировать: normal generation, без восстановления partial автоматически.
+- Проверить источники: check=True с конкретной normalization; полученный canonical
+  current-source report должен совпасть с выбранным directory. Другой fingerprint
+  не принимается за проверку выбранного исторического отчёта.
+- Восстановить partial: только после отдельного подтверждения recover_partial=True;
+  исходные файлы сохраняются, создаётся backend recovery destination.
+
+Чтение COMPLETE или receipt не проверяет primary sources: основной view сначала
+NOT_CHECKED. После явного check появляется CHECKED_CANONICAL_CURRENT_SOURCES и
+отдельный validation result, без общего test/audit PASS. Ошибка reporting не меняет
+execution. Все операции filesystem/A3 работают в bounded dispatcher, Tk — main
+thread. Старые canonical bytes и A2–A4 contracts не меняются.
+
+Read-only проверка реальных runs: `a2-owner-c60e35a`, `a2-validation-c60e35a`,
+`a3-auto-30f0a56` (normalization 1), `a6-2-owner-synthetic-ea13772-59d726`,
+`docs-cc2f63fa8fee4a47be9d98edca87b5eb`, `docs-b6370c3de8b84dae9c1061239a673014`
+(normalization 2). Explorer и A3 check прошли для всех шести; hashes всех файлов
+до/после совпали, pytest этих runs не повторялся. Это техническая проверка,
+не независимый аудит и не новая applicability всех snapshots к текущему HEAD.
+
+Tests: `test_dev_console_ux.py`, `test_dev_console_reporting.py`, короткая
+A6.1/A6.2/R1/A3/documentation regression и GUI smoke. Все вложенные GUI modules
+дополнительно проверяются AST; стандартный project check не расширен. Полный
+визуальный redesign, dark theme/contrast/focus acceptance остаются A6.5.
+
+Пользовательская A6.3 проверка — NOT_RUN до выполнения владельцем:
+
+1. Открыть Историю, прочитать scope/partial, найти ранее завершённый Run ID.
+2. Проверить state/summary, фильтры и страницы, включая negative/diagnostic rows.
+3. Открыть конкретную версию отчёта, увидеть counts и раздельные outcomes без JSON.
+4. Просмотреть Markdown/technical JSON; выполнить «Проверить источники».
+5. Перейти к первичным результатам и сравнить selected row/details/logs.
+6. Переключить run/settings во время чтения — прежние данные не должны подменить
+   новый selection. Recovery проверять только на отдельном synthetic partial, не
+   повреждать historical reports ради демонстрации.
+
+Проверка A6.3: 135 PASS за 17,75 s (console UX/reporting/R1/execution/shell,
+A3 regression, documentation), GUI smoke PASS. User checklist выше остаётся
+NOT_RUN. Final static/project/documentation и AST выполняются при фиксации.

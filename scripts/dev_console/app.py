@@ -19,9 +19,9 @@ FUTURE = {
     'Аудит': 'A6.4: package plan, сборка и раздельная проверка через A4. Без автоматической публикации.',
 }
 LABELS = {
-    'repository_path': 'Repository', 'evidence_root': 'Evidence root', 'runs_root': 'Runs root',
-    'packages_root': 'Packages root', 'python_executable': 'Python executable', 'theme': 'Theme',
-    'font_scale': 'Font scale (0.75–2.0)', 'log_initial_bytes': 'Initial log bytes (будущее)',
+    'repository_path': 'Репозиторий', 'evidence_root': 'Корень Evidence', 'runs_root': 'Каталог запусков',
+    'packages_root': 'Каталог пакетов', 'python_executable': 'Python executable', 'theme': 'Тема',
+    'font_scale': 'Масштаб шрифта (0.75–2.0)', 'log_initial_bytes': 'Initial log bytes (будущее)',
     'log_limit_bytes': 'Log limit bytes (будущее)', 'page_limit': 'Page limit (будущее)',
 }
 
@@ -84,6 +84,8 @@ class Console:
         self._build_settings()
         from .execution_views import ExecutionViews
         self.execution = ExecutionViews(self)
+        from .browser_views import BrowserViews
+        self.browser = BrowserViews(self)
         bottom = ttk.Frame(root, padding=8)
         bottom.grid(row=2, column=0, sticky='ew')
         bottom.columnconfigure(0, weight=1)
@@ -146,25 +148,22 @@ class Console:
         ttk.Label(view, text='Локальные настройки', font='TkHeadingFont').grid(row=0, column=0, columnspan=3, sticky='w', pady=8)
         ttk.Label(view, text=str(self.settings_path), wraplength=650).grid(row=1, column=0, columnspan=3, sticky='w', pady=6)
         self.fields = {}
-        current_group = None
-        for index, (key, label) in enumerate(LABELS.items()):
-            category = 'Рабочая среда' if key in ('repository_path','python_executable') else 'Хранилища' if key.endswith('_root') else 'Внешний вид' if key in ('theme','font_scale') else 'Ограничения отображения'
-            row = 2 + index * 2
-            ttk.Separator(view).grid(row=row, column=0, columnspan=3, sticky='ew')
-            label = category + ' — ' + label
-            row += 1
-            ttk.Label(view, text=label).grid(row=row, column=0, sticky='w', padx=4, pady=4)
-            variable = tk.StringVar()
-            self.fields[key] = variable
-            if key == 'theme':
-                widget = ttk.Combobox(view, textvariable=variable, state='readonly',
-                                      values=('system',) + tuple(self.style.theme_names()), width=24)
-            else:
-                widget = ttk.Entry(view, textvariable=variable, width=28)
-            widget.grid(row=row, column=1, sticky='ew', padx=4, pady=4)
-            widget.bind('<FocusIn>', lambda event: self._reveal_setting(event.widget))
-            if key.endswith('_path') or key.endswith('_root') or key == 'python_executable':
-                ttk.Button(view, text='Выбрать…', command=lambda name=key: self.choose_path(name)).grid(row=row, column=2, padx=4)
+        categories = [('Рабочая среда', ('repository_path','python_executable')),
+                      ('Хранилища', ('evidence_root','runs_root','packages_root')),
+                      ('Внешний вид', ('theme','font_scale')),
+                      ('Ограничения отображения', ('log_initial_bytes','log_limit_bytes','page_limit'))]
+        for group_row, (category, keys) in enumerate(categories, start=2):
+            group=ttk.LabelFrame(view,text=category,padding=8)
+            group.grid(row=group_row,column=0,columnspan=3,sticky='ew',pady=5)
+            group.columnconfigure(1,weight=1)
+            for row,key in enumerate(keys):
+                ttk.Label(group,text=LABELS[key]).grid(row=row,column=0,sticky='w',padx=4,pady=4)
+                variable=tk.StringVar();self.fields[key]=variable
+                widget=(ttk.Combobox(group,textvariable=variable,state='readonly',values=('system',)+tuple(self.style.theme_names()))
+                        if key=='theme' else ttk.Entry(group,textvariable=variable,width=28))
+                widget.grid(row=row,column=1,sticky='ew',padx=4,pady=4)
+                if key.endswith('_path') or key.endswith('_root') or key=='python_executable':
+                    ttk.Button(group,text='Выбрать…',command=lambda name=key:self.choose_path(name)).grid(row=row,column=2,padx=4)
         actions = ttk.Frame(view)
         actions.grid(row=24, column=0, columnspan=3, sticky='w', pady=12)
         self.settings_buttons = []
@@ -192,6 +191,8 @@ class Console:
     def show(self, name):
         self.views[name].tkraise()
         self.current_section = name
+        if name == 'История' and hasattr(self, 'browser'):
+            self.browser.load_history()
         if name == 'Процессы' and hasattr(self, 'execution'):
             self.execution.refresh()
 
@@ -257,6 +258,7 @@ class Console:
         self.header.set('Repository: обновление после изменения settings…')
         self._populate_settings()
         self.execution.reset()
+        self.browser.reset()
         theme = settings.theme
         if theme != 'system' and theme not in self.style.theme_names():
             self.error(f'Theme {theme} недоступна; используется system.')
@@ -267,9 +269,19 @@ class Console:
             font.nametofont(name).configure(size=round(size * settings.font_scale))
         self.refresh()
 
+    @staticmethod
+    def overview_data(settings):
+        value=services.overview(settings)
+        try:
+            from .reporting import history
+            value['recent']=history(settings,limit=20)['rows'][:5]
+        except Exception as exc:
+            value['recent_error']=str(exc)
+        return value
+
     def refresh(self):
         selected = self.settings
-        operation_id = self.dispatcher.submit('overview', self.revision, lambda: services.overview(selected))
+        operation_id = self.dispatcher.submit('overview', self.revision, lambda: self.overview_data(selected))
         if operation_id is not None:
             self.status.set(f'RUNNING #{operation_id}: обзор')
         else:
@@ -280,9 +292,9 @@ class Console:
         git_value = value['git']
         self.dashboard['Repository и Git'].set(f'{git_value.repository}\n{git_value.branch} | {git_value.sha} | {git_value.status}' if git_value else 'UNKNOWN: ' + str(value['git_error']))
         paths = value.get('paths') or {}
-        self.dashboard['Рабочая среда'].set(str(paths.get('python', 'UNKNOWN')) + '\n' + str(self.gui_environment))
+        self.dashboard['Рабочая среда'].set(str(paths.get('python', {}).get('version') or 'Python недоступен') + '\nTcl/Tk: ' + self.gui_environment['Tcl/Tk'] + '; backend: ' + self.gui_environment['Tk backend'])
         self.dashboard['Хранилища'].set('\n'.join(f'{key}: {item["status"]}' for key,item in paths.items() if key != 'python'))
-        self.dashboard['Результаты'].set('Последние доступные результаты — в Истории (ограниченный индекс). Глобальные показатели не вычисляются.')
+        self.dashboard['Результаты'].set('Последние по UTC state в первых 20 каталогах (частичная область):\n' + ('\n'.join(row['run_id']+' — '+row['status'] for row in value.get('recent',[])) or value.get('recent_error','Записей нет')))
         lines = [f'{key}: {value}' for key, value in self.gui_environment.items()]
         git = value['git']
         if git:
@@ -322,6 +334,9 @@ class Console:
                 self.settings_busy = False
                 for button in self.settings_buttons:
                     button.state(['!disabled'])
+            if result.key.startswith('browser:'):
+                self.browser.deliver(result)
+                continue
             if result.key.startswith('execution:'):
                 self.execution.deliver(result)
                 continue

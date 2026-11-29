@@ -86,6 +86,8 @@ class ExecutionViews:
         ttk.Button(logs, text='Копировать', command=self.copy_log).pack(side='left')
         self.log_status = tk.StringVar(value='Лог не выбран; чтение ограничено settings.')
         ttk.Label(details_frame, textvariable=self.log_status, wraplength=650).pack(anchor='w')
+        ttk.Button(details_frame,text='Отчёт выбранного испытания',command=lambda:self.app.browser.open_report(self.process_directory) if self.process_directory else None).pack(anchor='w')
+        ttk.Button(details_frame,text='Технические данные запуска',command=lambda:self.app.error('Observation',json.dumps(getattr(self,'last_observed',{}),ensure_ascii=False,indent=2))).pack(anchor='w')
         self.log_text = self.text(details_frame, height=9)
         ttk.Button(details_frame, text='Operation log выбранного run', command=self.show_operation).pack(anchor='w')
         self.app.root.after(1500, self.watch)
