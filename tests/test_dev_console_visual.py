@@ -46,7 +46,8 @@ for mode in (__import__('os').environ['ANIMA_THEME_TEST'],):
   for scale in (.75,1,2):
    root.geometry(size);app._apply(replace(app.settings,theme=mode,font_scale=scale));root.update_idletasks()
    assert app.nav_choice.get()==app.current_section
-   for section in ('История','Отчёты'):app.show(section);root.update_idletasks()
+   for section in ('История','Отчёты','Настройки'):
+    app.show(section);root.update_idletasks();assert app.views[section].winfo_width()>100
 app.nav_override=False;app.adapt();assert not app.navigation.winfo_ismapped()
 app.nav_override=True;app.adapt();root.update_idletasks();assert app.navigation.winfo_ismapped()
 s=replace(defaults(),theme='graphite');path=Path(tmp.name)/'settings.json';save(path,s);assert load(path)==s

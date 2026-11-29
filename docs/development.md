@@ -1643,3 +1643,9 @@ R2 screenshot review: финальная wide Reports показывает вс�
 contrast Primary button: map исправлен, active/pressed теперь сохраняют accent и
 контрастный foreground; отдельный regression фиксирует это. Снимки после исправления
 должны использоваться вместо ранних visual-9a49277850/visual-522a7cc151 iterations.
+
+Legacy `test_layout_sizes_and_scales` перенесён в расширенную параметризованную
+R2 matrix: сохранены старые 1024×680/1440×900 × .75/1/2, History/Reports/Settings
+и assertion доступной view width >100; добавлены 760×540/900×900 и четыре темы.
+Дублирующий старый cold-render subprocess с 10 s guard удалён, функциональное
+покрытие не сокращено. Ранний timeout этого duplicate fixture не считается PASS.

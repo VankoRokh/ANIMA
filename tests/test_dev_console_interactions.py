@@ -44,30 +44,6 @@ def test_text_and_table_interactions():
     finally:root.destroy()
 
 
-def test_layout_sizes_and_scales(tmp_path):
-    if not os.environ.get('ANIMA_UI_TEST_CHILD'):
-        import subprocess,sys
-        code='import gc; gc.disable(); from pathlib import Path; from tests.test_dev_console_interactions import test_layout_sizes_and_scales; test_layout_sizes_and_scales(Path('+repr(str(tmp_path))+'))'
-        subprocess.run([sys.executable,'-B','-c',code],env=dict(os.environ,ANIMA_UI_TEST_CHILD='1'),check=True,timeout=10)
-        return
-    import tkinter as tk
-    from dataclasses import replace
-    from scripts.dev_console.app import Console
-    if not os.environ.get('DISPLAY'):pytest.skip('desktop unavailable')
-    root=tk.Tk();app=Console(root,settings_path=tmp_path/'absent.json')
-    try:
-        for width,height in ((1024,680),(1440,900)):
-            for scale in (.75,1,2):
-                root.geometry(f'{width}x{height}')
-                app._apply(replace(app.settings,font_scale=scale))
-                for name in ('История','Отчёты','Настройки'):
-                    app.show(name);root.update_idletasks()
-                    assert app.views[name].winfo_width()>100
-        # Avoid modal close prompt while synthetic startup settings task is pending.
-        app.settings_busy=False
-    finally:app.close()
-
-
 def test_selected_recovery_is_rejected_before_generation(monkeypatch):
     from unittest.mock import Mock
     from scripts.dev_console import reporting as api
