@@ -101,8 +101,6 @@ def validate(plan):
         seen.add(step['id']); absolute(step['cwd']); number(step['timeout'])
         require(type(step['argv']) is list and bool(step['argv']) and
                 all(type(a) is str and '\0' not in a for a in step['argv']) and step['argv'][0], 'Invalid argv')
-        for arg in step['argv']:
-            require('{' not in arg.replace('{run_dir}', '') and '}' not in arg.replace('{run_dir}', ''), 'Unknown placeholder')
         keys(step['producer'], 'name version kind junit')
         require(all(type(step['producer'][k]) is str and step['producer'][k]
                     for k in ('name', 'version')), 'Invalid producer')

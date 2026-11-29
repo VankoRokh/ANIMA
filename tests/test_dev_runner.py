@@ -264,3 +264,8 @@ def test_escaped_group_not_signalled(setup):
     ident['process']['pgid'] = ident['process']['pid'] + 100000
     with pytest.raises(ValueError, match='Unconfirmed'):
         r.signal_group(ident, signal.SIGTERM)
+
+
+def test_argv_braces_are_literal(setup):
+    result = r.execute(prepared(setup, 'print({"literal": 1})'))
+    assert result['status'] == 'COMPLETED'

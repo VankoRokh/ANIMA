@@ -273,7 +273,8 @@ letter/digit. Artifact paths начинаются с `artifacts/`, не соде
 `.`/`..` компонентов, backslash/NUL. Повторы IDs, artifact paths, JSON keys,
 неизвестные версии и зависимости отвергаются. Shell parsing отсутствует;
 явный Bash executable в argv допустим. Единственная подстановка в argv —
-`{run_dir}`; input references только регистрируются/проверяются, не изменяются.
+`{run_dir}`; остальные символы argv передаются буквально. Input references
+только регистрируются/проверяются, не изменяются.
 
 Для `pytest-junit` обязательный XML должен содержать testcase и согласованный
 исход: exit 1 с failure/error даёт criterion FAIL; exit 0 без failure/error
