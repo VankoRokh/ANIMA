@@ -193,6 +193,8 @@ class Console:
             canvas.yview_moveto(max(0, y - 20) / height)
 
     def show(self, name):
+        from .interactions import manager
+        manager(self.root).close()
         self.views[name].tkraise()
         self.current_section = name
         if name == 'История' and hasattr(self, 'browser'):
@@ -409,6 +411,8 @@ class Console:
                 'Фоновая операция', 'Настройки ещё обрабатываются. Закрыть без ожидания? '
                 'Изменения могут не сохраниться.', parent=self.root):
             return
+        from .interactions import manager
+        manager(self.root).close()
         self.closed = True
         self.dispatcher.close()  # без join и без сигналов subprocess
         self.root.after_cancel(self.after_id)

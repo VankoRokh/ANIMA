@@ -2,6 +2,56 @@
 import tkinter as tk
 
 
+
+class PopupManager:
+    """Один local grab только на время открытого меню, без topmost окон."""
+    def __init__(self, root):
+        self.root=root;self.active=None
+        root.bind_all('<Escape>',lambda event:self.close(),add='+')
+        root.bind_all('<ButtonPress>',self.outside,add='+')
+        root.bind_all('<FocusOut>',lambda event:root.after_idle(self.check_focus),add='+')
+        root.bind('<Destroy>',lambda event:self.close() if event.widget==root else None,add='+')
+
+    def close(self):
+        menu=self.active;self.active=None
+        if menu:
+            try:menu.grab_release();menu.unpost();menu.destroy()
+            except tk.TclError:pass
+
+    def outside(self,event):
+        menu=self.active
+        if menu and not (menu.winfo_rootx()<=event.x_root<menu.winfo_rootx()+menu.winfo_width() and menu.winfo_rooty()<=event.y_root<menu.winfo_rooty()+menu.winfo_height()):self.close()
+
+    def check_focus(self):
+        if self.active:
+            try:
+                if self.root.focus_displayof() is None:self.close()
+            except tk.TclError:self.close()
+
+    def show(self, menu, x, y, owner):
+        self.close();self.active=menu
+        for index in range((menu.index('end') or 0)+1):
+            if menu.type(index)=='command':
+                command=menu.entrycget(index,'command')
+                menu.entryconfigure(index,command=lambda cmd=command:self.invoke(cmd))
+        owner.bind('<Destroy>',lambda event:self.close() if self.active==menu else None,add='+')
+        menu.post(x,y);menu.grab_set();menu.focus_set()
+        menu.bind('<Unmap>',lambda event:self.close() if self.active==menu else None)
+
+    def invoke(self,command):
+        # Tcl command остаётся зарегистрированным до завершения callback.
+        menu=self.active
+        try:
+            if command:self.root.tk.call(command)
+        finally:
+            if self.active==menu:self.close()
+
+
+def manager(root):
+    root=root._root()
+    if not hasattr(root,'_anima_popups'):root._anima_popups=PopupManager(root)
+    return root._anima_popups
+
 def editable(widget):
     return str(widget.cget('state')) not in ('readonly','disabled')
 
@@ -53,13 +103,11 @@ def install(root):
     root.bind_class(tag,'<Delete>',lambda ev:action(ev.widget,'delete'))
     def popup(event):
         widget=event.widget;widget.focus_set();menu=tk.Menu(root,tearoff=False)
-        menu.bind('<Unmap>',lambda event:menu.after_idle(menu.destroy))
         for label,name in (('Выделить всё','all'),('Копировать','copy'),('Копировать всё','copy_all'),('Вырезать','cut'),('Вставить','paste'),('Удалить','delete'),('Отменить','undo')):
             if name in ('cut','paste','delete','undo') and not editable(widget):continue
             if name=='undo' and (not isinstance(widget,tk.Text) or not widget.cget('undo')):continue
             menu.add_command(label=label,command=lambda n=name:action(widget,n))
-        try:menu.tk_popup(event.x_root,event.y_root)
-        finally:menu.grab_release()
+        manager(root).show(menu,event.x_root,event.y_root,widget)
         return 'break'
     root.bind_class(tag,'<Button-3>',popup)
 
@@ -71,15 +119,13 @@ def table_menu(root, table, row_at, actions, revision):
             table.selection_remove(*table.selection());return 'break'
         table.focus_set();table.selection_set(item)
         row=dict(row_at(item));epoch=revision();menu=tk.Menu(root,tearoff=False)
-        menu.bind('<Unmap>',lambda event:menu.after_idle(menu.destroy))
         for label,fn,allowed in actions(row):
             def run(callback=fn):
                 try:
                     if revision()==epoch and table.selection()==(item,) and row_at(item).get('directory')==row.get('directory'):callback(row)
                 except (KeyError, IndexError, tk.TclError):pass
             menu.add_command(label=label,command=run,state='normal' if allowed else 'disabled')
-        try:menu.tk_popup(event.x_root,event.y_root)
-        finally:menu.grab_release()
+        manager(root).show(menu,event.x_root,event.y_root,table)
         return 'break'
     table.bind('<Button-3>',popup)
 

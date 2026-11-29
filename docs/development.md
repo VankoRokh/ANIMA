@@ -1542,3 +1542,13 @@ fixed-sleep detached test: GUI exit наблюдался после конца w
 который тест публикует только после подтверждённого выхода GUI process. Без release
 workload заканчивается ошибкой, а не ложным FINISHED. Это изменение test observer,
 не runner protocol; backend и пользовательские runs не меняются.
+
+### A6.3-R2 — popup lifecycle remediation
+
+На baseline `2e1395f5da51ea4c4b1f20f0fb3cdab3a238fe2c` воспроизведено:
+popup mapped=True, grab=None, click вне меню оставляет mapped=True. Причина:
+`tk_popup` сразу сопровождался `grab_release`, отсутствовал общий manager и
+закрытие при navigation/focus loss. Новый manager владеет одним local popup,
+закрывает его по command/Escape/outside/navigation/потере desktop focus/owner
+ destruction/новому popup. Grab снимается при закрытии, глобального grab нет.
+Read-only bindings и row/revision guards сохранены.
