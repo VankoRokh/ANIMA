@@ -1482,3 +1482,56 @@ A6.1/A6.2/R1/A3/documentation regression и GUI smoke. Все вложенные
 Проверка A6.3: 135 PASS за 17,75 s (console UX/reporting/R1/execution/shell,
 A3 regression, documentation), GUI smoke PASS. User checklist выше остаётся
 NOT_RUN. Final static/project/documentation и AST выполняются при фиксации.
+
+
+### A6.3-R1 — настольное взаимодействие и компоновка
+
+Финальная A6.3 regression: **136 PASS / 21,12 s** на
+`3cb6713b6fb559364505bb7944b336a2463d7048`; GUI smoke, project/docs/static/AST PASS.
+Владелец подтвердил поиск, исторические отчёты и source checks. Полный checklist
+A6.3 не объявляется пройденным: неподтверждённые пункты остаются пользовательскими.
+
+`interactions.py` добавляет один application bindtag для Entry/ttk.Entry/Text/
+Combobox, включая новые диагностические окна: Ctrl+A/C/V/X, Delete, undo через
+штатный virtual event там, где поддерживается, и правое меню. Обработчик возвращает
+break только для своих действий, предотвращая double execution. Read-only/disabled
+widgets допускают только выделение/copy/copy-all; mutating bindings блокируются.
+Остальные штатные Tk bindings сохраняются. Меню учитывает текущий focus/state.
+
+History/Processes имеют row-specific context menus: отчёт, первичные результаты,
+copy ID/SHA/path и подробности. Правый щелчок выбирает строку, пустая область
+снимает selection; callbacks сверяют epoch и directory строки, не общий mutable
+selection. Изменяющих операций в меню нет. Double click зарегистрированного run
+History открывает explorer; отсутствие report сообщается явно, не запускает generation.
+
+History: критерий + одно query поле, finite status Combobox, Enter search,
+«Сбросить» и раскрываемые advanced filters. Дата: YYYY-MM-DD либо from..to.
+Multi-field mode — substring по отображаемым id/stage/status/SHA/UTC/kind.
+Advanced значения комбинируются; непустой основной query заменяет advanced значение
+только своего поля. Reset очищает оба уровня. Индекс не расширен (500 каталогов).
+Search/scope сверху, table по центру, page controls ниже, selected summary/actions
+отдельно. Page buttons disabled на границах; scope/matched/partial остаются видимыми.
+
+Reports: выбор run/version, actions, source result и technical tabs разделены.
+Основной заголовок не содержит JSON source check; исходный ответ остаётся в diagnostics.
+Execution, criterion, validation и source check независимы. Страницы History/Reports
+имеют вертикальную прокрутку, Settings также горизонтальную для большого font scale;
+report actions расположены вертикально. Проверены Tk layouts 1024×680/1440×900 и
+scale .75/1/2 (автоматическая проверка построения/resize, не contextual visual audit).
+Ручная оценка удобства/контраста остаётся за владельцем/A6.5.
+
+**Recovery limitation подтверждено:** A3 generate вычисляет canonical destination из
+current sources, не принимает identity выбранного partial. Поэтому GUI recovery
+выбранного report отключено с объяснением; adapter отклоняет такую попытку до вызова
+A3. Backend не расширяется. Отдельно согласованное canonical CLI recovery остаётся
+действующим A3 контрактом; GUI не подменяет выбранную цель другим destination.
+
+Tests: `test_dev_console_interactions.py` и короткая console/report regression.
+Tk fixtures изолированы в subprocess (несколько Tk interpreters в pytest process
+могут быть собраны GC в worker thread). User runs не повторяются, Evidence не меняются.
+
+Пользовательский R1 checklist — NOT_RUN: Ctrl+A/copy/paste в query, copy-only в
+report/diagnostics; right-click по строке и пустой области обеих таблиц; поиск по
+критериям/status/date и комбинированные advanced filters, Reset/Enter; границы страниц;
+double click и точный Run ID; source check без JSON в заголовке; прокрутка при малом
+окне/масштабе. A6.4/A6.5, dark theme, cancel и Observability не реализуются.

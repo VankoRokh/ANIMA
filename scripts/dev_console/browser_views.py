@@ -13,42 +13,94 @@ class BrowserViews:
         history=app.views['История'];report=app.views['Отчёты']
         for frame in (history,report):
             for child in frame.winfo_children():child.destroy()
-        bar=ttk.Frame(history);bar.pack(fill='x')
-        self.filters={}
-        for key,title in (('id','Run ID'),('stage','Этап'),('state','Статус'),('snapshot','SHA'),('from','С даты YYYY-MM-DD'),('to','По дату')):
-            group=ttk.Frame(bar);group.pack(side='left',fill='x',expand=True)
-            ttk.Label(group,text=title).pack(anchor='w');var=tk.StringVar();self.filters[key]=var
-            ttk.Entry(group,textvariable=var,width=13).pack(fill='x')
-        actions=ttk.Frame(history);actions.pack(fill='x',pady=8)
-        for text,fn in (('Найти / обновить',self.search),('Назад',lambda:self.turn(-1)),('Далее',lambda:self.turn(1)),('Открыть отчёт',self.to_report),('Первичные результаты',self.to_process)):
-            ttk.Button(actions,text=text,command=fn).pack(side='left',padx=3)
+        history=self.scroll_page(history);report=self.scroll_page(report)
+        bar=ttk.Frame(history);bar.pack(fill='x',pady=6)
+        self.filters={key:tk.StringVar() for key in ('id','stage','state','snapshot','from','to')}
+        self.mode=tk.StringVar(value='Run ID');self.query=tk.StringVar();self.status_query=tk.StringVar()
+        self.modes={'Run ID':'id','Этап':'stage','Snapshot':'snapshot','Статус исполнения':'state','Дата / диапазон':'date','Все отображаемые поля':'any'}
+        selector=ttk.Combobox(bar,textvariable=self.mode,values=tuple(self.modes),state='readonly',width=23)
+        selector.pack(fill='x')
+        self.query_entry=ttk.Entry(bar,textvariable=self.query,width=24);self.query_entry.pack(fill='x',expand=True)
+        self.status_entry=ttk.Combobox(bar,textvariable=self.status_query,values=('', 'PREPARED','RUNNING','COMPLETED','FAILED','INTERRUPTED','BLOCKED','UNKNOWN','NON_RUN_AGGREGATE'),state='readonly',width=20)
+        def mode_changed(event=None):
+            self.query_entry.pack_forget();self.status_entry.pack_forget()
+            (self.status_entry if self.modes[self.mode.get()]=='state' else self.query_entry).pack(fill='x',expand=True)
+        selector.bind('<<ComboboxSelected>>',mode_changed)
+        for widget in (selector,self.query_entry,self.status_entry):widget.bind('<Return>',lambda event:self.search())
+        actions=ttk.Frame(history);actions.pack(fill='x')
+        ttk.Button(actions,text='Найти / обновить',command=self.search).pack(side='left')
+        ttk.Button(actions,text='Сбросить',command=self.clear_filters).pack(side='left')
+        advanced=ttk.LabelFrame(history,text='Расширенные фильтры',padding=5)
+        ttk.Button(actions,text='Расширенные фильтры ▾',command=lambda:advanced.pack(fill='x',after=actions) if not advanced.winfo_manager() else advanced.pack_forget()).pack(side='left')
+        for index,(key,title) in enumerate((('id','Run ID'),('stage','Этап'),('state','Статус'),('snapshot','SHA'),('from','С даты YYYY-MM-DD'),('to','По дату YYYY-MM-DD'))):
+            row=index;col=0
+            ttk.Label(advanced,text=title).grid(row=row,column=col,sticky='w')
+            widget=ttk.Entry(advanced,textvariable=self.filters[key],width=20) if key!='state' else ttk.Combobox(advanced,textvariable=self.filters[key],values=self.status_entry['values'],state='readonly',width=20)
+            widget.grid(row=row,column=col+1,sticky='ew');widget.bind('<Return>',lambda event:self.search())
+            advanced.columnconfigure(col+1,weight=1)
         self.scope=tk.StringVar(value='Индекс ещё не загружен')
-        ttk.Label(history,textvariable=self.scope,wraplength=750).pack(anchor='w')
+        ttk.Label(history,textvariable=self.scope,wraplength=500).pack(anchor='w')
         frame=ttk.Frame(history);frame.pack(fill='both',expand=True)
         self.table=ttk.Treeview(frame,columns=('id','stage','state','kind','utc'),show='headings')
         for key,label in zip(('id','stage','state','kind','utc'),('Run ID','Этап','Execution','Тип записи','UTC state')):
             self.table.heading(key,text=label);self.table.column(key,width=155)
-        self.table.pack(side='left',fill='both',expand=True)
-        scrollbar=ttk.Scrollbar(frame,command=self.table.yview);scrollbar.pack(side='right',fill='y');self.table.configure(yscrollcommand=scrollbar.set)
+        frame.columnconfigure(0,weight=1);frame.rowconfigure(0,weight=1)
+        self.table.grid(row=0,column=0,sticky='nsew')
+        horizontal=ttk.Scrollbar(frame,orient='horizontal',command=self.table.xview);horizontal.grid(row=1,column=0,sticky='ew');self.table.configure(xscrollcommand=horizontal.set)
+        scrollbar=ttk.Scrollbar(frame,command=self.table.yview);scrollbar.grid(row=0,column=1,sticky='ns');self.table.configure(yscrollcommand=scrollbar.set)
+        paging=ttk.Frame(history);paging.pack(fill='x',pady=6)
+        self.previous=ttk.Button(paging,text='Предыдущая страница',command=lambda:self.turn(-1));self.previous.pack(side='left')
+        self.page_label=tk.StringVar(value='Страница 1');ttk.Label(paging,textvariable=self.page_label).pack(side='left',padx=12)
+        self.next=ttk.Button(paging,text='Следующая страница',command=lambda:self.turn(1));self.next.pack(side='left')
+        selected_actions=ttk.Frame(history);selected_actions.pack(fill='x')
+        ttk.Button(selected_actions,text='Открыть отчёт',command=self.to_report).pack(side='left')
+        ttk.Button(selected_actions,text='Первичные результаты',command=self.to_process).pack(side='left')
         self.history_details=tk.StringVar(value='Выберите испытание; отрицательные записи не исключаются.')
-        ttk.Label(history,textvariable=self.history_details,wraplength=750).pack(anchor='w')
+        ttk.Label(history,textvariable=self.history_details,wraplength=500).pack(anchor='w')
         self.table.bind('<<TreeviewSelect>>',self.select_history)
-        controls=ttk.Frame(report);controls.pack(fill='x')
+        from .interactions import table_menu, run_actions
+        def primary(directory):app.show('Процессы');app.execution.select_process(directory)
+        table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:run_actions(app,row,self.open_report,primary),lambda:(app.revision,self.generation))
+        def double(event):
+            item=self.table.identify_row(event.y)
+            if not item:return 'break'
+            self.table.selection_set(item)
+            row=self.rows[int(item)]
+            if row.get('kind')=='REGISTERED':self.open_report(row['directory'])
+            else:app.error('Запись не является читаемым registered run',str(row))
+            return 'break'
+        self.table.bind('<Double-1>',double)
+        controls=ttk.LabelFrame(report,text='Выбор испытания и версии');controls.pack(fill='x')
         ttk.Button(controls,text='Выбрать run…',command=self.choose_run).pack(side='left')
         self.version=tk.StringVar(value='2')
         ttk.Combobox(controls,textvariable=self.version,values=('1','2'),state='readonly',width=3).pack(side='left')
-        self.choice=tk.StringVar();self.combo=ttk.Combobox(controls,textvariable=self.choice,state='readonly',width=38)
+        self.choice=tk.StringVar();self.combo=ttk.Combobox(controls,textvariable=self.choice,state='readonly',width=18)
         self.combo.pack(side='left',fill='x',expand=True);self.combo.bind('<<ComboboxSelected>>',lambda ev:self.load_report())
+        report_actions=ttk.LabelFrame(report,text='Действия над отчётом');report_actions.pack(fill='x',pady=5)
         for text,op in (('Сформировать','generate'),('Проверить источники','check'),('Восстановить partial…','recover')):
-            ttk.Button(controls,text=text,command=lambda action=op:self.operate(action)).pack(side='left')
+            button=ttk.Button(report_actions,text=text,command=lambda action=op:self.operate(action));button.pack(anchor='w',pady=2)
+            if op=='recover':button.state(['disabled'])
+        ttk.Label(report,text='Recovery выбранного partial отключено: A3 не принимает точную target identity. Используйте отдельно утверждённый canonical recovery.',wraplength=500).pack(anchor='w')
         ttk.Button(report,text='К первичным результатам',command=self.report_to_process).pack(anchor='w',pady=6)
         self.identity=tk.StringVar(value='Run не выбран')
-        ttk.Label(report,textvariable=self.identity,wraplength=800).pack(anchor='w')
+        ttk.Label(report,textvariable=self.identity,wraplength=500).pack(anchor='w')
         notebook=ttk.Notebook(report);notebook.pack(fill='both',expand=True)
         self.texts={}
         for title in ('Результат','Метрики и диагностика','Markdown','JSON / источники'):
             frame=ttk.Frame(notebook);notebook.add(frame,text=title)
             self.texts[title]=app.execution.text(frame)
+
+    @staticmethod
+    def scroll_page(parent):
+        canvas=tk.Canvas(parent,highlightthickness=0)
+        scroll=ttk.Scrollbar(parent,command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y');canvas.pack(side='left',fill='both',expand=True)
+        inner=ttk.Frame(canvas)
+        window=canvas.create_window(0,0,window=inner,anchor='nw')
+        inner.bind('<Configure>',lambda event:canvas.configure(scrollregion=canvas.bbox('all')))
+        canvas.bind('<Configure>',lambda event:canvas.itemconfigure(window,width=event.width))
+        return inner
 
     def task(self,key,fn,callback,token):
         op=self.app.dispatcher.submit('browser:'+key,self.app.revision,fn)
@@ -69,12 +121,20 @@ class BrowserViews:
         self.table.delete(*self.table.get_children());self.identity.set('Settings изменились; выберите run заново')
         for text in self.texts.values():self.app.execution.set_text(text,'Сведения не загружены')
 
+    def search_filters(self):
+        return compose_filters({key:var.get() for key,var in self.filters.items()},self.modes[self.mode.get()],self.status_query.get() if self.modes[self.mode.get()]=='state' else self.query.get())
+
+    def clear_filters(self):
+        for var in self.filters.values():var.set('')
+        self.query.set('');self.status_query.set('');self.search()
+
     def search(self):self.page=0;self.load_history()
     def turn(self,direction):self.page=max(0,self.page+direction);self.load_history()
 
     def load_history(self):
-        self.generation+=1;settings=self.app.settings;filters={key:var.get() for key,var in self.filters.items()};page=self.page
+        self.generation+=1;settings=self.app.settings;filters=self.search_filters();page=self.page
         def display(value):
+            self.previous.state(['!disabled'] if page>0 else ['disabled']);self.next.state(['!disabled'] if value['more'] else ['disabled']);self.page_label.set('Страница '+str(page+1))
             self.rows=value['rows'];self.table.delete(*self.table.get_children())
             for i,row in enumerate(self.rows):self.table.insert('','end',iid=str(i),values=(row['run_id'],row['stage'],row['status'],row['kind'],row['utc']))
             self.scope.set(f"Индекс: {value['indexed']}; частичный: {value['partial']}; совпадений: {value['matched']}; страница {page+1}; ещё: {value['more']}. "+value['scope'])
@@ -137,10 +197,12 @@ class BrowserViews:
 
     def operate(self,operation):
         if not self.directory:return
+        if operation=='recover':
+            self.app.error('Recovery отключено: невозможно гарантировать выбранную target identity без расширения A3');return
         if operation=='recover' and not messagebox.askyesno('Явное recovery','Создать производный recovery report? Исходный partial сохраняется.',parent=self.app.root):return
         settings=self.app.settings;directory=self.directory;relative=self.choice.get();version=self.version.get()
         def done(value):
-            self.identity.set('Run: '+directory+'\n'+json.dumps(value,ensure_ascii=False))
+            self.identity.set('Испытание: '+directory+'\nПроверка источников: '+value['source_check']+'\nValidation: '+str(value['validation'].get('status','UNKNOWN'))+'; execution: '+value['execution'])
             self.app.error('A3 '+operation+' выполнен; validation/criterion отдельно',json.dumps(value,ensure_ascii=False,indent=2))
             if operation=='check' and self.current:
                 widget=self.texts['Результат']
@@ -149,3 +211,12 @@ class BrowserViews:
                 self.current['verification']=value['source_check']+'; validation='+str(value['validation'])
             if operation!='check':self.open_report(directory)
         self.task('report-'+operation,lambda:api.report_operation(settings,directory,operation,version,relative),done,self.token())
+
+
+def compose_filters(advanced, mode, query):
+    result=dict(advanced);query=query.strip()
+    if not query:return result
+    if mode=='date':
+        parts=query.split('..',1);result['from']=parts[0];result['to']=parts[-1]
+    else:result[mode]=query
+    return result

@@ -18,6 +18,7 @@ def history(settings, filters=None, page=0, limit=INDEX_LIMIT):
         row['kind'] = ('NON_RUN_AGGREGATE' if row['status']=='NON_RUN_AGGREGATE' else
                        'UNSUPPORTED' if 'Unsupported' in diagnostic else 'MALFORMED' if diagnostic else 'REGISTERED')
     def matches(row):
+        if filters.get('any','').lower() not in ' '.join(str(row.get(k,'')) for k in ('run_id','stage','status','sha','utc','kind')).lower():return False
         for field, key in (('run_id','id'),('stage','stage'),('status','state'),('sha','snapshot')):
             if filters.get(key,'').lower() not in str(row.get(field,'')).lower(): return False
         try: day=datetime.fromisoformat(row['utc']).astimezone(timezone.utc).date().isoformat()
@@ -70,6 +71,7 @@ def report_operation(settings, directory, operation, version, relative=None):
     base=e.base_path(settings,directory)
     e.tools(settings)
     if operation not in ('generate','check','recover'): raise e.ServiceError('Unsupported operation')
+    if operation=='recover' and relative: raise e.ServiceError('Recovery target identity cannot be guaranteed for selected report; action disabled')
     destination,obj=dev_report.generate(base,check=operation=='check',version=version,recover_partial=operation=='recover')
     if operation=='check' and str(destination.relative_to(base))!=relative:
         raise e.ServiceError('Source bindings mismatch: проверенный current-source report отличается от выбранного report')

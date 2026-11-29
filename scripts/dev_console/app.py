@@ -86,6 +86,8 @@ class Console:
         self.execution = ExecutionViews(self)
         from .browser_views import BrowserViews
         self.browser = BrowserViews(self)
+        from .interactions import install
+        install(root)
         bottom = ttk.Frame(root, padding=8)
         bottom.grid(row=2, column=0, sticky='ew')
         bottom.columnconfigure(0, weight=1)
@@ -138,10 +140,12 @@ class Console:
         canvas.configure(yscrollcommand=scrollbar.set)
         canvas.grid(row=0, column=0, sticky='nsew')
         scrollbar.grid(row=0, column=1, sticky='ns')
+        horizontal=ttk.Scrollbar(panel,orient='horizontal',command=canvas.xview)
+        horizontal.grid(row=1,column=0,sticky='ew');canvas.configure(xscrollcommand=horizontal.set)
         view = ttk.Frame(canvas)
         window = canvas.create_window(0, 0, window=view, anchor='nw')
         view.bind('<Configure>', lambda event: canvas.configure(scrollregion=canvas.bbox('all')))
-        canvas.bind('<Configure>', lambda event: canvas.itemconfigure(window, width=event.width))
+        canvas.bind('<Configure>', lambda event: canvas.itemconfigure(window, width=max(event.width,view.winfo_reqwidth())))
         view.columnconfigure(1, weight=1)
         self.settings_canvas = canvas
         self.settings_form = view

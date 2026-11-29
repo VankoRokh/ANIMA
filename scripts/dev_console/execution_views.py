@@ -66,6 +66,9 @@ class ExecutionViews:
         vertical.grid(row=0, column=1, sticky='ns'); horizontal.grid(row=1, column=0, sticky='ew')
         self.table.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
         self.table.bind('<<TreeviewSelect>>', self.select_row)
+        from .interactions import table_menu, run_actions
+        def primary(directory):app.show('Процессы');self.select_process(directory)
+        table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:run_actions(app,row,lambda directory:app.browser.open_report(directory),primary),lambda:app.revision)
         self.process_details = tk.StringVar(value='Saved RUNNING не означает ACTIVE. Cancel API не реализован.')
         ttk.Label(details_frame, textvariable=self.process_details, wraplength=650).pack(anchor='w', pady=4)
         logs = ttk.Frame(details_frame)
