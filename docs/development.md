@@ -1535,3 +1535,10 @@ report/diagnostics; right-click по строке и пустой области
 критериям/status/date и комбинированные advanced filters, Reset/Enter; границы страниц;
 double click и точный Run ID; source check без JSON в заголовке; прокрутка при малом
 окне/масштабе. A6.4/A6.5, dark theme, cancel и Observability не реализуются.
+
+Regression observer note R1: первый полный прогон дал 139 PASS / 1 FAIL в прежнем
+fixed-sleep detached test: GUI exit наблюдался после конца workload (1,5 s).
+Критерий не ослаблен: synthetic workload теперь ждёт bounded release marker,
+который тест публикует только после подтверждённого выхода GUI process. Без release
+workload заканчивается ошибкой, а не ложным FINISHED. Это изменение test observer,
+не runner protocol; backend и пользовательские runs не меняются.

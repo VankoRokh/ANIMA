@@ -173,8 +173,9 @@ def test_detached_actual_gui_process(setup):
     settings, plan, tmp = setup
     marker = tmp / 'started'
     finished = tmp / 'finished'
+    release = tmp / 'release-after-gui-exit'
     plan['steps'][0]['argv'] = [sys.executable, '-B', '-c',
-        f'import pathlib,time; pathlib.Path({str(marker)!r}).touch(); print("start",flush=True); time.sleep(1.5); pathlib.Path({str(finished)!r}).touch(); print("end",flush=True)']
+        f'import pathlib,time; pathlib.Path({str(marker)!r}).touch(); print("start",flush=True)\nrelease=pathlib.Path({str(release)!r}); deadline=time.monotonic()+5\nwhile not release.exists() and time.monotonic()<deadline: time.sleep(.02)\nif not release.exists(): raise SystemExit(8)\npathlib.Path({str(finished)!r}).touch(); print("end",flush=True)']
     base = prepared(setup)
     code = '''
 import json,sys,time,tkinter as tk
@@ -206,6 +207,7 @@ root.after(20,launch);root.mainloop();sys.exit(app.exit_code)
         pytest.skip('Tk display unavailable')
     assert result.returncode == 0, result.stderr
     assert marker.exists() and not finished.exists(), 'GUI must exit before workload finishes'
+    release.touch()  # workload разрешается завершиться только после доказанного GUI exit
     wait_terminal(base)
     assert finished.exists()
     assert r.read_state(base)['status'] == 'COMPLETED'
