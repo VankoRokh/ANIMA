@@ -83,6 +83,10 @@ approve(root,'Подготовка плана',False);click(a.prepare_button);ro
 approve(root,'Подготовка плана');click(a.prepare_button)
 wait(lambda:a.selected is not None and app.dispatcher.pending==0);assert a.wizard_step==3
 assert a.rows[int(a.table.selection()[0])]['id']==value['package_id']
+click(next(w for w in children(a.steps[3]) if w.winfo_class()=='TButton' and str(w.cget('text')).startswith('Полный immutable')))
+root.update();details=next(w for w in root.winfo_children() if w.winfo_class()=='Toplevel' and w.title()=='Локальные diagnostics')
+text=next(w for w in children(details) if w.winfo_class()=='Text');assert a.selected['checksum'] in text.get('1.0','end')
+click(next(w for w in children(details) if w.winfo_class()=='TButton'))
 approve(root,'Сборка пакета');click(a.build_button);wait(lambda:a.result is not None and app.dispatcher.pending==0)
 assert a.rows[int(a.table.selection()[0])]['state']=='COMPLETE_RECORDED_UNVERIFIED'
 a.verify_selected();wait(lambda:bool(a.dependencies) and app.dispatcher.pending==0)
@@ -221,3 +225,25 @@ def test_multiline_error_keeps_status_bounded_and_details_complete():
     view.fail('field: required\nsecond: required')
     assert '\n' not in view.app.error.call_args.args[0]
     assert view.app.error.call_args.args[1]=='field: required\nsecond: required'
+
+
+def test_build_confirmation_exposes_exact_immutable_sources():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.app=SimpleNamespace(settings='s',revision=2);view.generation=3
+    view.selected={'plan':{'package_id':'one','scope':'selected only','materials':[{'source':'/tmp/explicit-source'}]}}
+    view.ask=Mock(return_value=False);view.task=Mock()
+    view.request_build();callback=view.task.call_args.args[2];callback(SimpleNamespace(checksum='a'*64,directory='/tmp/one'))
+    details=view.ask.call_args.args[2];assert '/tmp/explicit-source' in details and 'a'*64 in details
+    assert view.task.call_count==1  # Refusal does not submit build.
+
+
+def test_failed_open_does_not_show_previous_package():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.app=SimpleNamespace(settings='s',revision=1);view.generation=0;view.selected={'directory':'old'};view.task=Mock();view.summary=Mock();view.build_summary=Mock()
+    view.open_plan('/tmp/new')
+    assert view.selected is None and view.row_selection=='/tmp/new'
+    assert '/tmp/new' in view.summary.set.call_args.args[0] and 'old' not in view.summary.set.call_args.args[0]

@@ -141,12 +141,15 @@ def install(root):
     root.bind_class(tag,'<Button-3>',popup)
 
 
-def table_menu(root, table, row_at, actions, revision):
+def table_menu(root, table, row_at, actions, revision, on_select=None):
     def popup(event):
         item=table.identify_row(event.y)
         if not item:
-            table.selection_remove(*table.selection());return 'break'
+            table.selection_remove(*table.selection())
+            if on_select:on_select()
+            return 'break'
         table.focus_set();table.selection_set(item)
+        if on_select:on_select()
         row=dict(row_at(item));epoch=revision();menu=tk.Menu(root,tearoff=False)
         for label,fn,allowed in actions(row):
             def run(callback=fn):

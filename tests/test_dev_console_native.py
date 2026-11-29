@@ -63,3 +63,32 @@ with tempfile.TemporaryDirectory() as directory:
  native_select(r,str(path));r.destroy();assert r._native_gesture_timer is None
 '''
     subprocess.run([sys.executable,'-B','-c',code],check=True,timeout=8)
+
+
+def test_audit_context_selection_precedes_menu_revision():
+    if not os.environ.get('DISPLAY'):pytest.skip('desktop unavailable')
+    code='''
+import tkinter as tk
+from tkinter import ttk
+from types import SimpleNamespace
+from unittest.mock import Mock
+from scripts.dev_console.audit_views import AuditViews
+from scripts.dev_console.interactions import table_menu,manager
+r=tk.Tk();r.geometry('450x250');errors=[];r.report_callback_exception=lambda *e:errors.append(str(e[1]))
+v=AuditViews.__new__(AuditViews);v.app=SimpleNamespace(root=r,revision=1);v.generation=0;v.selected={'directory':'old'};v.row_selection=None;v.summary=tk.StringVar();v.refresh=Mock()
+v.rows=[{'directory':'/tmp/selected-package-root','state':'PACKAGE_ROOT','diagnostic':'nested root'}]
+t=ttk.Treeview(r,columns=('id',),show='headings');t.pack(fill='both',expand=True);t.insert('','end',iid='0',values=('root',));v.table=t
+t.bind('<<TreeviewSelect>>',v.select_row)
+table_menu(r,t,lambda item:v.rows[int(item)],lambda row:[('Open nested',lambda value:v.open_index(value['directory']),True)],lambda:(v.app.revision,v.generation),on_select=v.select_row)
+r.focus_force();r.update()
+def emit(w,name,x,y,state=0):
+ w.event_generate(name,x=x,y=y,rootx=w.winfo_rootx()+x,rooty=w.winfo_rooty()+y,state=state);r.update()
+x,y,width,height=t.bbox('0');emit(t,'<ButtonPress-3>',x+4,y+4);m=manager(r).active;assert m
+emit(m,'<ButtonRelease-3>',8,8,0x400);yy=m.yposition(0)+3
+emit(m,'<ButtonPress-1>',8,yy);emit(m,'<ButtonRelease-1>',8,yy,0x100)
+assert v.index_root=='/tmp/selected-package-root' and v.refresh.call_count==1
+emit(t,'<ButtonPress-3>',8,200);assert manager(r).active is None and v.selected is None and v.row_selection is None
+assert not errors,errors
+r.destroy()
+'''
+    subprocess.run([sys.executable,'-B','-c',code],check=True,timeout=8)

@@ -45,7 +45,7 @@ class AuditViews:
             ttk.Button(package_actions,text=text,command=fn).grid(row=0,column=len(package_actions.winfo_children()),sticky='w')
         self.adaptive_groups.append(list(package_actions.winfo_children()))
         from .interactions import table_menu
-        table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:[('Открыть вложенный индекс' if row['state']=='PACKAGE_ROOT' else 'Открыть package plan',lambda value:self.open_index(value['directory']) if value['state']=='PACKAGE_ROOT' else self.open_plan(value['directory']),row['state'] in ('PACKAGE_ROOT','PREPARED','PARTIAL','COMPLETE_RECORDED_UNVERIFIED')),('Копировать путь',lambda value:self.copy(str(value['directory'])),True)],lambda:(app.revision,self.generation))
+        table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:[('Открыть вложенный индекс' if row['state']=='PACKAGE_ROOT' else 'Открыть package plan',lambda value:self.open_index(value['directory']) if value['state']=='PACKAGE_ROOT' else self.open_plan(value['directory']),row['state'] in ('PACKAGE_ROOT','PREPARED','PARTIAL','COMPLETE_RECORDED_UNVERIFIED')),('Копировать путь',lambda value:self.copy(str(value['directory'])),True)],lambda:(app.revision,self.generation),on_select=self.select_row)
         host=pages['Создание пакета']
         wizard=ttk.Frame(host);wizard.pack(fill='both',expand=True)
         self.wizard_title=tk.StringVar();ttk.Label(wizard,textvariable=self.wizard_title,style='Title.TLabel').pack(anchor='w',pady=6)
@@ -87,6 +87,7 @@ class AuditViews:
         ttk.Button(tech,text='Отменить изменения JSON',command=self.sync_editor).pack(anchor='w')
         self.build_summary=tk.StringVar(value='Immutable plan ещё не подготовлен')
         ttk.Label(self.steps[3],textvariable=self.build_summary,wraplength=550).pack(anchor='w')
+        ttk.Button(self.steps[3],text='Полный immutable plan — только чтение',command=self.details).pack(anchor='w',pady=8)
         self.set_step(0)
         page=pages['Проверка'];verify_actions=ttk.Frame(page);verify_actions.pack(fill='x')
         for text,fn in (('Выбрать ZIP…',self.choose_zip),('Выбрать documentary directory…',self.choose_documentary),('Разрешить конкретный external file…',self.allow_source),('Разрешить конкретный run…',self.allow_run),('Очистить разрешения',self.clear_permissions),('Проверить с указанным доступом…',self.request_verify)):
@@ -171,7 +172,9 @@ class AuditViews:
         return confirm_action(self.app.root,title,summary,details)
 
     def invalidate(self):
-        self.generation+=1;self.selected=None;self.result=None
+        self.generation+=1;self.selected=None;self.result=None;self.row_selection=None
+        if hasattr(self,'summary'):self.summary.set('Immutable plan не выбран; selection очищен')
+        if hasattr(self,'build_summary'):self.build_summary.set('Immutable plan не выбран')
         if hasattr(self,'build_button'):self.build_button.state(['disabled'])
 
     def editor_changed(self,event=None):
@@ -193,7 +196,9 @@ class AuditViews:
         callback,token,mutating=self.callbacks.pop(result.operation_id,(None,None,False))
         if mutating:self.active_operations=max(0,self.active_operations-1)
         if callback is None or token!=self.token():return
-        if result.state=='FAILED':self.fail(result.error,result.details);return
+        if result.state=='FAILED':
+            if getattr(result,'key',None)=='audit:open-plan':self.row_selection=None
+            self.fail(result.error,result.details);return
         self.app.status.set('SUCCEEDED: package operation; не independent audit')
         callback(result.value)
 
@@ -281,7 +286,7 @@ class AuditViews:
             self.task('prepare',lambda:api.prepare(settings,spec),self.show_plan,True)
 
     def show_plan(self,item):
-        self.selected=item;self.summary.set(self.summary_text(item));self.build_summary.set(self.summary_text(item));self.pin(item)
+        self.selected=item;self.row_selection=item['directory'];self.summary.set(self.summary_text(item));self.build_summary.set(self.summary_text(item));self.pin(item)
         if self.tabs.index(self.tabs.select())==1:self.set_step(3)
 
     @staticmethod
@@ -293,7 +298,7 @@ class AuditViews:
         if not self.selected:self.fail('Выберите immutable plan');return
         settings=self.app.settings;item=self.selected;revision=self.app.revision;selection=self.token()
         def approved(token):
-            if self.ask('Сборка пакета','Пакет '+item['plan']['package_id']+'; scope: '+item['plan']['scope'],f"Package: {item['plan']['package_id']}\nScope: {item['plan']['scope']}\nPlan SHA256: {token.checksum}\nDirectory: {token.directory}\nСобрать локально без публикации?"):
+            if self.ask('Сборка пакета','Пакет '+item['plan']['package_id']+'; scope: '+item['plan']['scope'],f"Package: {item['plan']['package_id']}\nScope: {item['plan']['scope']}\nPlan SHA256: {token.checksum}\nDirectory: {token.directory}\nImmutable plan (фактические sources/bindings):\n{json.dumps(item['plan'],ensure_ascii=False,indent=2)}\nСобрать локально без публикации?"):
                 if selection!=self.token():self.fail('Stale package selection');return
                 self.task('build',lambda:api.build(settings,token,revision),self.built,True)
         self.task('confirm-build',lambda:api.confirm(settings,item,revision),approved)
@@ -336,7 +341,7 @@ class AuditViews:
             if offset!=self.offset or root!=self.index_root:return
             self.rows,more,selected,error=value
             self.previous.state(['!disabled'] if offset else ['disabled']);self.next.state(['!disabled'] if more else ['disabled'])
-            self.selected=selected;self.result=None;self.render_rows()
+            self.selected=selected;self.row_selection=selected['directory'] if selected else None;self.result=None;self.render_rows()
             if selected:
                 self.pin(selected);self.summary.set(self.summary_text(selected)+'\nВыбранный пакет закреплён независимо от страницы');self.build_summary.set(self.summary_text(selected))
             else:
@@ -346,17 +351,19 @@ class AuditViews:
     def turn(self,direction):self.generation+=1;self.offset=max(0,self.offset+direction*self.app.settings.page_limit);self.refresh()
     def select_row(self,event=None):
         selected=self.table.selection()
-        if selected:
-            row=self.rows[int(selected[0])]
-            if not self.selected or self.selected['directory']!=row['directory']:
-                if row['state'] not in ('PACKAGE_ROOT','UNREGISTERED','AGGREGATE','UNSUPPORTED','MALFORMED'):self.open_plan(row['directory'])
-                else:
-                    self.invalidate();self.summary.set(row.get('diagnostic','Нужен отдельный packages root для вложенных пакетов'))
+        if not selected:
+            if self.selected is not None or getattr(self,'row_selection',None) is not None:self.invalidate()
+            return
+        row=self.rows[int(selected[0])]
+        if getattr(self,'row_selection',None)==row['directory']:return
+        if row['state'] not in ('PACKAGE_ROOT','UNREGISTERED','AGGREGATE','UNSUPPORTED','MALFORMED'):self.open_plan(row['directory'])
+        else:
+            self.invalidate();self.row_selection=row['directory'];self.summary.set(row.get('diagnostic','Нужен отдельный packages root для вложенных пакетов'))
     def choose_plan(self):
         directory=filedialog.askdirectory(parent=self.app.root,title='Registered package directory')
         if directory:self.open_plan(directory)
     def open_plan(self,directory):
-        self.invalidate();settings=self.app.settings;self.task('open-plan',lambda:api.open_plan(settings,directory),self.show_plan)
+        self.invalidate();self.row_selection=str(directory);self.summary.set('Выбранный каталог: '+str(directory)+'\nImmutable plan ещё не прочитан');settings=self.app.settings;self.task('open-plan',lambda:api.open_plan(settings,directory),self.show_plan)
     def set_target(self,target):
         self.notice.set('')
         self.generation+=1;self.target=str(target);self.allowed_sources=[];self.allowed_runs=[];self.dependencies={};self.dependency_rows=[];self.dependency_list.delete(0,'end')

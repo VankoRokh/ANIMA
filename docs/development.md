@@ -2068,3 +2068,13 @@ popup click-release-select/readonly/modal и существующие interactio
 Два исходных 15 s reopening tests на завершающем test/docs commit повторно
 не исполнялись (NOT_RUN); их предыдущие FAIL и UNKNOWN cause остаются блокером
 полной приёмки до воспроизводимого GREEN и решения владельца.
+
+Дополнительная точечная проверка F07/F11: шаг 4 содержит readonly просмотр именно
+сохранённого immutable plan; build confirmation раскрывает его sources/bindings.
+При открытии другого каталога прежняя summary немедленно очищается, до завершения
+чтения показывается запрошенный directory, а не старый package. Audit устанавливает
+row selection до фиксации menu revision; повторный queued TreeviewSelect той же
+identity не инвалидирует подтверждение. Empty context click очищает selection.
+Действующие revision/row-directory guards не ослаблены; другие table views сохраняют
+прежнее поведение optional callback. Actual native targets, driver cleanup,
+правый клик Audit root/empty area и полный wizard с readonly plan — 4 PASS / 33,22 s.
