@@ -1,0 +1,371 @@
+"""Tk shell A6.1. Все widget updates и dispatcher management — в main thread."""
+from dataclasses import asdict
+from pathlib import Path
+import tempfile
+import time
+import tkinter as tk
+from tkinter import filedialog, font, messagebox, ttk
+
+from . import services
+from . import settings as config
+from .tasks import Dispatcher
+
+SECTIONS = ('Обзор', 'Испытания', 'Процессы', 'История', 'Отчёты', 'Аудит', 'Настройки')
+FUTURE = {
+    'Испытания': 'A6.2: подготовка/открытие immutable plan и подтверждённый самостоятельный запуск.',
+    'Процессы': 'A6.2: состояние из records, bounded logs и явный reconciliation. Публичный cancel API отсутствует.',
+    'История': 'A6.3: история runs, фильтры и совместимость lifecycle/normalization 1 и 2.',
+    'Отчёты': 'A6.3: просмотр, формирование и проверка через A3. Diagnostic receipt не означает PASS.',
+    'Аудит': 'A6.4: package plan, сборка и раздельная проверка через A4. Без автоматической публикации.',
+}
+LABELS = {
+    'repository_path': 'Repository', 'evidence_root': 'Evidence root', 'runs_root': 'Runs root',
+    'packages_root': 'Packages root', 'python_executable': 'Python executable', 'theme': 'Theme',
+    'font_scale': 'Font scale (0.75–2.0)', 'log_initial_bytes': 'Initial log bytes (будущее)',
+    'log_limit_bytes': 'Log limit bytes (будущее)', 'page_limit': 'Page limit (будущее)',
+}
+
+
+class Console:
+    def __init__(self, root, *, smoke=False, settings_path=None):
+        self.root = root
+        self.smoke = smoke
+        self.exit_code = 0
+        self.closed = False
+        self.revision = 0
+        self.settings = config.defaults()
+        self._temporary = tempfile.TemporaryDirectory(prefix='anima-console-smoke-') if smoke else None
+        self.settings_path = Path(settings_path or (Path(self._temporary.name) / 'settings.json'
+                                                   if smoke else config.config_path()))
+        self.dispatcher = Dispatcher()
+        self.details = ''
+        self.full_sha = None
+        self.overview_count = 0
+        self.settings_busy = False
+        self.settings_warning = tk.StringVar(value='')
+        self.style = ttk.Style(root)
+        self.system_theme = self.style.theme_use()
+        self.gui_environment = {
+            'Tcl/Tk': str(root.tk.call('info', 'patchlevel')) + ' / ' + str(root.tk.call('package', 'require', 'Tk')),
+            'Tk backend': str(root.tk.call('tk', 'windowingsystem')),
+        }
+        self.base_fonts = {name: font.nametofont(name).cget('size') for name in font.names()}
+        root.title('ANIMA Development Console')
+        width, height = root.winfo_screenwidth(), root.winfo_screenheight()
+        usable_w, usable_h = max(640, width - 40), max(480, height - 80)
+        root.geometry(f'{min(1440, usable_w)}x{min(900, usable_h)}')
+        root.minsize(min(1024, usable_w), min(680, usable_h))
+        root.protocol('WM_DELETE_WINDOW', self.close)
+        root.columnconfigure(0, weight=1)
+        root.rowconfigure(1, weight=1)
+        self.header = tk.StringVar(value='Repository: сведения ещё не получены')
+        ttk.Label(root, textvariable=self.header, wraplength=960, padding=12).grid(row=0, column=0, sticky='ew')
+        body = ttk.Frame(root, padding=(8, 0))
+        body.grid(row=1, column=0, sticky='nsew')
+        body.rowconfigure(0, weight=1)
+        body.columnconfigure(1, weight=1)
+        navigation = ttk.Frame(body, padding=8)
+        navigation.grid(row=0, column=0, sticky='ns')
+        self.content = ttk.Frame(body, padding=12)
+        self.content.grid(row=0, column=1, sticky='nsew')
+        self.content.columnconfigure(0, weight=1)
+        self.content.rowconfigure(0, weight=1)
+        self.views = {}
+        for section in SECTIONS:
+            ttk.Button(navigation, text=section, width=20,
+                       command=lambda name=section: self.show(name)).pack(fill='x', pady=4)
+            view = ttk.Frame(self.content)
+            view.grid(row=0, column=0, sticky='nsew')
+            self.views[section] = view
+            if section in FUTURE:
+                ttk.Label(view, text=f'{section} — NOT_IMPLEMENTED', font='TkHeadingFont').pack(anchor='w', pady=12)
+                ttk.Label(view, text=FUTURE[section], wraplength=650, justify='left').pack(anchor='w')
+        self._build_overview()
+        self._build_settings()
+        bottom = ttk.Frame(root, padding=8)
+        bottom.grid(row=2, column=0, sticky='ew')
+        bottom.columnconfigure(0, weight=1)
+        self.status = tk.StringVar(value='IDLE')
+        ttk.Label(bottom, textvariable=self.status, wraplength=780).grid(row=0, column=0, sticky='w')
+        ttk.Button(bottom, text='Подробности', command=self.show_details).grid(row=0, column=1, padx=4)
+        self.show('Обзор')
+        self._populate_settings()
+        self._settings_task('load')
+        self.after_id = root.after(50, self._pump)
+        if smoke:
+            self.smoke_deadline = time.monotonic() + 15
+            self.smoke_id = root.after(100, self._smoke_tick)
+
+    def _build_overview(self):
+        view = self.views['Обзор']
+        ttk.Label(view, text='Обзор проекта', font='TkHeadingFont').pack(anchor='w', pady=8)
+        ttk.Label(view, textvariable=self.settings_warning, wraplength=650).pack(anchor='w', pady=4)
+        text_frame = ttk.Frame(view)
+        text_frame.pack(fill='both', expand=True)
+        self.overview_text = tk.Text(text_frame, height=17, wrap='word', state='disabled', takefocus=True)
+        scroll = ttk.Scrollbar(text_frame, command=self.overview_text.yview)
+        self.overview_text.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right', fill='y')
+        self.overview_text.pack(side='left', fill='both', expand=True)
+        actions = ttk.Frame(view)
+        actions.pack(fill='x', pady=8)
+        ttk.Button(actions, text='Обновить', command=self.refresh).pack(side='left', padx=4)
+        self.copy_button = ttk.Button(actions, text='Копировать полный SHA', command=self.copy_sha, state='disabled')
+        self.copy_button.pack(side='left', padx=4)
+        ttk.Label(view, text='A5 ACCEPTED_SCOPED — документированное решение владельца, '
+                  'не гарантия текущего checkout. Испытания из GUI в A6.1 не запускаются.',
+                  wraplength=650).pack(anchor='w', pady=8)
+
+    def _build_settings(self):
+        panel = self.views['Настройки']
+        panel.columnconfigure(0, weight=1)
+        panel.rowconfigure(0, weight=1)
+        canvas = tk.Canvas(panel, highlightthickness=0, takefocus=False)
+        scrollbar = ttk.Scrollbar(panel, orient='vertical', command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.grid(row=0, column=0, sticky='nsew')
+        scrollbar.grid(row=0, column=1, sticky='ns')
+        view = ttk.Frame(canvas)
+        window = canvas.create_window(0, 0, window=view, anchor='nw')
+        view.bind('<Configure>', lambda event: canvas.configure(scrollregion=canvas.bbox('all')))
+        canvas.bind('<Configure>', lambda event: canvas.itemconfigure(window, width=event.width))
+        view.columnconfigure(1, weight=1)
+        self.settings_canvas = canvas
+        self.settings_form = view
+        ttk.Label(view, text='Локальные настройки', font='TkHeadingFont').grid(row=0, column=0, columnspan=3, sticky='w', pady=8)
+        ttk.Label(view, text=str(self.settings_path), wraplength=650).grid(row=1, column=0, columnspan=3, sticky='w', pady=6)
+        self.fields = {}
+        for row, (key, label) in enumerate(LABELS.items(), start=2):
+            ttk.Label(view, text=label).grid(row=row, column=0, sticky='w', padx=4, pady=4)
+            variable = tk.StringVar()
+            self.fields[key] = variable
+            if key == 'theme':
+                widget = ttk.Combobox(view, textvariable=variable, state='readonly',
+                                      values=('system',) + tuple(self.style.theme_names()), width=24)
+            else:
+                widget = ttk.Entry(view, textvariable=variable, width=28)
+            widget.grid(row=row, column=1, sticky='ew', padx=4, pady=4)
+            widget.bind('<FocusIn>', lambda event: self._reveal_setting(event.widget))
+            if key.endswith('_path') or key.endswith('_root') or key == 'python_executable':
+                ttk.Button(view, text='Выбрать…', command=lambda name=key: self.choose_path(name)).grid(row=row, column=2, padx=4)
+        actions = ttk.Frame(view)
+        actions.grid(row=12, column=0, columnspan=3, sticky='w', pady=12)
+        self.settings_buttons = []
+        for text, action in (('Save', 'save'), ('Reload', 'load'), ('Restore defaults', 'restore')):
+            button = ttk.Button(actions, text=text, command=lambda mode=action: self._settings_task(mode))
+            button.pack(side='left', padx=4)
+            self.settings_buttons.append(button)
+        ttk.Label(view, textvariable=self.settings_warning, wraplength=650).grid(row=14, column=0, columnspan=3, sticky='w', pady=6)
+        ttk.Label(view, text='Save применяет настройки. Restore defaults сохраняет исходный файл в backup. '
+                  'Выбор пути не создаёт каталоги Evidence.', wraplength=650).grid(row=13, column=0, columnspan=3, sticky='w')
+        def bind_focus(parent):
+            for child in parent.winfo_children():
+                child.bind('<FocusIn>', lambda event: self._reveal_setting(event.widget))
+                bind_focus(child)
+        bind_focus(view)
+
+    def _reveal_setting(self, widget):
+        canvas = self.settings_canvas
+        height = max(1, self.settings_form.winfo_height())
+        y = widget.winfo_rooty() - self.settings_form.winfo_rooty()
+        top, bottom = canvas.yview()
+        if y < top * height or y + widget.winfo_height() > bottom * height:
+            canvas.yview_moveto(max(0, y - 20) / height)
+
+    def show(self, name):
+        self.views[name].tkraise()
+        self.current_section = name
+
+    def choose_path(self, key):
+        value = (filedialog.askopenfilename(parent=self.root, title='Python executable')
+                 if key == 'python_executable' else filedialog.askdirectory(parent=self.root, title=LABELS[key], mustexist=True))
+        if value:
+            self.fields[key].set(value)
+
+    def _populate_settings(self):
+        for key, variable in self.fields.items():
+            variable.set(str(getattr(self.settings, key)))
+
+    def _form_settings(self):
+        value = asdict(self.settings)
+        for key, variable in self.fields.items():
+            raw = variable.get()
+            try:
+                value[key] = float(raw) if key == 'font_scale' else int(raw) if key in (
+                    'log_initial_bytes', 'log_limit_bytes', 'page_limit') else raw
+            except ValueError as exc:
+                raise config.SettingsError(f'{key}: неверное число.') from exc
+        return config.validate(value)
+
+    def _settings_task(self, action):
+        if self.settings_busy:
+            return
+        try:
+            selected = self._form_settings() if action == 'save' else config.defaults()
+        except config.SettingsError as exc:
+            self.error(str(exc))
+            return
+        if action == 'restore' and not messagebox.askyesno('Restore defaults',
+                'Сохранить существующий файл в backup и записать defaults?', parent=self.root):
+            return
+
+        def operation():
+            if action == 'load':
+                try:
+                    value = config.load(self.settings_path)
+                except config.SettingsError:
+                    if self.settings_path.exists():
+                        raise
+                    value = config.defaults()
+                return value, None
+            backup = config.save(self.settings_path, selected, restore=action == 'restore')
+            return selected, backup
+
+        operation_id = self.dispatcher.submit('settings', self.revision, operation)
+        if operation_id is None:
+            self.status.set('IDLE: очередь занята; повторите действие позже.')
+            return
+        self.settings_busy = True
+        for button in self.settings_buttons:
+            button.state(['disabled'])
+        self.status.set(f'RUNNING #{operation_id}: settings {action}')
+
+    def _apply(self, settings):
+        self.settings = settings
+        self.revision += 1  # результаты предыдущего workspace больше не применимы
+        self.full_sha = None
+        self.copy_button.state(['disabled'])
+        self.header.set('Repository: обновление после изменения settings…')
+        self._populate_settings()
+        theme = settings.theme
+        if theme != 'system' and theme not in self.style.theme_names():
+            self.error(f'Theme {theme} недоступна; используется system.')
+            self.settings_warning.set(f'Theme {theme} недоступна; используется system.')
+            theme = 'system'
+        self.style.theme_use(self.system_theme if theme == 'system' else theme)
+        for name, size in self.base_fonts.items():
+            font.nametofont(name).configure(size=round(size * settings.font_scale))
+        self.refresh()
+
+    def refresh(self):
+        selected = self.settings
+        operation_id = self.dispatcher.submit('overview', self.revision, lambda: services.overview(selected))
+        if operation_id is not None:
+            self.status.set(f'RUNNING #{operation_id}: обзор')
+        else:
+            self.status.set('RUNNING: обновление уже выполняется или очередь занята.')
+
+    def _render_overview(self, value):
+        self.overview_count += 1
+        lines = [f'{key}: {value}' for key, value in self.gui_environment.items()]
+        git = value['git']
+        if git:
+            self.full_sha = git.sha
+            self.copy_button.state(['!disabled'])
+            self.header.set(f'Repository: {git.repository}\n{git.branch} | {git.short_sha} | {git.status}')
+            lines.extend((f'Repository: {git.repository}', f'Branch: {git.branch}',
+                          f'HEAD: {git.sha}', f'Short SHA: {git.short_sha}', f'Checkout: {git.status}'))
+        else:
+            self.full_sha = None
+            self.copy_button.state(['disabled'])
+            self.header.set('Git: UNKNOWN — сведения получить не удалось')
+            lines.append('Git: UNKNOWN\n' + str(value['git_error']))
+        if value['paths']:
+            for key, observed in value['paths'].items():
+                lines.append(f"{key}: {observed['status']} — {observed['path']}" +
+                             (f" ({observed['version']})" if observed.get('version') else ''))
+        if value['paths_error']:
+            lines.append('Paths/Python: UNKNOWN — ' + value['paths_error'])
+        self.overview_text.configure(state='normal')
+        self.overview_text.delete('1.0', 'end')
+        self.overview_text.insert('1.0', '\n\n'.join(lines))
+        self.overview_text.configure(state='disabled')
+        errors = [value[key] for key in ('git_error', 'paths_error') if value[key]]
+        if errors:
+            self.error('Обзор получен с диагностикой.', '\n'.join(errors))
+        else:
+            self.status.set('SUCCEEDED: read-only обзор обновлён; это не test PASS.')
+
+    def _pump(self):
+        if self.closed:
+            return
+        for result in self.dispatcher.drain(self.revision):
+            if result.revision != self.revision:
+                continue
+            if result.key == 'settings':
+                self.settings_busy = False
+                for button in self.settings_buttons:
+                    button.state(['!disabled'])
+            if result.state == 'FAILED':
+                self.error(f'FAILED #{result.operation_id}: {result.error}', result.details)
+                if result.key == 'settings':
+                    self.settings_warning.set('Settings: ERROR — ' + str(result.error)[:250] + '\nОригинал не изменён; доступны Reload и явный Restore defaults.')
+                if result.key == 'settings' and self.overview_count == 0:
+                    self.refresh()  # defaults in memory; corrupted original remains untouched
+            elif result.key == 'settings':
+                selected, backup = result.value
+                self.settings_warning.set('')
+                self._apply(selected)
+                if backup:
+                    self.details = f'Оригинальные settings сохранены: {backup}'
+            elif result.key == 'overview':
+                self._render_overview(result.value)
+        self.after_id = self.root.after(50, self._pump)
+
+    def error(self, message, details=None):
+        self.status.set(message[:300])
+        self.details = (details or message)[:16384]
+
+    def show_details(self):
+        dialog = tk.Toplevel(self.root)
+        dialog.title('Локальные diagnostics')
+        text = tk.Text(dialog, wrap='word', width=90, height=22)
+        text.pack(fill='both', expand=True)
+        text.insert('1.0', self.details or 'Диагностических подробностей нет. Сведения не публикуются.')
+        text.configure(state='disabled')
+        ttk.Button(dialog, text='Закрыть', command=dialog.destroy).pack(pady=8)
+
+    def copy_sha(self):
+        if self.full_sha:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(self.full_sha)
+            self.status.set('SUCCEEDED: полный SHA скопирован.')
+
+    def _smoke_tick(self):
+        if self.overview_count == 1 and not getattr(self, 'smoke_refreshed', False):
+            for name in SECTIONS:
+                self.show(name)
+                self.root.update_idletasks()
+            self.show('Обзор')
+            self.smoke_refreshed = True
+            self.refresh()
+            self.smoke_id = self.root.after(100, self._smoke_tick)
+        elif self.overview_count >= 2:
+            if len(self.views) != 7 or not self.full_sha:
+                self.exit_code = 1
+                print('GUI smoke: FAILED: navigation/HEAD', flush=True)
+            else:
+                print('GUI smoke: seven views, navigation, asynchronous Git overview, close: PASS', flush=True)
+            self.close()
+        elif time.monotonic() > self.smoke_deadline:
+            self.exit_code = 1
+            print('GUI smoke: FAILED: timeout обзора', flush=True)
+            self.close()
+        else:
+            self.smoke_id = self.root.after(100, self._smoke_tick)
+
+    def close(self):
+        if self.closed:
+            return
+        if self.settings_busy and not self.smoke and not messagebox.askyesno(
+                'Фоновая операция', 'Настройки ещё обрабатываются. Закрыть без ожидания? '
+                'Изменения могут не сохраниться.', parent=self.root):
+            return
+        self.closed = True
+        self.dispatcher.close()  # без join и без сигналов subprocess
+        self.root.after_cancel(self.after_id)
+        if self.smoke and hasattr(self, 'smoke_id'):
+            self.root.after_cancel(self.smoke_id)
+        self.root.destroy()
+        if self._temporary:
+            self._temporary.cleanup()

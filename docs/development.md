@@ -14,7 +14,8 @@ A1 принят; A2 реализует локальное исполнение �
 на Python standard library для Linux. Фактический интерфейс описан в разделе A2
 ниже. A3 реализует локальную детерминированную техническую отчётность.
 A4 реализует локальный Audit Package Builder. A5 принят владельцем в проверенной области — [A5.3](TESTING/Infrastructure_A5_3.md).
-A6.0 фиксирует проект Development Console; A6.1–A6.5 **не реализованы**.
+A6.0 фиксирует проект Development Console; A6.1 реализует базовую оболочку.
+A6.2–A6.5 **не реализованы**; пользовательский smoke A6.1 пока NOT_RUN.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
 релиза вне scope; независимый аудит не выполняется.
@@ -877,7 +878,9 @@ R9.5, изменение runtime или внешнюю публикацию.
 
 ### Статус, среда и технология
 
-A6.0 — спецификация, **не реализованное приложение**. A6.1–A6.5 не начаты.
+A6.0 — принятая спецификация. A6.1 реализует Application Shell, описанную ниже;
+A6.2–A6.5 не начаты. Архитектура полного приложения ниже задаёт будущие границы,
+а не объявляет все его функции реализованными.
 GUI — локальная необязательная оболочка над принятыми A2–A4, вне runtime ANIMA.
 Выбран Tkinter + ttk без сторонних обязательных пакетов. Проверка 29 ноября 2026:
 
@@ -1049,19 +1052,134 @@ Keyboard traversal, видимый focus, копирование полного 
 Настройки: `$XDG_CONFIG_HOME/anima-development-console/settings.json` либо
 `~/.config/anima-development-console/settings.json`. Operation logs/view cache:
 XDG state/cache директории приложения, отдельно от primary run directory, чтобы
-не менять A3 source listing после отчёта. Конкретная config schema/version и
-atomic save определяются A6.1. Runs/packages roots остаются настраиваемыми
+не менять A3 source listing после отчёта. Config schema/version и
+atomic save реализованы в A6.1, см. ниже. Runs/packages roots остаются настраиваемыми
 стандартными A2/A4 paths. Cache — необязательная производная view, без отдельной
 управляющей БД и без authoritative status. Paths не пересылаются наружу.
 
-### A6.1–A6.5: план реализации, не разрешение начать
+### A6.1 — реализованная Application Shell
+
+Entry point (из checkout; Tk imports изолированы в GUI модулях):
+
+```bash
+.venv/bin/python -B -m scripts.dev_console
+# Короткий автоматический desktop smoke с закрытием, без пользовательских settings:
+.venv/bin/python -B -m scripts.dev_console --smoke
+```
+
+`--help` и headless `settings/services/tasks` не импортируют Tk. При отсутствии
+Tk/display entry point выдаёт понятную диагностику и code 2, ничего не устанавливая.
+Окно использует системную ttk theme, начальный размер до 1440×900, minimum до
+1024×680 с учётом screen size. Есть keyboard traversal, resizing и scrollbar
+настройки/обзора; шрифт масштабируется через named fonts. Проверка контраста,
+малых экранов и различных WM остаётся пользовательской проверкой.
+
+Функциональны **Обзор** и **Настройки**. Пять остальных разделов открываются с
+NOT_IMPLEMENTED и конкретным будущим scope, без фиктивных action buttons.
+Обзор асинхронно читает Git repository root, branch/detached HEAD, полный/короткий
+SHA, CLEAN/DIRTY (включая untracked), показывает путь/доступность Python и roots,
+его `--version`, текущий Tcl/Tk и Tk backend. Доступны явный refresh и copy SHA.
+Git error/timeout отображается как UNKNOWN с diagnostics, не CLEAN. Git observations
+последовательны, не атомарный execution snapshot и не acceptance checkout.
+Filesystem проверяется только по выбранным paths, без сканирования Evidence.
+
+| Модуль `scripts/dev_console/` | Реализованная граница |
+| --- | --- |
+| `__init__.py`, `__main__.py` | Изолированный entry point, диагностика отсутствия Tk/display, opt-in smoke |
+| `app.py` | Все семь views, два функциональных раздела, dialogs, bounded in-memory diagnostics; только Tk main thread меняет widgets |
+| `settings.py` | Frozen settings DTO, строгие load/validate, XDG path, atomic save и explicit backup/restore |
+| `services.py` | Только Git read-only argv и проверки paths/Python; без A2–A4 execution APIs |
+| `tasks.py` | Два daemon worker threads, максимум четыре outstanding tasks вместе с results; bounded task/result queues |
+
+Views намеренно остаются в `app.py`: для shell из двух функциональных views
+отдельные пустые modules не нужны. Последующие этапы могут выделить views при
+реальном расширении. Новых зависимостей, daemon, scheduler и БД нет.
+
+**Settings schema `anima.dev-console-settings/1`.** Файл:
+`$XDG_CONFIG_HOME/anima-development-console/settings.json`, fallback
+`~/.config/anima-development-console/settings.json`; относительный XDG_CONFIG_HOME
+игнорируется по XDG правилу. Required keys (unknown/duplicate keys отклоняются):
+
+| Поле | Тип, значение/ограничение |
+| --- | --- |
+| `schema` | Строка `anima.dev-console-settings/1` |
+| `repository_path` | Абсолютный путь; default checkout, содержащий GUI module |
+| `evidence_root` | Абсолютный путь; default `~/ANIMA-Evidence` |
+| `runs_root`, `packages_root` | Абсолютные пути; default Evidence root + `runs` / `packages` |
+| `python_executable` | Абсолютный путь; default workspace `.venv/bin/python`, если доступен, иначе текущий Python |
+| `theme` | `system` (default) либо ttk theme name; недоступная theme даёт диагностику и system fallback |
+| `font_scale` | Finite number 0.75–2.0, default 1.0; bool запрещён |
+| `log_initial_bytes` | Integer 1024–1048576; default 262144 |
+| `log_limit_bytes` | Integer 1024–16777216, не меньше initial; default 1048576 |
+| `page_limit` | Integer 1–1000; default 100 |
+
+Log/page limits зарегистрированы для будущих views; A6.1 не читает run logs.
+Missing paths допустимы в settings, отображаются как MISSING/UNAVAILABLE. File и
+directory dialogs меняют только форму. Изменения применяются после **Save**;
+**Reload** перечитывает файл, **Restore defaults** после подтверждения сохраняет
+оригинальные bytes как `settings.backup-<uuid>.json` рядом с файлом и записывает
+defaults. При malformed/unsupported settings автоматической перезаписи нет:
+остаются defaults в памяти и постоянная diagnostic надпись; доступны Reload/Restore.
+При отсутствии файла используются defaults без автоматической записи.
+
+Сохранение: validate, UTF-8 JSON, temporary file в той же directory с mode 0600,
+flush/fsync, replace и directory fsync; при обнаруженном изменении оригинала во
+время сохранения — отказ с требованием Reload. Это локальные настройки, не
+межпроцессный transactional store; одновременное редактирование двумя GUI не
+поддерживается. Повреждённый original обычный Save не перезаписывает. Settings
+symlinks и размещение settings внутри checkout отклоняются. Избранные roots не
+создаются, Evidence не переносится. Файл не содержит credentials/environment.
+
+**Task contract.** Submit возвращает operation ID либо busy, повторные запросы
+с одинаковыми key/revision подавляются. UI показывает IDLE/RUNNING/SUCCEEDED/FAILED;
+worker success не означает test PASS. Immutable settings revision привязана к DTO:
+после Save/Reload/Restore старые результаты игнорируются, включая соседние results
+в одной UI delivery batch. `after(50)` дренирует bounded queue, но не опрашивает
+runner. Git/Python subprocess имеют per-command timeout 5 s, argv без shell=True,
+stdin DEVNULL и вывод через temporary files с bounded чтением. Worker exceptions
+возвращаются как errors/traceback DTO. Diagnostics отображаются локально через
+«Подробности», максимум 16 KiB в памяти; постоянные operation logs в A6.1 не нужны,
+ничего не пишется в run directories. Service layer не является sandbox.
+
+При pending settings operation Close предлагает явное закрытие без ожидания.
+Close останавливает delivery/приём задач, уничтожает окно и **не выполняет join**
+фоновых workers. Daemon threads не удерживают Python; read-only subprocess может
+кратко закончить работу самостоятельно. Отмена/запуск run отсутствуют. Независимость
+будущего испытания от UI должна отдельно проверяться в A6.2/A6.5.
+
+**Короткие проверки A6.1:** `tests/test_dev_console.py` использует temporary
+synthetic Git repositories, settings и workers; проверяет strict schema, atomic
+failure/preservation, Git clean/dirty/detached/errors, unavailable Python, timeout,
+bounds/duplicate tasks, exception/stale result и close, включая выход interpreter
+при незавершённом worker. GUI `--smoke` создаёт семь views, переключает их, выполняет
+первое и явное повторное asynchronous Git refresh и закрывает окно; temporary
+settings не меняют пользовательский файл. Автоматический smoke не подтверждает
+ручные resize/contrast и не является A6.5.
+
+На этапе A6.1: 36 headless tests и 27 documentation tests — 63 PASS;
+GUI smoke на текущем Tk/x11 desktop — PASS. `git diff --check`,
+`update_docs.py --check`, `scripts/check.sh` — PASS. Дополнительно AST parsing
+всех шести Python modules нового namespace — PASS (действующий project check
+проверяет только Python files непосредственно в `scripts/`, не его subpackages).
+Пользовательская проверка ниже остаётся отдельной NOT_RUN.
+
+Пользовательский smoke A6.1 **NOT_RUN до проверки владельцем**:
+
+1. Запустить приложение, проверить заголовок и все семь разделов.
+2. Сверить полный SHA с `git rev-parse HEAD`, проверить copy SHA и refresh.
+3. Уменьшить/увеличить окно, пройти controls клавишей Tab; проверить читаемость.
+4. В Настройках изменить допустимое значение, Save, закрыть и открыть приложение;
+   проверить сохранение, Reload и при необходимости явный Restore defaults.
+5. Проверить корректное закрытие. Не запускать испытания: A6.2 не реализован.
+
+### A6.1–A6.5: этапы и границы реализации
 
 Предполагаемый изолированный namespace — `scripts/dev_console/`, entry point
-`python3 -m scripts.dev_console`; файлов пока нет. Не переносить GUI в `anima/`.
+`python3 -m scripts.dev_console`; A6.1 уже использует этот namespace. Не переносить GUI в `anima/`.
 
 | Этап | Цель, зависимости и граница | Предполагаемые модули | Observable criteria и короткие tests | Пользовательская проверка |
 | --- | --- | --- | --- | --- |
-| A6.1 Application Shell | Tk/ttk shell, семь navigation views, settings, task dispatcher; A6.0 и desktop probe | `__main__.py`, `app.py`, `settings.py`, `tasks.py`, `views/` | Навигация/ошибки settings, mock worker queue, main-thread update; headless tests без Tk root и opt-in GUI smoke | Запуск/закрытие, resize, focus, theme/DPI на desktop |
+| A6.1 Application Shell | Tk/ttk shell, семь navigation views, settings, task dispatcher; A6.0 и desktop probe | `__main__.py`, `app.py`, `settings.py`, `tasks.py`, `services.py` (реализованы; views пока в app.py) | Навигация/ошибки settings, mock worker queue, main-thread update; headless tests без Tk root и opt-in GUI smoke | Запуск/закрытие, resize, focus, theme/DPI на desktop |
 | A6.2 Execution Management | A6.1; documentation prepare/open/run, detached execution, status/reconcile; cancel отдельно согласовать | `services.py`, `execution.py`, `views/tests.py`, `views/processes.py` | Synthetic subprocess survives UI close, duplicate/dirty/invalid plan отказ, unknown identity и lock errors; без повторной реализации ownership | Подтвердить plan, закрыть UI во время малого run, открыть и получить фактический результат |
 | A6.3 Reporting & History | A6.1/2; bounded index/logs, v1/v2 compatibility, A3 adapter | `history.py`, `log_view.py`, `views/history.py`, `views/reports.py` | Synthetic legacy/current/diagnostic fixtures, tail cap, pagination, --check/recovery semantics | Найти FAIL/partial, открыть logs/receipt, убедиться в раздельных execution/criterion states |
 | A6.4 Audit Management | A6.1/3; формы selection/spec, A4 prepare/build/verify; без публикации | `audit.py`, `views/audit.py` | EMBEDDED/EXTERNAL/MISSING, explicit allow, corrupt/partial/duplicate cases через backend; worker responsive | Собрать малый local package, проверить ZIP и четыре dimensions |
@@ -1071,7 +1189,7 @@ atomic save определяются A6.1. Runs/packages roots остаются 
 read-only историей prepared/active/completed runs. Она запускает только заранее
 подготовленный или documentation plan, переживает закрытие GUI и явно показывает
 pending report/package. A6.3 добавляет полноценную историю/отчётность, A6.4 — audit
-selection. Это последовательность проектирования, а не частичная реализация A6.0.
+selection. A6.1 реализует только shell; практически полезная execution версия требует отдельного A6.2.
 
 ### Риски и решения владельца
 
@@ -1080,8 +1198,7 @@ WM/DPI и X11 bridge в Wayland session, ошибочное трактовани
 наследование stdio при detach, долгие hashing/large-log задачи и дрейф абсолютных
 paths. Проверки и границы выше адресуют их без новых runtime полномочий.
 
-Для A6.0 ответов владельца не требуется: приняты defaults Tk/ttk, системная theme,
-documentation-only catalogue, cancel disabled, локальные XDG настройки. Перед
-A6.1 согласуется отдельное задание; перед расширением A6.2 — требуемые дополнительные
+Для A6.0/A6.1 блокирующих ответов владельца не требуется: приняты defaults Tk/ttk, системная theme,
+documentation-only catalogue, cancel disabled, локальные XDG настройки. Задание A6.1 согласовано владельцем; перед расширением A6.2 — требуемые дополнительные
 профили и безопасный cancel contract. Выбор альтернативного toolkit/обязательной
 тёмной темы или внешней публикации потребует отдельного решения, не автоматизации.
