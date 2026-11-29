@@ -33,30 +33,41 @@ def approve(root,title,accept=True):
 
 
 def native_select(root,path,directory=False):
+    """One polling chain, bound to this chooser; never act after its dismissal."""
     deadline=time.monotonic()+3
+    if not getattr(root,'_native_gesture_cleanup',False):
+        def cleanup(event):
+            if event.widget==root:
+                timer=getattr(root,'_native_gesture_timer',None)
+                if timer:root.after_cancel(timer)
+                root._native_gesture_timer=None;root._native_gesture_revision+=1
+        root.bind('<Destroy>',cleanup,add='+');root._native_gesture_cleanup=True
+    generation=getattr(root,'_native_gesture_revision',0)+1;root._native_gesture_revision=generation
+    previous=getattr(root,'_native_gesture_timer',None)
+    if previous:root.after_cancel(previous)
+    name='.__tk_choosedir' if directory else '.__tk_filedialog';clicked=False
+    def schedule(delay):root._native_gesture_timer=root.after(delay,perform)
     def perform():
-        name='.__tk_choosedir' if directory else '.__tk_filedialog'
-        if not root.tk.call('winfo','exists',name) or not root.tk.call('winfo','viewable',name) or str(root.tk.call('grab','current',name))!=name:
+        nonlocal clicked
+        root._native_gesture_timer=None
+        if root._native_gesture_revision!=generation:return
+        mapped=root.tk.call('winfo','exists',name) and root.tk.call('winfo','viewable',name) and str(root.tk.call('grab','current',name))==name
+        if not mapped:
+            if clicked:return  # Done/Cancel withdrew the chooser; no stale retries.
             assert time.monotonic()<deadline,'Native dialog not mapped'
-            root.after(30,perform);return
-        # Fill the actual native Tcl Entry and click its real Open/Select button.
-        variable='::tk::dialog::file::'+name[1:]+'(ent)'
-        print('native ready',name,time.monotonic(),flush=True)
-        entry=root.tk.getvar(variable)
+            schedule(30);return
+        assert time.monotonic()<deadline,'Native selection not completed'
+        prefix='::tk::dialog::file::'+name[1:]
+        entry=root.tk.getvar(prefix+'(ent)');button=root.tk.getvar(prefix+'(okBtn)')
+        if not root.tk.call('winfo','viewable',button):schedule(30);return
+        print('native gesture',name,time.monotonic(),flush=True)
         root.tk.call(entry,'delete',0,'end');root.tk.call(entry,'insert',0,path)
-        button=root.tk.getvar('::tk::dialog::file::'+name[1:]+'(okBtn)')
-        def press():
-            print('native press',button,time.monotonic(),flush=True)
-            if not root.tk.call('winfo','viewable',button):
-                assert time.monotonic()<deadline,'Native button not mapped'
-                root.after(30,perform);return
-            root.tk.call(entry,'delete',0,'end');root.tk.call(entry,'insert',0,path)
-            x=int(root.tk.call('winfo','rootx',button))+4;y=int(root.tk.call('winfo','rooty',button))+4
-            root.tk.call('event','generate',button,'<ButtonPress-1>','-x',4,'-y',4,'-rootx',x,'-rooty',y)
-            root.tk.call('event','generate',button,'<ButtonRelease-1>','-x',4,'-y',4,'-rootx',x,'-rooty',y,'-state',256)
-        root.after(30,press)
-        if directory:root.after(110,press)
-    root.after(80,perform)
+        x=int(root.tk.call('winfo','rootx',button))+4;y=int(root.tk.call('winfo','rooty',button))+4
+        clicked=True
+        root.tk.call('event','generate',button,'<ButtonPress-1>','-x',4,'-y',4,'-rootx',x,'-rooty',y)
+        root.tk.call('event','generate',button,'<ButtonRelease-1>','-x',4,'-y',4,'-rootx',x,'-rooty',y,'-state',256)
+        schedule(80)  # Directory chooser may navigate before accepting.
+    schedule(80)
 
 
 def wait_for(root,app,predicate,seconds=8):

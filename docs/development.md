@@ -2054,3 +2054,17 @@ status bar содержит одну краткую причину, полный
 получает selection/focus/see по одной identity, включая item вне видимой части
 таблицы. Финальный короткий набор — 19 PASS, 4 deselected / 2,98 s; исключённые
 GUI scenarios учитываются отдельно, их отсутствие не обозначает PASS.
+
+На GUI implementation `c9f5ca41a17de36126527a6527aa84b3b0cad58e` smoke PASS.
+Отдельная GUI regression дала 6 PASS и 1 FAIL / 59,77 s; FAIL был в новом test driver:
+параллельные delayed retries directory chooser продолжались после его принятия и
+корректно выявлялись strict callback diagnostics. Driver исправлен одной цепочкой,
+revision binding и cleanup на owner destroy. Исходный отрицательный log сохранён.
+После исправления тот же полный wizard criterion — 1 PASS / 25,14 s при прежнем
+30 s deadline. Native file/directory/owner-close tests — 2 PASS / 4,99 s при прежнем
+8 s deadline. Это не исправление/переклассификация исторических timeout FAIL.
+Успешные GUI cases включают Audit light/dark/graphite × 760×540/900×900/1440×900,
+popup click-release-select/readonly/modal и существующие interaction safeguards.
+Два исходных 15 s reopening tests на завершающем test/docs commit повторно
+не исполнялись (NOT_RUN); их предыдущие FAIL и UNKNOWN cause остаются блокером
+полной приёмки до воспроизводимого GREEN и решения владельца.

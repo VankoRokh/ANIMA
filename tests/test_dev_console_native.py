@@ -41,3 +41,25 @@ assert not errors,errors
 r.destroy()
 '''
     subprocess.run([sys.executable,'-B','-c',code],check=True,timeout=8)
+
+
+def test_native_driver_stops_after_selection_and_owner_close(tmp_path):
+    if not os.environ.get('DISPLAY'):pytest.skip('desktop unavailable')
+    code='''
+import tkinter as tk,time,tempfile
+from tkinter import filedialog
+from pathlib import Path
+from tests.gui_audit_driver import native_select
+r=tk.Tk();errors=[];r.report_callback_exception=lambda *e:errors.append(str(e[1]));r.update()
+with tempfile.TemporaryDirectory() as directory:
+ path=Path(directory)/'synthetic.zip';path.write_bytes(b'selected only, not a package')
+ native_select(r,directory,directory=True)
+ assert filedialog.askdirectory(parent=r,initialdir='/')==directory
+ native_select(r,str(path))
+ assert filedialog.askopenfilename(parent=r,initialdir=directory)==str(path)
+ end=time.monotonic()+.3
+ while time.monotonic()<end:r.update();time.sleep(.01)
+ assert r._native_gesture_timer is None and not errors,errors
+ native_select(r,str(path));r.destroy();assert r._native_gesture_timer is None
+'''
+    subprocess.run([sys.executable,'-B','-c',code],check=True,timeout=8)
