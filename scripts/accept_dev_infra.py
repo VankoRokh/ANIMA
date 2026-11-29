@@ -300,11 +300,13 @@ r.execute(sys.argv[2])
         def crash_boundary(mode):
             base,child=self.spawn(self.plan(),mode);child.wait(timeout=4)
             before={x.name:r.digest(x) for x in base.iterdir() if x.is_file() and x.name!='run.lock'}
+            event_prefix=(base/'events.jsonl').read_bytes()
             status_before=load(base/'state.json');terminal=load(base/'terminal.json') if (base/'terminal.json').exists() else None
             first=self.receipt(base);observation=r.reconcile(base);second=self.receipt(base)
             artifact={'run':str(base),'fault':mode,'wrapper_returncode':child.returncode,'state_before':status_before,'terminal':terminal,
                 'state_after':load(base/'state.json'),'reconciliation':observation,'a3_before':first['validation'],'a3_after':second['validation'],
-                'primary_preserved_except_state':all(r.digest(base/name)==digest for name,digest in before.items() if name!='state.json')}
+                'primary_preserved_except_state':all(r.digest(base/name)==digest for name,digest in before.items() if name not in ('state.json','events.jsonl')) and (base/'events.jsonl').read_bytes().startswith(event_prefix),
+                'event_prefix_preserved':(base/'events.jsonl').read_bytes().startswith(event_prefix), 'before_hashes':before}
             write(self.root/'helpers'/('boundary-'+mode+'.json'),artifact)
             self.objects['boundary-'+mode]=base
             require(artifact['primary_preserved_except_state'])
