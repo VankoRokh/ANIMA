@@ -27,9 +27,11 @@ LABELS = {
 
 
 class Console:
-    def __init__(self, root, *, smoke=False, settings_path=None, initial_settings=None):
+    def __init__(self, root, *, smoke=False, settings_path=None, initial_settings=None, strict_callbacks=False):
         self.root = root
+        self.strict_callbacks=strict_callbacks
         self.smoke = smoke
+        root.report_callback_exception=self.callback_exception
         self.exit_code = 0
         self.closed = False
         self.revision = 0
@@ -397,6 +399,16 @@ class Console:
                 self._render_overview(result.value)
         if not self.closed:self.after_id = self.root.after(50, self._pump)
 
+    def callback_exception(self, kind, value, traceback):
+        import traceback as trace
+        detail=''.join(trace.format_exception(kind,value,traceback))
+        print(detail,file=__import__('sys').stderr,flush=True)
+        self.callback_failure=detail
+        self.exit_code=1
+        if hasattr(self,'status') and not self.closed:self.error('Ошибка Tk callback: '+str(value),detail)
+        # Self-tests must fail immediately; an assertion must not become a timeout.
+        if (self.smoke or self.strict_callbacks) and not self.closed:self.close()
+
     def error(self, message, details=None):
         self.status.set(message[:300])
         self.details = (details or message)[:16384]
@@ -442,7 +454,7 @@ class Console:
     def close(self):
         if self.closed:
             return
-        if self.settings_busy and not self.smoke and not messagebox.askyesno(
+        if self.settings_busy and not self.smoke and not self.strict_callbacks and not messagebox.askyesno(
                 'Фоновая операция', 'Настройки ещё обрабатываются. Закрыть без ожидания? '
                 'Изменения могут не сохраниться.', parent=self.root):
             return

@@ -106,7 +106,7 @@ from pathlib import Path
 from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 s=validate(json.loads(sys.argv[1]))
-root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[2]).parent/'absent.json',initial_settings=s)
+root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[2]).parent/'absent.json',initial_settings=s,strict_callbacks=True)
 root.update()  # cold mapping отделено от 5 s operation deadline
 started=time.monotonic();phase=0
 app.exit_code=1

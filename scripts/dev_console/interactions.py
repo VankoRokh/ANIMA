@@ -39,7 +39,28 @@ class PopupManager:
             if menu.type(index)=='command':
                 command=menu.entrycget(index,'command')
                 menu.entryconfigure(index,command=lambda cmd=command:self.invoke(cmd))
-        owner.bind('<Destroy>',lambda event:self.close() if self.active==menu else None,add='+')
+        owner.bind('<Destroy>',lambda event:self.close() if self.active==menu and event.widget==owner else None,add='+')
+        # Native Menu <ButtonRelease> invokes/unposts for every button, including
+        # release of the opening right click. This menu owns its mouse lifecycle.
+        def right_press(event):
+            if not (0<=event.x<menu.winfo_width() and 0<=event.y<menu.winfo_height()):self.close()
+            return 'break'
+        menu.bind('<ButtonPress-3>',right_press)
+        menu.bind('<ButtonRelease-3>',lambda event:'break')
+        def left_press(event):
+            if not (0<=event.x<menu.winfo_width() and 0<=event.y<menu.winfo_height()):self.close()
+            return 'break'
+        def left_release(event):
+            if self.active!=menu:return 'break'
+            if 0<=event.x<menu.winfo_width() and 0<=event.y<menu.winfo_height():
+                index=menu.index('@'+str(event.y))
+                if index is not None and menu.type(index)=='command' and menu.entrycget(index,'state')!='disabled':
+                    menu.invoke(index)
+            else:self.close()
+            return 'break'
+        menu.bind('<ButtonPress-1>',left_press)
+        menu.bind('<ButtonRelease-1>',left_release)
+        menu.bind('<Escape>',lambda event:(self.close(),'break')[1])
         menu.post(x,y);menu.grab_set();menu.focus_set()
         menu.bind('<Unmap>',lambda event:self.close() if self.active==menu else None)
         menu.bind('<FocusOut>',lambda event:self.close() if self.active==menu else None)

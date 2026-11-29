@@ -1696,3 +1696,60 @@ printf 'PID=%s\nRESULTS=%s\n' "$!" "$task_dir"
 suite и реальные краткие GUI windows, не full ANIMA regression и не A6.5 verdict.
 Для R2 принятия нужны green финальные GUI scenarios либо отдельное согласованное
 решение по environment limitation, owner visual review и manual focus/Alt-Tab.
+
+### A6.3-R2.1 — click/release stabilization
+
+Owner R2: 7 PASS (разделение desktop, confirmation, поиск, темы, reports,
+active section, performance), 1 FAIL (popup требует удержания кнопки). Это owner
+validation, не independent audit; оставшиеся manual scenarios не считаются PASS.
+Owner Evidence `~/ANIMA-Evidence/development-sources/A6.3-R2/owner-targeted.UzWhBm/`:
+console.log и junit.xml прочитаны без изменения: два указанных GUI tests PASS,
+JUnit 3,046 s / console 3,05 s. Binding — owner-declared
+`0d6ffef2c9ff304db6d48842131c3f89cb41901c`, corroborated local HEAD reflog:
+commit от 29 ноября 23:51 +04 предшествует JUnit timestamp 30 ноября 00:52 +04,
+между ними иных HEAD transitions не зарегистрировано. **JUnit/log не содержат SHA**:
+это не самостоятельная cryptographic execution attestation. Исходные timeout FAIL
+сохраняются, их нестабильность UNKNOWN; owner rerun не подменяет старые результаты.
+SHA-256/bytes оригинальных файлов сохранены новым local binding под A6.3-R2.1.
+
+RED на baseline: ButtonPress-3 → menu mapped=True; ButtonRelease-3 → active=False.
+В Tk 8.6 menu.tcl class binding `Menu <ButtonRelease>` вызывает `tk::MenuInvoke %W 1`
+для любой кнопки. Наш menu.post не устанавливал Priv(popup); native release unpost
+закрывал меню на отпускании открывающей правой кнопки. Это не FocusOut hypothesis.
+
+Исправление только lifecycle: конкретный menu перехватывает right press/release,
+левый press/release и Escape до class bindings. Right release не invokes/unposts;
+левый выбор вычисляет enabled command index под курсором и вызывает ровно один
+существующий guarded callback. Outside press закрывает menu, global grab нет.
+Deferred destruction/native keyboard support, readonly protection, row/revision
+checks и restoration предыдущего modal local grab сохраняются. Owner destruction
+реагирует именно на owner, не на произвольного уничтоженного descendant.
+
+GREEN: `test_dev_console_popup_gesture.py` генерирует press/release/motion/left click,
+не подменяет сценарий вызовом menu.invoke из observer. Проверены short/hold/release
+без выбора, selected action, повторное открытие, outside двух кнопок, Escape,
+readonly copy без изменения, два menu contexts, table stale revision, modal restore
+и owner destruction. 80 targeted/A6/docs tests PASS / 9,25 s. Реальный desktop
+Alt-Tab остаётся BLOCKED для автоматического подтверждения: synthetic focus request
+не является доказательством switching; owner manual scenario обязателен.
+
+Tk callback exceptions теперь печатают traceback в stderr, записывают local
+callback_failure/exit_code и показывают diagnostics. В smoke/strict test mode окно
+закрывается сразу с failure, assertion не должен превращаться в последующий timeout.
+Обычный GUI продолжает работу с явной диагностикой. В source/detached test fixtures
+включён strict mode; deadlines не увеличены, критерии source/exit/records неизменны.
+Дизайн, темы, компоновка, A2–A4 и runtime не менялись.
+
+Финальная consolidated matrix на новом clean SHA — **NOT_RUN**, самостоятельное
+исполнение владельцем. A2 применим к headless shell tests и сохранению JUnit/A3;
+GUI phase требует desktop DISPLAY/XAUTHORITY, которых нет в A2 environment allowlist.
+Не расширять/обходить его ради приёмки: GUI pytest запускается непосредственно из
+owner desktop environment через local nohup workflow. Два этапа и их outcomes
+регистрируются раздельно; GUI JUnit не выдаётся за автоматически normalized A3 receipt.
+Конкретные plan/workflow paths и copyable команда передаются владельцу после commit.
+
+Owner checklist: обычный right click → отпустить → движение → левый выбор; повторить
+в Entry, readonly report, diagnostics, History и Processes. Затем outside, Escape,
+смена раздела, Alt-Tab, повторное открытие, меню внутри modal dialog; проверить
+правильный Run ID/readonly и отсутствие оставшегося grab. Консолидированный запуск
+не повторяет исторические owner runs, использует synthetic fixtures.

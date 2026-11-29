@@ -184,7 +184,7 @@ from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 from scripts.dev_console import execution as e
 settings=validate(json.loads(sys.argv[1]));base=sys.argv[2];marker=Path(sys.argv[3]);ops=sys.argv[4]
-root=tk.Tk();app=Console(root,settings_path=Path(ops).parent/'absent-settings.json',initial_settings=settings)
+root=tk.Tk();app=Console(root,settings_path=Path(ops).parent/'absent-settings.json',initial_settings=settings,strict_callbacks=True)
 root.update()  # cold mapping before unchanged execution observer deadline
 start=time.monotonic()
 def launch():
@@ -219,7 +219,7 @@ import json,sys,tkinter as tk
 from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 s=validate(json.loads(sys.argv[1]))
-root=tk.Tk();app=Console(root,smoke=True,initial_settings=s)
+root=tk.Tk();app=Console(root,smoke=True,initial_settings=s,strict_callbacks=True)
 def check():
     if app.settings_busy:root.after(20,check);return
     app._apply(s)
