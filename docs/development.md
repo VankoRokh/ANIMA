@@ -10,21 +10,28 @@
 [Release acceptance](versions/v0.1/acceptance.md) и
 [релизный контракт](versions/v0.1/contract.md) не ослабляются этим регламентом.
 
-A1 фиксирует документацию. A2 (Autonomous Test Runner), A3 (Automatic Reporting),
-A4 (Audit Package Builder) и A5 (Infrastructure Acceptance) ниже — **требования к
-будущим этапам**, а не описание работающих инструментов. До их приёмки используются
-существующие исполнители и явная ручная регистрация. A1 не меняет executors, gates,
-adapters, runtime, когнитивную архитектуру, экспериментальные профили, permissions,
-historical fixtures, Evidence, findings R95-02/R95-03 и roadmap релиза; не проводит
-независимый аудит и не начинает A2.
+A1 принят; A2 реализует локальное исполнение через `python3 -m scripts.dev_runner`
+на Python standard library для Linux. Фактический интерфейс описан в разделе A2
+ниже. A3 (Automatic Reporting), A4 (Audit Package Builder) и A5 (Infrastructure
+Acceptance) остаются требованиями к будущим этапам, **не реализованы/не приняты**.
+Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
+permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
+релиза вне scope; независимый аудит не выполняется.
 
 Исходный snapshot A1: `42d5dbbd6543a952d2aa88f42321f51104038b2f`;
 ветка: `work/v02-development-infrastructure`. Подготовка R9.5:
 `6f66c641d7ea8e2d48557943593d44f175c0e1a6`, отдельная от этой основы.
-По исходным данным владельца A0 завершён. Отдельный адрес/версия отчёта A0 в
-доступных материалах A1 не установлен: это явно недостающая привязка, а не новая
-инвентаризация A0. Перед реализацией A2–A4 необходимо связать его результаты с
-точным источником и сверить применимость к выбранному snapshot.
+A0 завершён 29 ноября 2026 года. Оригинал предоставлен владельцем:
+`/home/vanko/Загрузки/Отчет A0.md`, SHA-256
+`84cc83878d47653dc0bb7eb13221aa80b2ef74a5e17fb4ecfb56ebff8e210155`.
+Точная локальная копия и `binding.json` сохранены вне Git:
+`~/ANIMA-Evidence/development-sources/A0/2026-11-29/`.
+Исследованный HEAD A0 — `6f66c641d7ea8e2d48557943593d44f175c0e1a6`,
+проверенная исходная основа — `42d5dbbd6543a952d2aa88f42321f51104038b2f`.
+Применимость к A2: существующие executors и pytest/JUnit сохраняются, добавляются
+stdlib process lifecycle и первичный ledger; повторная полная инвентаризация не
+проводится. A0 не переносит результаты испытаний на A2. Содержимое оригинала не
+разрешено к публикации и в Git не включено.
 
 ## Роли и последовательность работы
 
@@ -101,14 +108,15 @@ polling. Codex подготавливает проверенный argv, cwd, о
 PASS автоматически на новый SHA не переносится. Требования точного релизного
 snapshot, Python-матрицы и gates при release acceptance остаются обязательными.
 
-## A2 — контракт будущего автономного запуска
+## A2 — автономный локальный запуск
 
 ### План и каталог запуска
 
 Общий CLI должен быть тонким слоем над существующими исполнителями, а не их
 заменой. Обычный Linux CLI, самостоятельный запуск, например из `tmux`; daemon,
-распределённая система и сложный scheduler не требуются. Конкретное имя CLI и
-реализация формата утверждаются в A2; приведённые поля — обязательный контракт.
+распределённая система и сложный scheduler не требуются. CLI `python3 -m scripts.dev_runner` и формат `anima.dev-run/1` реализуют
+приведённый обязательный контракт. Runner — доверенный инструмент разработчика,
+не sandbox для недоверенного кода.
 
 Persistent root по умолчанию `~/ANIMA-Evidence/runs/`, путь настраиваемый.
 Каждый запуск получает новый уникальный `run_id` и эксклюзивно создаваемый каталог.
@@ -190,6 +198,140 @@ SIGKILL runner или потеря питания **не гарантируют*
 Автоматический resume экспериментальных серий v1 не требуется. Автоматический
 retry fresh experiments запрещён; новый запуск требует отдельного решения и
 сохраняет отрицательный/частичный предыдущий результат.
+
+### Реализованный CLI и формат v1
+
+Реализация: [scripts/dev_runner.py](../scripts/dev_runner.py), короткие synthetic
+self-tests: [tests/test_dev_runner.py](../tests/test_dev_runner.py).
+Новых обязательных зависимостей нет. Пример первого профиля формируется после
+implementation commit из фактического чистого HEAD, без выдуманного итогового SHA.
+
+```bash
+cd /home/vanko/Projects/ANIMA
+ANIMA_RUN_DIR=$(python3 -B -m scripts.dev_runner prepare --documentation "$PWD")
+printf '%s\n' "$ANIMA_RUN_DIR"
+python3 -B -m scripts.dev_runner run "$ANIMA_RUN_DIR"
+python3 -B -m scripts.dev_runner status "$ANIMA_RUN_DIR"
+cat "$ANIMA_RUN_DIR/steps/documentation.stdout"
+cat "$ANIMA_RUN_DIR/steps/documentation.stderr"
+cat "$ANIMA_RUN_DIR/steps/documentation.result.json"
+cat "$ANIMA_RUN_DIR/artifacts/documentation.xml"
+```
+
+`prepare --documentation REPO [--run-id ID] [--root ABSOLUTE_PATH]` создаёт план
+для существующего `tests/test_documentation.py`, добавляя `--junitxml` в новый
+каталог. SHA/tree берутся из HEAD; Python — `REPO/.venv/bin/python`, версия pytest
+наблюдается при подготовке, входной test file хешируется. Перед подготовкой
+этого профиля требуется чистый checkout. `prepare --plan /absolute/plan.json`
+принимает пользовательский JSON того же формата; preconditions проверяются при
+`run`. Новый run root должен быть пустым; marker `.anima-run-root` отличает уже
+зарегистрированный корень. Исторические каталоги нельзя назначать run root.
+Не размещать run root ни в одном Git checkout, включая untracked подкаталоги.
+
+Сразу после prepare проверить напечатанный `plan.json`, его snapshot/argv и scope.
+`run DIRECTORY` исполняет существующий PREPARED plan последовательно ровно один
+раз. Exit CLI 0 означает только COMPLETED; 2 — отказ/другой execution outcome.
+Отрицательный criterion при COMPLETED виден в process records, поэтому exit 0
+runner не является PASS тестов. `status DIRECTORY` читает последнее состояние,
+**не определяет живость**. `reconcile DIRECTORY` добавляет наблюдение о живости
+и при подтверждённой потере регистрирует INTERRUPTED. При занятом `flock` run или
+reconcile отказывает без изменения состояния; status доступен во время запуска.
+
+Самостоятельный запуск при установленном `tmux` (вместо прямого `run`):
+
+```bash
+tmux new-session -d -s anima-docs "cd /home/vanko/Projects/ANIMA && python3 -B -m scripts.dev_runner run '$ANIMA_RUN_DIR'"
+python3 -B -m scripts.dev_runner status "$ANIMA_RUN_DIR"
+# После аварии runner, когда требуется проверка stale RUNNING:
+python3 -B -m scripts.dev_runner reconcile "$ANIMA_RUN_DIR"
+```
+
+Использовать уникальное имя tmux session и путь, полученный prepare. Команды не
+требуют активного Codex. Не запускать direct run и tmux run одного плана повторно.
+Первый профиль имеет общий timeout 60 s, step timeout 55 s, grace 2 s. При timeout
+не увеличивать предел ради PASS автоматически; результат сохранить, новый план
+согласовать отдельно. A5 и экспериментальные серии этот профиль не запускает.
+
+Точная структура plan v1 (все поля обязательны, неизвестные поля отклоняются):
+
+| Объект | Поля и типы |
+| --- | --- |
+| Верхний уровень | `protocol_version="anima.dev-run/1"`, `plan_version=1`, `run_id`, `stage`, `snapshot`, `steps`, `inputs`, `environment`, `timeout`, `grace`, `resources` |
+| `snapshot` | `repo` абсолютный canonical repository root; `sha`, `tree` — полные 40-значные Git IDs |
+| `steps[]` | `id`, `argv` непустой массив строк, `cwd` абсолютный путь в том же repo, `dependencies` IDs только предшествующих шагов, `timeout`, `producer`, `outcomes`, `expected_artifacts`, `preconditions` |
+| `producer` | `name`, `version` непустые строки; `kind` — `generic` или `pytest-junit`; `junit` — относительный artifact path или null для generic |
+| `outcomes` | Непустой mapping строковых exit codes 0–255 в `UNKNOWN` или `FAIL`; сигналы и неуказанные коды не являются штатными исходами |
+| `expected_artifacts[]` | `path`, `required` boolean, `format` строка, `sha256` 64 hex или null для ещё не созданного output |
+| `inputs[]` | `path` абсолютный внешний/репозиторный вход, `bytes` неотрицательное целое, `sha256` 64 hex |
+| `preconditions[]` | `kind` — `file`, `directory`, `executable`; `path` абсолютный |
+| `environment` | Только явно заданные строковые значения `PATH`, `LANG`, `LC_ALL`, `PYTHONHASHSEED`, `PYTHONUNBUFFERED`, `PYTHONDONTWRITEBYTECODE`; остальное окружение не наследуется |
+| `resources` | Mapping имён обязательных ceilings в положительные числа; v1 поддерживает только пустой объект, любой CPU/RAM/disk ceiling приводит к BLOCKED |
+| Время | `timeout`, `grace`, per-step `timeout` — конечные положительные секунды; boolean недопустим |
+
+IDs ограничены ASCII letters/digits/underscore/hyphen, длина до 80, начало —
+letter/digit. Artifact paths начинаются с `artifacts/`, не содержат пустых,
+`.`/`..` компонентов, backslash/NUL. Повторы IDs, artifact paths, JSON keys,
+неизвестные версии и зависимости отвергаются. Shell parsing отсутствует;
+явный Bash executable в argv допустим. Единственная подстановка в argv —
+`{run_dir}`; input references только регистрируются/проверяются, не изменяются.
+
+Для `pytest-junit` обязательный XML должен содержать testcase и согласованный
+исход: exit 1 с failure/error даёт criterion FAIL; exit 0 без failure/error
+оставляет UNKNOWN (это наблюдение, а не общий PASS). Malformed/missing JUnit,
+collection error или несогласованный exit — FAILED. Полная нормализация coverage,
+skipped cases, counts и метрик остаётся A3. Для generic используется только
+заранее заданная семантика outcomes; exit 0 сам по себе не даёт PASS.
+
+Layout внутри `ROOT/run_id/`:
+
+- `plan.json`, `plan.sha256`: исходные bytes подготовленного плана и checksum;
+- `state.json`: атомарно заменяемое последнее состояние; все переходы сохраняются
+  в append-only `events.jsonl` с UTC;
+- `run.lock`: Linux flock для исключительного run/reconcile;
+- `environment.json`: только allowlisted значения, Python/platform и host/boot;
+- `steps/ID.start.json`, `steps/ID.result.json`: producer, argv/cwd, process identity,
+  UTC/monotonic duration, exit/signal, criterion, artifact/log bytes и hashes;
+- `steps/ID.stdout`, `steps/ID.stderr`: непосредственная файловая запись потоков;
+- `artifacts/`: исходные outputs producers, включая JUnit;
+- `terminal.json`: однократно записанный execution record, не общий receipt A3;
+- `reconciliation/UUID.json`: отдельные наблюдения с предыдущим state и решением.
+
+Пропущенные шаги имеют отдельные result records с NOT_RUN и причиной. При
+прерывании допускаются отсутствующие artifacts с явной отметкой MISSING.
+FAILED сохраняет отрицательные/частичные outputs. Terminal records и outputs
+создаются эксклюзивно; изменённый plan не запускается. Проверки путей отвергают
+symlink destinations, включая state/log/artifact paths. От атак доверенного
+workload, одновременно подменяющего filesystem, runner sandbox-защиты не даёт.
+
+Provenance проверяется перед каждым шагом и после него: HEAD, Git tree, canonical
+root, cwd и tracked/untracked status. Ignored файлы не входят в clean status;
+нужные внешние/ignored inputs необходимо объявить с hashes. Сравнение границ не
+доказывает отсутствия всех промежуточных изменений и не замораживает весь checkout.
+Git/preflight и файловый I/O выполняются синхронно; wall-time контролируется при
+переходах и в process loop, не гарантирует прерывание зависшего kernel I/O.
+CPU/RAM/disk ceilings не обеспечиваются и не заявляются.
+
+Каждый step получает новую session/process group; stdin — DEVNULL. Используются
+`/proc` PID/PGID/session/start ticks, hostname/machine-id/boot-id. Сигналы допускаются
+только подтверждённой собственной группе. Если главный процесс оставил активных
+членов группы после выхода, группа останавливается, run считается FAILED.
+Процессы, самостоятельно покинувшие session/group, не контролируются: запуск
+демонизирующихся workloads в v1 не поддерживается. Ошибки доступа к process identity
+сохраняют неопределённость и могут оставить RUNNING для reconciliation.
+
+После SIGKILL runner lock освобождается, но child workload может продолжаться:
+reconcile сохраняет RUNNING и отмечает активную/неподтверждённую группу. Только
+подтверждённое отсутствие runner и workload допускает INTERRUPTED; неизвестная
+identity не порождает сигналов. В окне launch intent → сохранение process identity
+невозможность подтвердить workload остаётся UNKNOWN. Возраст state не критерий.
+Exit code и время смерти при reconciliation неизвестны; новые наблюдения не
+переписывают предыдущие records. Resume/retry отсутствуют.
+
+Прямой файловый output сохраняет доступные bytes, но producer buffering может
+задерживать запись. Fsync records/logs не гарантирует полную crash consistency
+при потере питания: последний state и event могут расходиться, torn JSON требует
+ручного разбора исходных records. Автоматическое восстановление повреждённых
+файлов не выполняется. Уничтожение runner не обещает terminal record.
 
 ## A3 — контракт будущей отчётности
 
@@ -296,16 +438,23 @@ receipts не перемещаются и не переписываются.
 
 При регистрации указать original name, bytes/SHA-256, источник предоставления,
 дату получения UTC, snapshot bindings и confidentiality/access status. На A1
-указанный каталог и оригиналы в доступном Evidence root не найдены: требуется
-предоставление владельцем. Это регистрация отсутствия, а не реконструкция или
-независимый verdict. Preparation receipt не заменяет итоговый отчёт. Содержимое
+оригиналы не были доступны. На A2 владелец указал каталог; оба оригинала найдены
+29 ноября 2026 года и отдельно проверены scoped SHA-256:
+`ANIMA-R95-Independent-Audit-RU.md` —
+`c1253d21f7827b33a2d31ef3da34c6822d3140e28ebbc07f2133d0369caf8221`;
+`ANIMA-R95-Independent-Reproduction.zip` —
+`326e7f7b396fbc6ccb18bf4c6b35ba8beec4426d60dda0c2283c611940e53a68`.
+Оригиналы остаются вне Git, contents и independent verdict здесь не публикуются.
+Размеры оригиналов — 31325 и 70200 bytes соответственно; отдельная запись
+наблюдения — `~/ANIMA-Evidence/development-sources/R95/registration.json`.
+Это регистрация доступности, а не новый аудит, проверка authenticity или verdict. Preparation receipt не заменяет итоговый отчёт. Содержимое
 оригиналов не публикуется без проверки допустимости публикации.
 
 ## A5 — будущая приёмка инфраструктуры
 
 A5 проверяет реализованные A2–A4 на отдельном малом корпусе. Для каждого случая
 нужны план, ожидаемое поведение, process/criterion outcomes, partial logs, artifacts
-и проверка связей. На A1 эти испытания **NOT_RUN**, инфраструктура не реализована.
+и проверка связей. На A2 полная приёмка A5 **NOT_RUN**; self-tests runner не заменяют A5, A3/A4 не реализованы.
 
 | Случай | Ожидаемая проверка |
 | --- | --- |
@@ -329,13 +478,13 @@ Godot — необязательный opt-in профиль с отдельны
 регрессия, fresh inference, endurance и большие матрицы не входят в A1/A5 по
 умолчанию. Их необходимость определяется отдельным утверждённым планом.
 
-## Граница следующего A2
+## Граница реализованного A2
 
-После решения владельца A2 может реализовать только тонкий локальный CLI:
+A2 ограничен тонким локальным CLI:
 versioned immutable plan, уникальный run directory, preconditions, process group,
 потоковые логи, execution states и reconciliation поверх существующих executors.
-Должны быть согласованы выбранный малый профиль и argv, версия протокола,
-allowlist environment, timeout/resources и политика checkout. Общая нормализация
+Первый малый профиль, argv, protocol version, allowlist environment,
+timeout/resources и политика checkout определены выше. Общая нормализация
 receipts/adapters относится к A3, сборщик пакета — к A4, доказательство приёмки —
 к A5. A2 не получает автоматического разрешения на fresh experiments, исправление
 R9.5, изменение runtime или внешнюю публикацию.
