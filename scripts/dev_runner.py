@@ -1,4 +1,4 @@
-"""Linux local developer runner. Execution records only; no A3 reporting."""
+"""Linux local developer runner. Execution records with separate local A3 reporting."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -101,7 +101,18 @@ def validate(plan):
         seen.add(step['id']); absolute(step['cwd']); number(step['timeout'])
         require(type(step['argv']) is list and bool(step['argv']) and
                 all(type(a) is str and '\0' not in a for a in step['argv']) and step['argv'][0], 'Invalid argv')
-        keys(step['producer'], 'name version kind junit')
+        require(type(step['producer']) is dict, 'Invalid producer object')
+        keys(step['producer'], 'name version kind junit' + (' required_tests' if 'required_tests' in step['producer'] else ''))
+        if 'required_tests' in step['producer']:
+            required_tests = step['producer']['required_tests']
+            require(step['producer']['kind'] == 'pytest-junit' and type(required_tests) is list, 'Invalid required tests')
+            identities = set()
+            for item in required_tests:
+                keys(item, 'classname name')
+                require(all(type(item[k]) is str and item[k] for k in ('classname', 'name')), 'Invalid test identity')
+                identity_pair = (item['classname'], item['name'])
+                require(identity_pair not in identities, 'Duplicate required test')
+                identities.add(identity_pair)
         require(all(type(step['producer'][k]) is str and step['producer'][k]
                     for k in ('name', 'version')), 'Invalid producer')
         require(step['producer']['kind'] in ('generic', 'pytest-junit'), 'Unsupported producer')
@@ -361,7 +372,7 @@ def criterion(step, base, code):
     return result
 
 
-def execute(base):
+def _execute(base):
     base = Path(base).absolute()
     with lock(base):
         plan = load(base)
@@ -491,6 +502,24 @@ def execute(base):
         finally:
             for sig, old in previous.items():
                 signal.signal(sig, old)
+
+
+def execute(base):
+    terminal = _execute(base)
+    # Execution lock has been released. A3 takes the same lock independently.
+    try:
+        from scripts.dev_report import automatic
+        automatic(Path(base).absolute())
+    except Exception as exc:
+        # Also isolate import/initialization failure of optional reporting code.
+        try:
+            directory = safe(Path(base).absolute(), 'reporting-errors')
+            directory.mkdir(exist_ok=True)
+            record(Path(base).absolute(), 'reporting-errors/' + uuid.uuid4().hex + '.json',
+                   {'error_type': type(exc).__name__, 'reason': str(exc), 'utc': utc()})
+        except Exception:
+            print('A3 reporting unavailable; execution outcome unchanged', file=sys.stderr)
+    return terminal
 
 
 def reconcile(base):

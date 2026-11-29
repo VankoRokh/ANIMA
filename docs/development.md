@@ -12,8 +12,9 @@
 
 A1 принят; A2 реализует локальное исполнение через `python3 -m scripts.dev_runner`
 на Python standard library для Linux. Фактический интерфейс описан в разделе A2
-ниже. A3 (Automatic Reporting), A4 (Audit Package Builder) и A5 (Infrastructure
-Acceptance) остаются требованиями к будущим этапам, **не реализованы/не приняты**.
+ниже. A3 реализует локальную детерминированную техническую отчётность. A4 (Audit
+Package Builder), A5 (Infrastructure Acceptance) и A6 (Development Console)
+остаются будущими этапами, **не реализованы/не приняты**.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
 релиза вне scope; независимый аудит не выполняется.
@@ -279,8 +280,8 @@ letter/digit. Artifact paths начинаются с `artifacts/`, не соде
 Для `pytest-junit` обязательный XML должен содержать testcase и согласованный
 исход: exit 1 с failure/error даёт criterion FAIL; exit 0 без failure/error
 оставляет UNKNOWN (это наблюдение, а не общий PASS). Malformed/missing JUnit,
-collection error или несогласованный exit — FAILED. Полная нормализация coverage,
-skipped cases, counts и метрик остаётся A3. Для generic используется только
+collection error или несогласованный exit — FAILED. Нормализация test identities, skipped cases и counts выполняется A3;
+результат runner не подменяется результатом reporter. Для generic используется только
 заранее заданная семантика outcomes; exit 0 сам по себе не даёт PASS.
 
 Layout внутри `ROOT/run_id/`:
@@ -294,7 +295,7 @@ Layout внутри `ROOT/run_id/`:
   UTC/monotonic duration, exit/signal, criterion, artifact/log bytes и hashes;
 - `steps/ID.stdout`, `steps/ID.stderr`: непосредственная файловая запись потоков;
 - `artifacts/`: исходные outputs producers, включая JUnit;
-- `terminal.json`: однократно записанный execution record, не общий receipt A3;
+- `terminal.json`: однократно записанный execution record, отдельно от receipt A3;
 - `reconciliation/UUID.json`: отдельные наблюдения с предыдущим state и решением.
 
 Пропущенные шаги имеют отдельные result records с NOT_RUN и причиной. При
@@ -334,11 +335,12 @@ Exit code и время смерти при reconciliation неизвестны;
 ручного разбора исходных records. Автоматическое восстановление повреждённых
 файлов не выполняется. Уничтожение runner не обещает terminal record.
 
-## A3 — контракт будущей отчётности
+## A3 — автоматическая техническая отчётность
 
 Общий versioned receipt дополняет исходные JUnit XML, JSON и JSONL, сохраняя
 producer schema/version, пути и hashes оригиналов. Исторические receipts не
-переписываются; adapters и report generator на A1 не реализуются.
+переписываются. Реализация A3: `python3 -B -m scripts.dev_report`; формат
+receipt — `anima.dev-validation/1`, версия нормализации — `1`.
 
 | Категория receipt | Обязательное содержание |
 | --- | --- |
@@ -372,6 +374,151 @@ Receipt и Markdown строятся из **одного нормализова�
 входят в protocol version; новая интерпретация — новая версия и отдельный файл.
 Аналитическая интерпретация, рекомендации и решение о принятии хранятся отдельно
 от технической отчётности.
+
+### CLI A3 и первичные источники
+
+Реализация: [scripts/dev_report.py](../scripts/dev_report.py), synthetic tests:
+[tests/test_dev_report.py](../tests/test_dev_report.py). Используются Python stdlib
+и parser `summarize_junit` из [run_core_acceptance.py](../scripts/run_core_acceptance.py),
+дополненный различением errors/failures, suite counters и required identities.
+Специфические P4 requirements к произвольным pytest runs не применяются.
+
+```bash
+cd /home/vanko/Projects/ANIMA
+python3 -B -m scripts.dev_report "$HOME/ANIMA-Evidence/runs/a2-owner-c60e35a"
+python3 -B -m scripts.dev_report "$HOME/ANIMA-Evidence/runs/a2-owner-c60e35a" --check
+python3 -B -m scripts.dev_report "$HOME/ANIMA-Evidence/runs/a2-validation-c60e35a"
+```
+
+Команда печатает каталог производного отчёта. Exit 0 означает согласованный
+финальный технический receipt; он может содержать failing tests или UNKNOWN
+criterion. Exit 3 означает сохранённый диагностический отчёт; exit 2 — отказ
+(например, lock занят, источники меняются, небезопасный путь, повреждены уже
+сохранённые производные bytes). Ни один код reporter не меняет execution outcome.
+`--check` пересчитывает ожидаемые bytes по текущим первичным источникам и требует
+наличия идентичного завершённого отчёта текущей версии, ничего не записывая.
+Обычный повтор без `--check` также идемпотентен при неизменных источниках.
+
+Первичные источники — plan/checksum, state/events, environment, terminal, step
+start/result/logs, artifacts и reconciliation records. Input files вне run не
+читаются заново: исторические ссылки и hashes в плане сохраняются как заявленные
+inputs, а не выдаются за новую проверку внешнего файла. Текущий Git HEAD reporter
+не запрашивает: execution snapshot и checkout boundaries берутся из сохранённых
+records. Новый SHA инструментария не подменяет SHA испытанного запуска.
+
+### Нормализация и validation semantics
+
+Оба поддерживаемых adapter имеют интерфейс `(sources, step, process_record)` и
+возвращают нормализованный criterion object. Диспетчеризация явная, через
+`ADAPTERS`; новая JSON schema требует отдельного формального adapter и tests.
+
+- `generic`: исходный criterion, exit/signal, process duration, log references и
+  declared artifacts. Дополнительный PASS не выводится из exit 0.
+- `pytest-junit`: total testcase count, passed, failed, errors, skipped, точные
+  `classname`/`name`, case/suite durations, отдельные collection errors, required
+  coverage и согласованность с exit/signal. Длительности — из XML и process record,
+  а не пересказ terminal timing. Неизвестная duration остаётся null.
+- Acceptance/endurance/experimental JSON schemas ещё не нормализуются: файлы
+  остаются artifacts с hashes, неподдерживаемый producer явно отмечается
+  `unsupported`; эвристической научной интерпретации нет.
+
+Backward-compatible расширение producer в плане `anima.dev-run/1`:
+необязательное поле `required_tests` — массив уникальных объектов
+`{"classname": "module", "name": "test_name[param]"}` только для `pytest-junit`.
+A2 валидирует/сохраняет metadata, A3 проверяет точную identity. Отсутствующий или
+skipped обязательный тест исключает положительное подтверждение; никаких
+неявных P4 списков не добавляется. Неуказанный required coverage остаётся
+ограничением scope, а не обещанием полной проверки проекта.
+
+Проверяются schema/checksum/run ID, steps/launch order, producer/argv/cwd,
+start/result/terminal agreement, exit/signal/criterion semantics, checkout
+boundaries, counts, log/artifact bytes/hashes, missing/unlisted/duplicate records
+и безопасные пути. JUnit parser дополняет существующий parser проверками suite
+counters, duplicate identities, malformed XML и process disagreement. Сумма
+case durations не является wall-time запуска; collection errors вне testcase
+указываются отдельно, не выдумываются как успешно исполненные тесты.
+
+`validation.status` — CONSISTENT, INCOMPLETE или INCONSISTENT;
+`normalization.status` — NORMALIZED, DIAGNOSTIC или UNSUPPORTED.
+`authoritative_final` требует terminal execution state, terminal record,
+согласованных records и отсутствия missing/unsupported scope. Это авторитетность
+технической привязки, не acceptance. Отрицательный критерий может быть корректно
+нормализован. При противоречиях test PASS подавляется до UNKNOWN и сохраняются
+причины. UNKNOWN и NOT_RUN не становятся PASS по отсутствию ошибок.
+
+Reporter не проверяет живость процессов и не выполняет reconcile сам. Активный
+runner держит flock — reporter отказывает. Стабильный RUNNING без lock допускает
+только диагностический snapshot. Если terminal уже записан, а последний state
+ещё RUNNING, фиксируется `TERMINAL_STATE_CONTRADICTION`, authoritative final false.
+Сценарий воспроизведён synthetic fixture; lifecycle A2 этим этапом не исправляется.
+После reconciliation без terminal record сохраняются частичные результаты,
+INTERRUPTED и unknown end/exit/duration; timestamp наблюдения не считается временем
+смерти процесса. Повреждённые JSON/JSONL/XML дают явную диагностику; unsafe paths
+и symlink sources приводят к отказу без чтения внешних файлов.
+
+### Receipt, детерминизм и сохранность
+
+`receipt.json` и `report.md` формируются из одного canonical normalized object.
+JSON: UTF-8, LF, sorted keys, indent 2, finite JSON numbers, явный null; case
+identities и file listings сортируются, step order сохраняется по плану. Времени
+генерации и текущего Git HEAD в payload нет. Local absolute paths и host/boot
+observations допускаются только в локальном отчёте; публикация не разрешена.
+Полный process environment не читается и не включается.
+
+Верхние поля receipt schema `anima.dev-validation/1`:
+
+| Поле | Содержание |
+| --- | --- |
+| `schema`, `normalization_version`, `confidentiality` | Версия и local-only policy |
+| `run`, `plan`, `stage` | Run ID/path, protocol/plan version, hash точных plan bytes и этап |
+| `execution_snapshot`, `environment` | Сохранённые Git bindings и allowlisted observations |
+| `execution`, `counts` | Состояние, отдельно terminal status, UTC/duration либо null; planned/attempted/completed processes |
+| `steps` | Producer/version, исходный process record, checkout provenance, criterion до/после нормализации, test identities/counts/durations, log/artifact references |
+| `validation`, `normalization` | Согласованность, authoritative flag и отсортированные diagnostic codes |
+| `missing`, `unknown`, `unsupported` | Явные ограничения и причины; неподдержанные resource/experiment метрики не выводятся |
+| `sources`, `reconciliation` | Относительные primary paths, bytes/hashes и сохранённые наблюдения |
+| `adoption_decision`, `independent_audit_verdict` | null с причиной: решения не вычисляются |
+
+`counts.planned` — число steps; attempted — наличие start record; completed —
+наличие result с exit code или signal. Это завершение процесса, не успешность
+критерия. Несогласованные заявленные counts и порядок records диагностируются.
+Backend attempt/generation/completion counts из неизвестных experimental schemas
+не подменяются этими process counts.
+
+Производные материалы:
+`RUN/reports/dev-validation-1/SOURCE_SHA256/{receipt.json,report.md,COMPLETE.json}`.
+SOURCE_SHA256 вычисляется из canonical listing первичных paths/bytes/hashes.
+`COMPLETE.json` записывается последним и связывает bytes/hashes обоих файлов.
+`reports/`, `reporting-errors/` и bytes `run.lock` не входят в primary listing;
+остальные незаявленные файлы диагностируются. Проверяется неизменность listing
+до/после нормализации. Это не защита от всех промежуточных изменений в доверенной
+локальной среде и не криптографическое доказательство authenticity.
+
+Другая normalization version или другой primary listing получают отдельный
+каталог. Существующие другие bytes не перезаписываются. Отсутствие COMPLETE
+означает partial report; обычная команда и --check отказывают. Для сохранения
+частичного каталога и генерации отдельного завершённого recovery-варианта:
+
+```bash
+python3 -B -m scripts.dev_report "$HOME/ANIMA-Evidence/runs/a2-owner-c60e35a" --recover-partial
+python3 -B -m scripts.dev_report "$HOME/ANIMA-Evidence/runs/a2-owner-c60e35a" --recover-partial --check
+```
+
+Recovery suffix `-recovery-N` не входит в canonical payload. Он не разрешает
+перезапись завершённого отчёта с другими bytes. Исторические receipts и первичные
+A2 records не обновляются. Structured input ограничен 32 MiB на файл;
+более крупный формат явно unsupported, логи хешируются потоково.
+
+### Автоматический режим
+
+Новые terminal runs A2 вызывают A3 после фиксации execution outcome и освобождения
+runner flock. Reporter отдельно получает тот же lock. Ошибка A3 сохраняется в
+новом `reporting-errors/UUID.json`, не меняет state/terminal/exit code runner.
+При недоступной записи ошибки выводится краткое сообщение. Самостоятельный CLI
+позволяет повторить генерацию после устранения причины; partial report можно
+сохранить и обойти через --recover-partial. Автоматическая отчётность не делает
+автоматического resume/retry, не исправляет противоречия lifecycle и не выполняет
+внешнюю публикацию. Структурированная аналитическая интерпретация остаётся отдельно.
 
 ## A4 — контракт будущего Audit Package Builder
 
@@ -455,7 +602,7 @@ receipts не перемещаются и не переписываются.
 
 A5 проверяет реализованные A2–A4 на отдельном малом корпусе. Для каждого случая
 нужны план, ожидаемое поведение, process/criterion outcomes, partial logs, artifacts
-и проверка связей. На A2 полная приёмка A5 **NOT_RUN**; self-tests runner не заменяют A5, A3/A4 не реализованы.
+и проверка связей. На A3 полная приёмка A5 **NOT_RUN**; self-tests A2/A3 не заменяют A5, A4 не реализован.
 
 | Случай | Ожидаемая проверка |
 | --- | --- |
@@ -486,6 +633,14 @@ versioned immutable plan, уникальный run directory, preconditions, pro
 потоковые логи, execution states и reconciliation поверх существующих executors.
 Первый малый профиль, argv, protocol version, allowlist environment,
 timeout/resources и политика checkout определены выше. Общая нормализация
-receipts/adapters относится к A3, сборщик пакета — к A4, доказательство приёмки —
-к A5. A2 не получает автоматического разрешения на fresh experiments, исправление
+receipts/adapters реализуется отдельно в A3, сборщик пакета относится к A4,
+доказательство приёмки — к A5. A2 не получает автоматического разрешения на fresh experiments, исправление
 R9.5, изменение runtime или внешнюю публикацию.
+
+## A6 — Development Console (будущий этап)
+
+Согласованная граница: локальный графический интерфейс поверх принятых A2–A4.
+GUI и CLI используют общие механизмы; закрытие GUI не должно останавливать
+самостоятельное испытание. GUI не является частью runtime ANIMA. На A3 GUI
+не реализуется, графические зависимости не добавляются. Реализация A4, приёмка
+A5 и Development Console A6 требуют собственных согласованных задач.
