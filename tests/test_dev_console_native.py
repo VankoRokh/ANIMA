@@ -11,6 +11,7 @@ from scripts.dev_console.interactions import install
 from scripts.dev_console.widget_events import install_wheel,resolve
 from scripts.dev_console.visual import VisualSystem
 r=tk.Tk();v=VisualSystem(r);install(r);install_wheel(r);errors=[];r.report_callback_exception=lambda *e:errors.append(str(e[1]))
+listing=tk.Listbox(r);listing.pack();listing.insert('end','Exact declaration');original=listing.cget('background');v.apply('dark');r.update();assert listing.cget('background')=='#222933';v.apply('system');assert listing.cget('background')==original
 r.tk.eval('toplevel .native; ttk::entry .native.input; pack .native.input');r.update();assert resolve(r,'.native.input') is None
 r.tk.call('destroy','.native');assert resolve(r,'.native.input') is None and resolve(r,123) is None
 removed=ttk.Entry(r);removed.destroy();assert resolve(r,removed) is None

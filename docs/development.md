@@ -2025,5 +2025,25 @@ R2. Новый Tcl pathname callback defect при этом отдельно в�
 Deadlines и исходные acceptance criteria не увеличены/не ослаблены. Native driver
 ожидает mapped dialog/local grab, передаёт корректные root coordinates и проверяет
 mapped button; callback assertions попадают в strict diagnostics.
-До успешного полного GUI reopening и самостоятельной проверки владельцем A6.4-R1
+До успешной GUI регрессии в исходных deadlines и самостоятельной проверки владельцем A6.4-R1
 остаётся BLOCKED по приёмке. Эта запись не исправляет исторические timeout FAIL.
+
+На implementation `63cc07f7bda7271b56d35fcb8c5cbb7231c47993` создан новый
+`a6-4-r1-demo-63cc07f-390242`: 4 EMBEDDED, 0 EXTERNAL, 0 MISSING. ZIP SHA-256
+`1e072f02b1775a31b4c277d39ecf0b92876804e3d0fc7b9df5e33124daaa97c9`.
+GUI workflow prepare/build/verify завершён; Integrity MATCHED, Completeness COMPLETE,
+Provenance CONSISTENT, Authenticity UNVERIFIED; A3 derived/primary MATCHED.
+Candidate/execution 2859973 сохраняются, implementation/preparation — 63cc07f.
+Это demonstration, не полный аудит и не новая приёмка A5.
+В отдельно открытом GUI process два actual native file chooser gestures по
+owner ZIP прошли без callback exception, grants не добавлялись, bytes не менялись.
+Это функциональное наблюдение в capture workflow, не замена FAIL 15 s regression.
+
+Визуальная сверка обнаружила лишнюю подсказку COMPLETE.json из общего обхода AST
+triples: каталог теперь читает именно таблицу label/filename/role в A4 add_report,
+с exact-set regression assertion. Расширенный ввод IDs скрыт отдельно от checkbox
+списка; generated roles получили русские описания. Dependency Listbox применяет
+существующие palette roles с корректным возвратом system цветов; новые темы не
+добавлены. Double-click пустой области не открывает ранее выбранный package root;
+контекстное меню PACKAGE_ROOT открывает вложенный индекс вместо поиска plan.json.
+Короткая проверка этих уточнений — 15 PASS, 4 deselected / 3,48 s.

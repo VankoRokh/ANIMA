@@ -28,7 +28,7 @@ def test_classification_nested_roots_and_no_index_hash(spec,settings,monkeypatch
 def test_roles_fields_declarations_are_not_permissions(spec,settings,monkeypatch):
     assert {'package_id','purpose','scope','candidate','reproduction','materials','required_roles'} <= {e.split(':')[0] for e in a.simple_errors(a.draft())}
     spec['report_selections']=[{'id':'x'}]
-    assert {'validation-receipt','technical-report','report-completion','execution-plan'} <= set(a.role_options(spec))
+    assert set(a.role_options(spec))==set(a.backend.GENERATED_ROLES)|{m['role'] for m in spec['materials']}|{'validation-receipt','technical-report','report-completion','execution-plan'}
     spec['report_selections']=[];spec['materials'][0]['mode']='EXTERNAL'
     item=a.prepare(settings,spec);result=a.build(settings,a.confirm(settings,item,0),0)
     monkeypatch.setattr(a.backend.runner,'digest',lambda p:pytest.fail('declarations must not read external bytes'))
@@ -175,3 +175,12 @@ def test_refresh_uses_one_current_selected_observation(monkeypatch):
     display(observe())
     assert view.selected is fresh and view.result is None
     view.pin.assert_called_once_with(fresh);assert view.summary.set.call_args.args[0].startswith(fresh['state'])
+
+
+def test_empty_double_click_does_not_enter_previous_root():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.table=Mock();view.table.identify_row.return_value='';view.open_index=Mock()
+    view.enter_root(SimpleNamespace(y=900))
+    view.table.selection.assert_not_called();view.open_index.assert_not_called()

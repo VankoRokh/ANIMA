@@ -45,7 +45,7 @@ class AuditViews:
             ttk.Button(package_actions,text=text,command=fn).grid(row=0,column=len(package_actions.winfo_children()),sticky='w')
         self.adaptive_groups.append(list(package_actions.winfo_children()))
         from .interactions import table_menu
-        table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:[('Открыть package plan',lambda value:self.open_plan(value['directory']),row['state'] not in ('MALFORMED','UNSUPPORTED')),('Копировать путь',lambda value:self.copy(str(value['directory'])),True)],lambda:(app.revision,self.generation))
+        table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:[('Открыть вложенный индекс' if row['state']=='PACKAGE_ROOT' else 'Открыть package plan',lambda value:self.open_index(value['directory']) if value['state']=='PACKAGE_ROOT' else self.open_plan(value['directory']),row['state'] in ('PACKAGE_ROOT','PREPARED','PARTIAL','COMPLETE_RECORDED_UNVERIFIED')),('Копировать путь',lambda value:self.copy(str(value['directory'])),True)],lambda:(app.revision,self.generation))
         host=pages['Создание пакета']
         wizard=ttk.Frame(host);wizard.pack(fill='both',expand=True)
         self.wizard_title=tk.StringVar();ttk.Label(wizard,textvariable=self.wizard_title,style='Title.TLabel').pack(anchor='w',pady=6)
@@ -69,6 +69,10 @@ class AuditViews:
                 advanced=ttk.LabelFrame(self.steps[0],text='Дополнительные bindings',padding=5)
                 ttk.Button(self.steps[0],text='Дополнительные snapshots ▾',command=lambda:advanced.pack(fill='x') if not advanced.winfo_manager() else advanced.pack_forget()).pack(anchor='w')
             if key in ('implementation','historical','preparation'):container=advanced
+            if key=='required_roles':
+                extra_roles=ttk.LabelFrame(self.steps[1],text='Расширенный ввод всех обязательных ролей (IDs)',padding=5)
+                ttk.Button(self.steps[1],text='Расширенный ввод ролей ▾',command=lambda:extra_roles.pack(fill='x') if not extra_roles.winfo_manager() else extra_roles.pack_forget()).pack(anchor='w')
+                container=extra_roles
             ttk.Label(container,text=label).pack(anchor='w');var=tk.StringVar();self.fields[key]=var
             var.trace_add('write',lambda *args,name=key:self.form_changed(name));ttk.Entry(container,textvariable=var).pack(fill='x')
         self.role_frame=ttk.LabelFrame(self.steps[1],text='Выберите обязательные роли (ничего не выбрано автоматически)',padding=6);self.role_frame.pack(fill='x');self.role_vars={}
@@ -137,7 +141,7 @@ class AuditViews:
     def refresh_roles(self):
         for child in self.role_frame.winfo_children():child.destroy()
         self.role_vars={}
-        descriptions={'validation-receipt':'Квитанция проверки','technical-report':'Технический отчёт','report-completion':'Завершение отчёта','execution-plan':'Исходный план испытания','readme':'Описание пакета','checksums':'Контрольные суммы','reproduction-instructions':'Инструкции воспроизведения'}
+        descriptions={'validation-receipt':'Квитанция проверки','technical-report':'Технический отчёт','report-completion':'Завершение отчёта','execution-plan':'Исходный план испытания','readme':'Описание пакета','checksums':'Контрольные суммы','reproduction-instructions':'Инструкции воспроизведения','package-plan':'План пакета','snapshot-bindings':'Привязки snapshots','evidence-manifest':'Реестр Evidence','evidence-index':'Оглавление материалов','missing-materials':'Перечень отсутствующих материалов'}
         for role in sorted(set(api.role_options(self.spec))|set(self.spec['required_roles'])):
             var=tk.BooleanVar(value=role in self.spec['required_roles']);self.role_vars[role]=var
             def select():self.fields['required_roles'].set(','.join(key for key,value in self.role_vars.items() if value.get()))
@@ -309,10 +313,13 @@ class AuditViews:
             if self.selected and row['directory']==self.selected['directory']:self.table.selection_set(str(index))
 
     def enter_root(self,event=None):
-        selection=self.table.selection()
+        item=self.table.identify_row(event.y) if event is not None else None
+        if event is not None and not item:return
+        selection=(item,) if item else self.table.selection()
         if selection:
             row=self.rows[int(selection[0])]
-            if row['state']=='PACKAGE_ROOT':self.generation+=1;self.selected=None;self.index_root=row['directory'];self.offset=0;self.refresh()
+            if row['state']=='PACKAGE_ROOT':self.open_index(row['directory'])
+    def open_index(self,directory):self.generation+=1;self.selected=None;self.index_root=directory;self.offset=0;self.refresh()
     def root_index(self):self.generation+=1;self.selected=None;self.index_root=None;self.offset=0;self.refresh()
 
     def refresh(self):

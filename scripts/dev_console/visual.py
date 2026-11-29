@@ -43,15 +43,18 @@ class VisualSystem:
         try:
             if not recursive and self.painted.get(str(widget))==self.mode:return
             self.painted[str(widget)]=self.mode
-            if isinstance(widget,(tk.Text,tk.Canvas,tk.Menu,tk.Toplevel,tk.Tk)):
+            if isinstance(widget,(tk.Text,tk.Listbox,tk.Canvas,tk.Menu,tk.Toplevel,tk.Tk)):
                 config={'background':widget.cget('background')}
-                if isinstance(widget,(tk.Text,tk.Menu)):config['foreground']=widget.cget('foreground')
+                if isinstance(widget,(tk.Text,tk.Menu,tk.Listbox)):config['foreground']=widget.cget('foreground')
+                if isinstance(widget,tk.Listbox):
+                    config.update({key:widget.cget(key) for key in ('selectbackground','selectforeground','disabledforeground')})
                 key=str(widget)
                 if key not in self.original:self.original[key]=config
                 if self.mode in PALETTES:
-                    p=PALETTES[self.mode];widget.configure(background=p['panel'] if isinstance(widget,(tk.Text,tk.Menu)) else p['bg'])
-                    if isinstance(widget,(tk.Text,tk.Menu)):widget.configure(foreground=p['text'])
+                    p=PALETTES[self.mode];widget.configure(background=p['panel'] if isinstance(widget,(tk.Text,tk.Menu,tk.Listbox)) else p['bg'])
+                    if isinstance(widget,(tk.Text,tk.Menu,tk.Listbox)):widget.configure(foreground=p['text'])
                     if isinstance(widget,tk.Text):widget.configure(insertbackground=p['text'],selectbackground=p['selected'],selectforeground=p['text'],padx=10,pady=8)
+                    if isinstance(widget,tk.Listbox):widget.configure(selectbackground=p['selected'],selectforeground=p['text'],disabledforeground=p['muted'])
                     if isinstance(widget,tk.Menu):widget.configure(activebackground=p['selected'],activeforeground=p['text'],disabledforeground=p['muted'])
                 else:widget.configure(**self.original[key])
             if recursive:

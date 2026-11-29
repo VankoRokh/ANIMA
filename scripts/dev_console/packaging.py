@@ -183,8 +183,9 @@ def role_options(spec):
         import ast,inspect
         tree=ast.parse(inspect.getsource(backend.add_report))
         for node in ast.walk(tree):
-            if isinstance(node,ast.Tuple) and len(node.elts)==3 and all(isinstance(v,ast.Constant) and isinstance(v.value,str) for v in node.elts):
-                if node.elts[1].value in ('receipt.json','report.md','COMPLETE.json'):roles.add(node.elts[2].value)
+            if isinstance(node,ast.For) and isinstance(node.target,ast.Tuple) and [getattr(v,'id',None) for v in node.target.elts]==['label','filename','role']:
+                for entry in node.iter.elts:
+                    roles.add(entry.elts[2].value)
         for node in ast.walk(tree):
             if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='material' and len(node.args)>=3 and isinstance(node.args[2],ast.Constant):roles.add(node.args[2].value)
     return sorted(roles)
