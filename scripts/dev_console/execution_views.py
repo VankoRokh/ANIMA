@@ -180,10 +180,8 @@ class ExecutionViews:
         settings, revision, selected = self.app.settings, self.app.revision, self.selected
         selection = self.selection
         def approved(token):
-            if messagebox.askyesno('Подтверждение конкретного immutable plan',
-                    f'Запустить {token.directory}?\nSHA-256: {token.checksum}\nSettings revision: {revision}\n'
-                    'Проверьте полный argv/scope в preview. Произвольный plan — доверенная программа, не sandbox. '
-                    'Дорогой scope должен быть отдельно согласован.', parent=self.app.root):
+            from .visual import confirmation
+            if confirmation(self.app.root,selected,token.checksum):
                 if self.selection != selection or self.app.revision != revision:
                     self.app.error('selection changed / settings revision changed; обновите preview.')
                     return

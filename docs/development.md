@@ -1552,3 +1552,85 @@ popup mapped=True, grab=None, click вне меню оставляет mapped=Tr
 закрывает его по command/Escape/outside/navigation/потере desktop focus/owner
  destruction/новому popup. Grab снимается при закрытии, глобального grab нет.
 Read-only bindings и row/revision guards сохранены.
+
+### A6.3-R2 — Visual System и adaptive layout
+
+`visual.py` задаёт семантические bg/panel/text/accent/selected/muted роли и общие
+styles стандартных ttk widgets, classic Text/Canvas/Menu и Toplevel. Темы light,
+dark, graphite используют согласованные палитры (#EEF1F5/#FFFFFF/#1E293B/#2563EB;
+#14181F/#222933/#E2E8F0/#60A5FA; #252525/#333333/#EEEEEE/#E0B06C). System и прежние
+native ttk имена сохраняются. Theme — прежнее string поле settings schema/1;
+никакой миграции/автозаписи owner settings нет. Named title font участвует в scale.
+Цвет дополняет текстовые статусы; disabled/selected/focus/hover имеют style maps.
+Стандартные OS file dialogs остаются native, их chrome не принудительно окрашивается.
+
+Minimum client 760×540; wide от 1050 px, compact ниже. Sidebar автоматически
+сворачивается, ☰ разрешает ручной override, compact Combobox сохраняет все семь
+русских названий вместо неоднозначных иконок. Активный section имеет постоянные
+фон/маркер ▸; hover и focus не меняют selection. Configure обработчик debounced,
+перестроение идемпотентно. History search адаптируется в один wide row / переносы
+compact, scope краткий с отдельным disclosure. Tables допускают horizontal scroll;
+обычные actions при scale 1 доступны без horizontal scroll всего приложения.
+History/Reports/Settings сохраняют vertical scrolling, при scale 2 одновременное
+отображение всех controls не обещается. Настройки logs/page limits реально
+применяются, старое «будущее» удалено; названия содержат bytes/records единицы.
+
+Launch использует собственный transient dialog «Подтверждение запуска»: stage,
+snapshot, steps/timeout/state, technical disclosure полного plan/argv, copy checksum,
+Отмена/Запустить. Escape/WM close — отказ. Диалог не topmost; локальный grab только
+пока открыт. Token по-прежнему checksum/directory/settings/selection-bound, backend
+повторно валидирует plan непосредственно перед launch. Trust/expensive-scope warning
+сохранён. Технический preview остаётся доступным до confirmation.
+
+Reports Result — настоящие ttk cards, не невидимый/моноширинный Text dump. Wide grid
+4/2 columns, compact 1; counts только из сохранённых нормализованных producer counts,
+UNKNOWN явно при отсутствии данных. Execution, criterion, validation, sources и
+independent audit разделены. Duration форматируется в seconds с двумя знаками,
+adoption/audit null — «Не зарегистрировано». Raw Markdown/JSON/diagnostics и full
+paths/fingerprints доступны отдельными tabs/actions. Большие technical Text tabs
+заполняются только при выборе. Selected-partial recovery остаётся отключённым.
+
+В GUI regression дополнительно устранена доставка следующего result после закрытия
+окна callback-ом. GUI tests теперь получают synthetic initial settings DTO, чтобы
+не обращаться к owner runs root при старте. Cold mapping отделён от неизменного
+5 s operation deadline; общий subprocess bound 12 s. Это не гарантия startup latency:
+в текущем desktop холодное отображение заметно дороже A6.3-R1. Ранние UI timeout
+результаты сохранены как ограничение, не объявляются PASS. Матрица 4 themes ×
+4 sizes (760×540/900×900/1024×680/1440×900) × 3 scales (.75/1/2) разделена на короткие
+fixtures; она проверяет построение/переключение/сворачивание, не заменяет visual audit.
+
+Фактические screenshot materials сохраняются локально в новых
+`~/ANIMA-Evidence/development-sources/A6.3-R2/visual-*/`. Source — registered
+`docs-b6370c3de8b84dae9c1061239a673014`, без повторного испытания; confirmation —
+явно synthetic design fixture, не запуск. Root screen capture недоступен через
+текущий Wayland compositor; XComposite window pixmap даёт фактические Tk pixels,
+без концептуальной генерации. Снимки локальные, paths не означают разрешение
+внешней публикации. Screenshots ранних iterations не подменяют final captures.
+
+Отклонения/ограничения: native dialogs следуют desktop theme; при compact/scale2
+cards/details требуют scrolling; cold startup и perceptual contrast на разных WM
+не приняты как A6.5. Никакого окончательного visual acceptance, A6.4, cancel,
+Observability или нового backend protocol. Owner checklist R2 NOT_RUN: проверить
+три темы и сохранение settings, половину desktop/ручной sidebar, active section,
+popup outside/Escape/navigation/alt-tab, dialog cancel/confirm с точным checksum,
+History search и structured positive/negative/UNKNOWN reports.
+
+R2 observer bounds: cold mapping отделено от 5 s functional deadline существующих
+GUI source/execution tests (общий subprocess bound 12 s). Новые fixtures трёх scale
+на один theme/size используют отдельный 30 s safety guard: первоначальные 12 s
+оказались недостаточны для cold theme/layout/dialog setup. Assertions размера,
+активной navigation, settings roundtrip, UNKNOWN/counts и cancel/approve не удалены.
+Ранние прогоны имели timeout failures, они не считаются PASS. Mathematical contrast
+checks text/panel, text/selected и muted/bg >=4.5 дополняют, но не заменяют visual
+review. Lazy technical tabs и post-close result guard сохраняют UI boundaries.
+
+R2 visual-check observations: dark/graphite 8 theme-size fixtures прошли (24 scale
+cases). System 4 fixtures + popup/contrast прошли; foreign desktop activation test
+SKIPPED: WM не позволил подтвердить requested foreign focus. Этот случай остаётся
+BLOCKED для автоматического доказательства, owner Alt-Tab обязателен. Первоначальный
+тест, считавший request focus_force подтверждённым переключением, исправлен: без
+доказанного переключения положительный/отрицательный вывод о меню невозможен.
+Popup непосредственно закрывается по FocusOut, в дополнение к application focus check.
+Native unpost/command сохраняет Tcl callback до idle destruction, предыдущее modal
+local grab восстанавливается после вложенного меню. Light fixtures повторяются
+с documented safety budget; результаты отдельных iterations не являются A6.5.

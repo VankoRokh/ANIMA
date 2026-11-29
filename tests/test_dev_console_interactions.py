@@ -37,7 +37,7 @@ def test_text_and_table_interactions():
         table.selection_set('0');root.update()
         x,y,w,h=table.bbox('0');table.event_generate('<Button-3>',x=x+2,y=y+2);root.update()
         menu=[child for child in root.winfo_children() if isinstance(child,tk.Menu)][-1]
-        menu.invoke(0);menu.unpost();assert calls==['A']
+        menu.invoke(0);assert calls==['A']
         # Empty-area context click clears the previous selection and never invokes actions.
         table.event_generate('<Button-3>',x=2,y=table.winfo_height()-2);root.update()
         assert table.selection()==()

@@ -105,8 +105,10 @@ import sys,json,time,tkinter as tk
 from pathlib import Path
 from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
-root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[2]).parent/'absent.json')
-s=validate(json.loads(sys.argv[1]));started=time.monotonic();phase=0
+s=validate(json.loads(sys.argv[1]))
+root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[2]).parent/'absent.json',initial_settings=s)
+root.update()  # cold mapping отделено от 5 s operation deadline
+started=time.monotonic();phase=0
 app.exit_code=1
 def tick():
  global phase
@@ -114,11 +116,11 @@ def tick():
  if phase==0 and not app.settings_busy:
   app._apply(s);app.browser.open_report(sys.argv[2]);phase=1
  elif phase==1 and app.browser.current:
-  assert 'Execution: COMPLETED' in app.browser.texts['Результат'].get('1.0','end')
+  assert app.browser.result_fields['Исполнение']=='COMPLETED'
   app.browser.operate('check');phase=2
  elif phase==2 and app.browser.current['verification'].startswith('CHECKED'):
   app.exit_code=0;app.close();return
  root.after(30,tick)
 root.after(30,tick);root.mainloop();sys.exit(app.exit_code)
 '''
-    subprocess.run([sys.executable,'-B','-c',script,json.dumps(asdict(setup[0])),str(base)],check=True,timeout=7)
+    subprocess.run([sys.executable,'-B','-c',script,json.dumps(asdict(setup[0])),str(base)],check=True,timeout=12)

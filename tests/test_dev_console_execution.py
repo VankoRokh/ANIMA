@@ -184,7 +184,8 @@ from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 from scripts.dev_console import execution as e
 settings=validate(json.loads(sys.argv[1]));base=sys.argv[2];marker=Path(sys.argv[3]);ops=sys.argv[4]
-root=tk.Tk();app=Console(root,settings_path=Path(ops).parent/'absent-settings.json')
+root=tk.Tk();app=Console(root,settings_path=Path(ops).parent/'absent-settings.json',initial_settings=settings)
+root.update()  # cold mapping before unchanged execution observer deadline
 start=time.monotonic()
 def launch():
     if app.settings_busy:
@@ -202,7 +203,7 @@ def watch():
 root.after(20,launch);root.mainloop();sys.exit(app.exit_code)
 '''
     from dataclasses import asdict
-    result = subprocess.run([sys.executable, '-B', '-c', code, json.dumps(asdict(settings)), str(base), str(marker), str(tmp / 'operations')], capture_output=True, text=True, timeout=7)
+    result = subprocess.run([sys.executable, '-B', '-c', code, json.dumps(asdict(settings)), str(base), str(marker), str(tmp / 'operations')], capture_output=True, text=True, timeout=12)
     if result.returncode and 'no display' in result.stderr.lower():
         pytest.skip('Tk display unavailable')
     assert result.returncode == 0, result.stderr
@@ -217,8 +218,8 @@ root.after(20,launch);root.mainloop();sys.exit(app.exit_code)
 import json,sys,tkinter as tk
 from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
-root=tk.Tk();app=Console(root,smoke=True)
 s=validate(json.loads(sys.argv[1]))
+root=tk.Tk();app=Console(root,smoke=True,initial_settings=s)
 def check():
     if app.settings_busy:root.after(20,check);return
     app._apply(s)
@@ -231,7 +232,7 @@ def check():
     app.execution.task('runs',lambda:list_runs(s),verify)
 root.after(20,check);root.mainloop()
 '''
-    subprocess.run([sys.executable, '-B', '-c', reopen, json.dumps(asdict(settings))], check=True, timeout=7)
+    subprocess.run([sys.executable, '-B', '-c', reopen, json.dumps(asdict(settings))], check=True, timeout=12)
     if os.environ.get('ANIMA_CONSOLE_ACCEPTANCE_ROOT'):
         evidence = Path(os.environ['ANIMA_CONSOLE_ACCEPTANCE_ROOT'])
         evidence.mkdir(parents=True, exist_ok=False)

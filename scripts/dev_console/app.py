@@ -20,20 +20,21 @@ FUTURE = {
 }
 LABELS = {
     'repository_path': 'Репозиторий', 'evidence_root': 'Корень Evidence', 'runs_root': 'Каталог запусков',
-    'packages_root': 'Каталог пакетов', 'python_executable': 'Python executable', 'theme': 'Тема',
-    'font_scale': 'Масштаб шрифта (0.75–2.0)', 'log_initial_bytes': 'Initial log bytes (будущее)',
-    'log_limit_bytes': 'Log limit bytes (будущее)', 'page_limit': 'Page limit (будущее)',
+    'packages_root': 'Каталог пакетов', 'python_executable': 'Исполняемый Python', 'theme': 'Тема',
+    'font_scale': 'Масштаб шрифта (0.75–2.0)', 'log_initial_bytes': 'Начальное чтение лога, bytes',
+    'log_limit_bytes': 'Предел просмотра лога, bytes', 'page_limit': 'Записей на странице',
 }
 
 
 class Console:
-    def __init__(self, root, *, smoke=False, settings_path=None):
+    def __init__(self, root, *, smoke=False, settings_path=None, initial_settings=None):
         self.root = root
         self.smoke = smoke
         self.exit_code = 0
         self.closed = False
         self.revision = 0
-        self.settings = config.defaults()
+        self.initial_defaults=initial_settings or config.defaults()
+        self.settings = self.initial_defaults
         self._temporary = tempfile.TemporaryDirectory(prefix='anima-console-smoke-') if smoke else None
         self.settings_path = Path(settings_path or (Path(self._temporary.name) / 'settings.json'
                                                    if smoke else config.config_path()))
@@ -50,21 +51,31 @@ class Console:
             'Tk backend': str(root.tk.call('tk', 'windowingsystem')),
         }
         self.base_fonts = {name: font.nametofont(name).cget('size') for name in font.names()}
+        from .visual import VisualSystem
+        self.visual=VisualSystem(root)
+        self.nav_override=None
+        self.nav_buttons={}
         root.title('ANIMA Development Console')
         width, height = root.winfo_screenwidth(), root.winfo_screenheight()
         usable_w, usable_h = max(640, width - 40), max(480, height - 80)
         root.geometry(f'{min(1440, usable_w)}x{min(900, usable_h)}')
-        root.minsize(min(1024, usable_w), min(680, usable_h))
+        root.minsize(min(760, usable_w), min(540, usable_h))
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
         self.header = tk.StringVar(value='Repository: сведения ещё не получены')
-        ttk.Label(root, textvariable=self.header, wraplength=960, padding=12).grid(row=0, column=0, sticky='ew')
+        top=ttk.Frame(root,padding=8);top.grid(row=0,column=0,sticky='ew')
+        ttk.Button(top,text='☰',width=3,command=self.toggle_navigation).pack(side='left')
+        self.nav_choice=tk.StringVar(value='Обзор')
+        combo=ttk.Combobox(top,textvariable=self.nav_choice,values=SECTIONS,state='readonly',width=12);combo.pack(side='left',padx=6)
+        combo.bind('<<ComboboxSelected>>',lambda event:self.show(self.nav_choice.get()))
+        ttk.Label(top,textvariable=self.header,wraplength=420).pack(side='left',fill='x',expand=True)
         body = ttk.Frame(root, padding=(8, 0))
         body.grid(row=1, column=0, sticky='nsew')
         body.rowconfigure(0, weight=1)
         body.columnconfigure(1, weight=1)
         navigation = ttk.Frame(body, padding=8)
+        self.navigation=navigation
         navigation.grid(row=0, column=0, sticky='ns')
         self.content = ttk.Frame(body, padding=12)
         self.content.grid(row=0, column=1, sticky='nsew')
@@ -72,8 +83,8 @@ class Console:
         self.content.rowconfigure(0, weight=1)
         self.views = {}
         for section in SECTIONS:
-            ttk.Button(navigation, text=section, width=20,
-                       command=lambda name=section: self.show(name)).pack(fill='x', pady=4)
+            button=ttk.Button(navigation,text=section,width=17,command=lambda name=section:self.show(name))
+            button.pack(fill='x',pady=4);self.nav_buttons[section]=button
             view = ttk.Frame(self.content)
             view.grid(row=0, column=0, sticky='nsew')
             self.views[section] = view
@@ -94,6 +105,7 @@ class Console:
         self.status = tk.StringVar(value='IDLE')
         ttk.Label(bottom, textvariable=self.status, wraplength=780).grid(row=0, column=0, sticky='w')
         ttk.Button(bottom, text='Подробности', command=self.show_details).grid(row=0, column=1, padx=4)
+        root.bind('<Configure>',self.resize_event,add='+')
         self.show('Обзор')
         self._populate_settings()
         self._settings_task('load')
@@ -163,7 +175,7 @@ class Console:
             for row,key in enumerate(keys):
                 ttk.Label(group,text=LABELS[key]).grid(row=row,column=0,sticky='w',padx=4,pady=4)
                 variable=tk.StringVar();self.fields[key]=variable
-                widget=(ttk.Combobox(group,textvariable=variable,state='readonly',values=('system',)+tuple(self.style.theme_names()))
+                widget=(ttk.Combobox(group,textvariable=variable,state='readonly',values=('system','light','dark','graphite')+tuple(name for name in self.style.theme_names() if not name.startswith('anima-')))
                         if key=='theme' else ttk.Entry(group,textvariable=variable,width=28))
                 widget.grid(row=row,column=1,sticky='ew',padx=4,pady=4)
                 if key.endswith('_path') or key.endswith('_root') or key=='python_executable':
@@ -197,10 +209,32 @@ class Console:
         manager(self.root).close()
         self.views[name].tkraise()
         self.current_section = name
+        self.nav_choice.set(name)
+        for section,button in self.nav_buttons.items():button.configure(text=('▸ ' if section==name else '')+section,style='NavActive.TButton' if section==name else 'TButton')
         if name == 'История' and hasattr(self, 'browser'):
             self.browser.load_history()
         if name == 'Процессы' and hasattr(self, 'execution'):
             self.execution.refresh()
+
+    def resize_event(self,event):
+        if event.widget!=self.root or getattr(self,'_resize_pending',False):return
+        self._resize_pending=True
+        def apply():
+            self._resize_pending=False
+            if not self.closed:self.adapt()
+        self.root.after(80,apply)
+
+    def toggle_navigation(self):
+        self.nav_override=not self.navigation.winfo_ismapped();self.adapt()
+
+    def adapt(self):
+        layout=(self.root.winfo_width(),self.root.winfo_height(),self.nav_override)
+        if getattr(self,'_last_layout',None)==layout:return
+        self._last_layout=layout
+        visible=self.nav_override if self.nav_override is not None else self.root.winfo_width()>=1050
+        if visible:self.navigation.grid()
+        else:self.navigation.grid_remove()
+        if hasattr(self,'browser'):self.browser.adapt(self.root.winfo_width())
 
     def choose_path(self, key):
         value = (filedialog.askopenfilename(parent=self.root, title='Python executable')
@@ -242,7 +276,7 @@ class Console:
                 except config.SettingsError:
                     if self.settings_path.exists():
                         raise
-                    value = config.defaults()
+                    value = self.initial_defaults
                 return value, None
             backup = config.save(self.settings_path, selected, restore=action == 'restore')
             return selected, backup
@@ -266,11 +300,11 @@ class Console:
         self.execution.reset()
         self.browser.reset()
         theme = settings.theme
-        if theme != 'system' and theme not in self.style.theme_names():
+        if theme not in ('system','light','dark','graphite') and theme not in self.style.theme_names():
             self.error(f'Theme {theme} недоступна; используется system.')
             self.settings_warning.set(f'Theme {theme} недоступна; используется system.')
             theme = 'system'
-        self.style.theme_use(self.system_theme if theme == 'system' else theme)
+        self.visual.apply(theme)
         for name, size in self.base_fonts.items():
             font.nametofont(name).configure(size=round(size * settings.font_scale))
         self.refresh()
@@ -334,6 +368,7 @@ class Console:
         if self.closed:
             return
         for result in self.dispatcher.drain(self.revision):
+            if self.closed:return
             if result.revision != self.revision:
                 continue
             if result.key == 'settings':
@@ -360,7 +395,7 @@ class Console:
                     self.details = f'Оригинальные settings сохранены: {backup}'
             elif result.key == 'overview':
                 self._render_overview(result.value)
-        self.after_id = self.root.after(50, self._pump)
+        if not self.closed:self.after_id = self.root.after(50, self._pump)
 
     def error(self, message, details=None):
         self.status.set(message[:300])

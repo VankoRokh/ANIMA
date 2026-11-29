@@ -18,6 +18,7 @@ class BrowserViews:
         self.filters={key:tk.StringVar() for key in ('id','stage','state','snapshot','from','to')}
         self.mode=tk.StringVar(value='Run ID');self.query=tk.StringVar();self.status_query=tk.StringVar()
         self.modes={'Run ID':'id','Этап':'stage','Snapshot':'snapshot','Статус исполнения':'state','Дата / диапазон':'date','Все отображаемые поля':'any'}
+        self.search_bar=bar
         selector=ttk.Combobox(bar,textvariable=self.mode,values=tuple(self.modes),state='readonly',width=23)
         selector.pack(fill='x')
         self.query_entry=ttk.Entry(bar,textvariable=self.query,width=24);self.query_entry.pack(fill='x',expand=True)
@@ -25,13 +26,16 @@ class BrowserViews:
         def mode_changed(event=None):
             self.query_entry.pack_forget();self.status_entry.pack_forget()
             (self.status_entry if self.modes[self.mode.get()]=='state' else self.query_entry).pack(fill='x',expand=True)
-        selector.bind('<<ComboboxSelected>>',mode_changed)
+        selector.bind('<<ComboboxSelected>>',lambda event:self.adapt(self.app.root.winfo_width()))
+        self.selector=selector
+        self.find=ttk.Button(bar,text='Найти',style='Primary.TButton',command=self.search);self.find.pack(fill='x')
         for widget in (selector,self.query_entry,self.status_entry):widget.bind('<Return>',lambda event:self.search())
-        actions=ttk.Frame(history);actions.pack(fill='x')
-        ttk.Button(actions,text='Найти / обновить',command=self.search).pack(side='left')
+        self.history_page=history
+        actions=ttk.Frame(history);self.search_actions=actions;actions.pack(fill='x')
+        ttk.Button(actions,text='Область индекса',command=lambda:self.app.error('Область индекса',getattr(self,'scope_detail','Индекс ещё не прочитан'))).pack(side='left')
         ttk.Button(actions,text='Сбросить',command=self.clear_filters).pack(side='left')
         advanced=ttk.LabelFrame(history,text='Расширенные фильтры',padding=5)
-        ttk.Button(actions,text='Расширенные фильтры ▾',command=lambda:advanced.pack(fill='x',after=actions) if not advanced.winfo_manager() else advanced.pack_forget()).pack(side='left')
+        ttk.Button(actions,text='Расширенные фильтры ▾',command=lambda:advanced.pack(fill='x',after=bar) if not advanced.winfo_manager() else advanced.pack_forget()).pack(side='left')
         for index,(key,title) in enumerate((('id','Run ID'),('stage','Этап'),('state','Статус'),('snapshot','SHA'),('from','С даты YYYY-MM-DD'),('to','По дату YYYY-MM-DD'))):
             row=index;col=0
             ttk.Label(advanced,text=title).grid(row=row,column=col,sticky='w')
@@ -76,19 +80,64 @@ class BrowserViews:
         ttk.Combobox(controls,textvariable=self.version,values=('1','2'),state='readonly',width=3).pack(side='left')
         self.choice=tk.StringVar();self.combo=ttk.Combobox(controls,textvariable=self.choice,state='readonly',width=18)
         self.combo.pack(side='left',fill='x',expand=True);self.combo.bind('<<ComboboxSelected>>',lambda ev:self.load_report())
+        self.report_buttons=[]
         report_actions=ttk.LabelFrame(report,text='Действия над отчётом');report_actions.pack(fill='x',pady=5)
         for text,op in (('Сформировать','generate'),('Проверить источники','check'),('Восстановить partial…','recover')):
             button=ttk.Button(report_actions,text=text,command=lambda action=op:self.operate(action));button.pack(anchor='w',pady=2)
+            self.report_buttons.append(button)
+            if op=='check':button.configure(style='Primary.TButton')
             if op=='recover':button.state(['disabled'])
-        ttk.Label(report,text='Recovery выбранного partial отключено: A3 не принимает точную target identity. Используйте отдельно утверждённый canonical recovery.',wraplength=500).pack(anchor='w')
+        ttk.Label(report,text='Recovery выбранного partial недоступно: точная цель не гарантируется A3.',wraplength=500).pack(anchor='w')
         ttk.Button(report,text='К первичным результатам',command=self.report_to_process).pack(anchor='w',pady=6)
+        ttk.Button(report,text='Пути / fingerprints / ограничения',command=lambda:app.error('Технические ссылки',str({'directory':self.directory,'report':self.choice.get(),'recovery':'selected target identity unavailable'}))).pack(anchor='w')
         self.identity=tk.StringVar(value='Run не выбран')
         ttk.Label(report,textvariable=self.identity,wraplength=500).pack(anchor='w')
-        notebook=ttk.Notebook(report);notebook.pack(fill='both',expand=True)
+        notebook=ttk.Notebook(report);self.report_notebook=notebook;self.raw_views={}
+        notebook.bind('<<NotebookTabChanged>>',lambda event:self.show_technical())
+        notebook.pack(fill='both',expand=True)
         self.texts={}
         for title in ('Результат','Метрики и диагностика','Markdown','JSON / источники'):
             frame=ttk.Frame(notebook);notebook.add(frame,text=title)
-            self.texts[title]=app.execution.text(frame)
+            if title=='Результат':self.result_frame=frame;self.result_fields={}
+            else:self.texts[title]=app.execution.text(frame)
+
+    def show_technical(self):
+        try:title=self.report_notebook.tab(self.report_notebook.select(),'text')
+        except tk.TclError:return
+        if title in self.raw_views and title in self.texts:self.app.execution.set_text(self.texts[title],self.raw_views[title])
+
+    def clear_result(self):
+        for child in self.result_frame.winfo_children():
+            child.destroy()
+        ttk.Label(self.result_frame,text='Выберите испытание и конкретную версию отчёта.').pack(anchor='w',padx=10,pady=10)
+
+    def render_result(self,obj,verification):
+        from .visual import report_fields
+        for child in self.result_frame.winfo_children():
+            child.destroy()
+        self.result_fields=report_fields(obj,verification)
+        columns=4 if self.app.root.winfo_width()>=1200 else 2 if self.app.root.winfo_width()>=1050 else 1
+        for index,(label,value) in enumerate(self.result_fields.items()):
+            group=ttk.LabelFrame(self.result_frame,text=label,padding=10,style='Card.TLabelframe')
+            group.grid(row=index//columns,column=index%columns,sticky='nsew',padx=5,pady=5)
+            ttk.Label(group,text=value,wraplength=250 if columns==4 else 440,style='Metric.TLabel' if label in ('passed','failed','errors','skipped') else 'Card.TLabel').pack(anchor='w',fill='x')
+        for column in range(columns):self.result_frame.columnconfigure(column,weight=1)
+
+    def adapt(self,width):
+        key=(width>=1200,width>=1050,self.mode.get(),self.app.root.winfo_height())
+        if getattr(self,'_layout_key',None)==key:return
+        self._layout_key=key
+        self.search_actions.pack_forget()
+        self.search_actions.pack(in_=self.search_bar,side='left') if width>=1050 else self.search_actions.pack(in_=self.history_page,after=self.search_bar,fill='x')
+        for widget in (self.selector,self.query_entry,self.status_entry,self.find):widget.pack_forget()
+        query=self.status_entry if self.modes[self.mode.get()]=='state' else self.query_entry
+        for widget in (self.selector,query,self.find):widget.pack(side='left' if width>=1050 else 'top',fill='x',expand=widget==query,before=self.search_actions if width>=1050 else None)
+        self.table.configure(height=max(4,min(18,(self.app.root.winfo_height()-400)//30)))
+        for button in self.report_buttons:
+            button.pack_forget();button.pack(side='left' if width>=1050 else 'top',anchor='w',padx=3,pady=2)
+        columns=4 if width>=1200 else 2 if width>=1050 else 1
+        if getattr(self,'result_columns',None)!=columns and self.current:
+            self.result_columns=columns;self.render_result(self.current['receipt'],self.current['verification'])
 
     @staticmethod
     def scroll_page(parent):
@@ -118,6 +167,7 @@ class BrowserViews:
 
     def reset(self):
         self.generation+=1;self.report_generation+=1;self.callbacks.clear();self.directory=None;self.current=None;self.rows=[]
+        self.clear_result()
         self.table.delete(*self.table.get_children());self.identity.set('Settings изменились; выберите run заново')
         for text in self.texts.values():self.app.execution.set_text(text,'Сведения не загружены')
 
@@ -137,7 +187,8 @@ class BrowserViews:
             self.previous.state(['!disabled'] if page>0 else ['disabled']);self.next.state(['!disabled'] if value['more'] else ['disabled']);self.page_label.set('Страница '+str(page+1))
             self.rows=value['rows'];self.table.delete(*self.table.get_children())
             for i,row in enumerate(self.rows):self.table.insert('','end',iid=str(i),values=(row['run_id'],row['stage'],row['status'],row['kind'],row['utc']))
-            self.scope.set(f"Индекс: {value['indexed']}; частичный: {value['partial']}; совпадений: {value['matched']}; страница {page+1}; ещё: {value['more']}. "+value['scope'])
+            self.scope_detail=value['scope']
+            self.scope.set(f"Найдено: {value['matched']} · В индексе: {value['indexed']} · Область: {'частичная' if value['partial'] else 'все доступные записи'}")
         self.task('history',lambda:api.history(settings,filters,page),display,self.token())
 
     def select_history(self,event=None):
@@ -160,7 +211,8 @@ class BrowserViews:
 
     def open_report(self,directory):
         self.report_generation+=1;self.directory=directory;self.current=None;self.choice.set('');self.choices=[]
-        self.identity.set('Run: '+directory+' — отчёт не проверен')
+        self.clear_result()
+        self.identity.set('Отчёт загружается; проверка источников не выполнена')
         for text in self.texts.values():self.app.execution.set_text(text,'Загрузка / исходы неизвестны')
         self.app.show('Отчёты');settings=self.app.settings
         def loaded(value):
@@ -171,12 +223,13 @@ class BrowserViews:
 
     def load_report(self):
         self.report_generation+=1;self.current=None
+        self.clear_result()
         for widget in self.texts.values():self.app.execution.set_text(widget,'Загрузка выбранного отчёта; прежние данные скрыты')
         relative=self.choice.get();settings=self.app.settings;directory=self.directory
         if not relative:return
         selected=next(item for item in self.choices if item['relative']==relative)
         self.version.set(selected['version'])
-        self.identity.set('Run: '+str(directory)+'\nReport: '+relative+'; COMPLETE: '+str(selected['complete'])+'; source check: NOT_CHECKED')
+        self.identity.set('Испытание: '+__import__('pathlib').Path(directory).name+' · normalization '+selected['version']+' · COMPLETE '+str(selected['complete']))
         def display(value):
             self.current=value;obj=value['receipt'];execution=obj.get('execution',{});validation=obj.get('validation',{})
             summary=f"Run: {obj.get('run',{}).get('run_id','UNKNOWN')}\\nExecution: {execution.get('status','UNKNOWN')}\\nValidation: {validation.get('status','UNKNOWN')}\\nNormalization: {obj.get('normalization',{})}\\nAdoption: {obj.get('adoption_decision')}\\nIndependent audit: {obj.get('independent_audit_verdict')}\\n{value['verification']}"
@@ -188,11 +241,12 @@ class BrowserViews:
                 metrics=normalized.get('counts')
                 summary += ('\nТесты: '+', '.join(str(k)+'='+str(v) for k,v in metrics.items())) if isinstance(metrics,dict) else '\nЧисло тестов: неизвестно / неприменимо'
             summary += '\nDuration: '+str(execution.get('duration','UNKNOWN'))
-            self.app.execution.set_text(self.texts['Результат'],summary.replace('\\n','\n'))
+            self.render_result(obj,value['verification'])
             metrics={key:obj.get(key,'UNKNOWN: absent') for key in ('counts','execution_snapshot','steps','missing','unknown','unsupported','validation')}
-            self.app.execution.set_text(self.texts['Метрики и диагностика'],report_details(obj))
-            self.app.execution.set_text(self.texts['Markdown'],value['markdown']+('\n[УСЕЧЕНО]' if value['truncated'] else ''))
-            self.app.execution.set_text(self.texts['JSON / источники'],json.dumps(obj,ensure_ascii=False,indent=2))
+            self.raw_views['Метрики и диагностика']=report_details(obj)
+            self.raw_views['Markdown']=value['markdown']+('\n[УСЕЧЕНО]' if value['truncated'] else '')
+            self.raw_views['JSON / источники']=json.dumps(obj,ensure_ascii=False,indent=2)
+            self.show_technical()
         self.task('report-view',lambda:api.report_view(settings,directory,relative),display,self.token())
 
     def operate(self,operation):
@@ -205,10 +259,8 @@ class BrowserViews:
             self.identity.set('Испытание: '+directory+'\nПроверка источников: '+value['source_check']+'\nValidation: '+str(value['validation'].get('status','UNKNOWN'))+'; execution: '+value['execution'])
             self.app.error('A3 '+operation+' выполнен; validation/criterion отдельно',json.dumps(value,ensure_ascii=False,indent=2))
             if operation=='check' and self.current:
-                widget=self.texts['Результат']
-                text=widget.get('1.0','end').replace(self.current['verification'],value['source_check']+'; validation='+str(value['validation']))
-                self.app.execution.set_text(widget,text)
                 self.current['verification']=value['source_check']+'; validation='+str(value['validation'])
+                self.render_result(self.current['receipt'],value['source_check'])
             if operation!='check':self.open_report(directory)
         self.task('report-'+operation,lambda:api.report_operation(settings,directory,operation,version,relative),done,self.token())
 

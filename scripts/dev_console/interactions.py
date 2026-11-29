@@ -6,7 +6,7 @@ import tkinter as tk
 class PopupManager:
     """Один local grab только на время открытого меню, без topmost окон."""
     def __init__(self, root):
-        self.root=root;self.active=None
+        self.root=root;self.active=None;self.previous_grab=None
         root.bind_all('<Escape>',lambda event:self.close(),add='+')
         root.bind_all('<ButtonPress>',self.outside,add='+')
         root.bind_all('<FocusOut>',lambda event:root.after_idle(self.check_focus),add='+')
@@ -14,8 +14,13 @@ class PopupManager:
 
     def close(self):
         menu=self.active;self.active=None
+        previous=self.previous_grab;self.previous_grab=None
         if menu:
-            try:menu.grab_release();menu.unpost();menu.destroy()
+            try:menu.grab_release();menu.unpost();self.root.after_idle(menu.destroy)
+            except tk.TclError:pass
+        if previous:
+            try:
+                if previous.winfo_exists():previous.grab_set()
             except tk.TclError:pass
 
     def outside(self,event):
@@ -29,7 +34,7 @@ class PopupManager:
             except tk.TclError:self.close()
 
     def show(self, menu, x, y, owner):
-        self.close();self.active=menu
+        self.close();self.previous_grab=self.root.grab_current();self.active=menu
         for index in range((menu.index('end') or 0)+1):
             if menu.type(index)=='command':
                 command=menu.entrycget(index,'command')
@@ -37,6 +42,7 @@ class PopupManager:
         owner.bind('<Destroy>',lambda event:self.close() if self.active==menu else None,add='+')
         menu.post(x,y);menu.grab_set();menu.focus_set()
         menu.bind('<Unmap>',lambda event:self.close() if self.active==menu else None)
+        menu.bind('<FocusOut>',lambda event:self.close() if self.active==menu else None)
 
     def invoke(self,command):
         # Tcl command остаётся зарегистрированным до завершения callback.
