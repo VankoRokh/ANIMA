@@ -195,3 +195,13 @@ def test_two_execution_snapshots(setup,settings,spec):
     item=a.prepare(settings,value);result=a.build(settings,a.confirm(settings,item,0),0)
     verification=a.verify(settings,result['zip'],allowed_runs=[str(first),str(second)],record=False)['result']
     assert all(row['primary_sources']=='MATCHED' for row in verification['report_source_checks'])
+
+
+def test_desktop_open_captures_exact_selection(monkeypatch):
+    from unittest.mock import Mock
+    from scripts.dev_console.audit_views import AuditViews
+    view=AuditViews.__new__(AuditViews);view.selected={'directory':'A'};view.task=Mock()
+    opener=Mock();monkeypatch.setattr(a,'open_directory',opener)
+    view.open_folder();view.selected={'directory':'B'}
+    view.task.call_args.args[1]()
+    opener.assert_called_once_with('A')

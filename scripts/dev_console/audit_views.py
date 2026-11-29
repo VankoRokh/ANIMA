@@ -241,6 +241,8 @@ class AuditViews:
         elif key=='sha256' and self.selected and self.selected.get('zip_sha256'):self.copy(self.selected['zip_sha256'])
         else:self.app.error('Значение ещё не установлено; выполните build/verify')
     def open_folder(self):
-        if self.selected:self.task('desktop-open',lambda:api.open_directory(self.selected['directory']),lambda value:None)
+        if self.selected:
+            directory=self.selected['directory']
+            self.task('desktop-open',lambda:api.open_directory(directory),lambda value:None)
     def details(self):
         if self.selected:self.app.error('Immutable package plan',json.dumps(self.selected,ensure_ascii=False,indent=2))
