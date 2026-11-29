@@ -14,7 +14,7 @@
 | Какие гипотезы проверялись? | [`RESEARCH/`](RESEARCH/README.md) | Доказательства, отрицательные выводы, отдельно от интеграции |
 | Где первичные результаты? | [`TESTING/Results/`](TESTING/Results/README.md) и исходные experiment reports | Дата, commit, окружение, метод, результат и ограничение |
 | Почему выбран механизм? | [`DECISIONS/`](DECISIONS/README.md) | ADR и ссылки на альтернативы |
-| Как организована разработка и Evidence? | [Регламент разработки](development.md) | Цикл работ, роли, CLI A2/A3 и будущие контракты инфраструктуры A4–A6; краткие правила — корневой `AGENTS.md` |
+| Как организована разработка и Evidence? | [Регламент разработки](development.md) | Цикл работ, роли, CLI A2–A4 и будущие контракты инфраструктуры A5/A6; краткие правила — корневой `AGENTS.md` |
 | Как запускать и проверять? | [`operations.md`](operations.md), [`verification.md`](verification.md) | Проверяемые команды, safe backup и критерии gate |
 | Что больше не актуально? | [`ARCHIVE/`](ARCHIVE/README.md), compatibility pages | Сохранять маршрут к прежнему контексту |
 

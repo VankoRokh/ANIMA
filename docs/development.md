@@ -12,9 +12,9 @@
 
 A1 принят; A2 реализует локальное исполнение через `python3 -m scripts.dev_runner`
 на Python standard library для Linux. Фактический интерфейс описан в разделе A2
-ниже. A3 реализует локальную детерминированную техническую отчётность. A4 (Audit
-Package Builder), A5 (Infrastructure Acceptance) и A6 (Development Console)
-остаются будущими этапами, **не реализованы/не приняты**.
+ниже. A3 реализует локальную детерминированную техническую отчётность.
+A4 реализует локальный Audit Package Builder. A5 (Infrastructure Acceptance)
+и A6 (Development Console) остаются будущими этапами, **не реализованы/не приняты**.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
 релиза вне scope; независимый аудит не выполняется.
@@ -520,7 +520,7 @@ runner flock. Reporter отдельно получает тот же lock. Ош�
 автоматического resume/retry, не исправляет противоречия lifecycle и не выполняет
 внешнюю публикацию. Структурированная аналитическая интерпретация остаётся отдельно.
 
-## A4 — контракт будущего Audit Package Builder
+## A4 — локальный Audit Package Builder
 
 Воспроизводимая локальная сборка использует результаты A0 после точной привязки
 и структуру R9.5 из preparation commit `6f66c641d7ea8e2d48557943593d44f175c0e1a6`:
@@ -570,6 +570,167 @@ completeness failure. Итоги четырёх проверок сохраня�
 требует проверки допустимости. Техническое задание аудитору и независимый verdict
 не входят в ответственность Package Builder.
 
+### Реализованный CLI A4
+
+Реализация: [scripts/dev_package.py](../scripts/dev_package.py), tests:
+[tests/test_dev_package.py](../tests/test_dev_package.py). Python standard library,
+без сетевых сервисов и новых обязательных dependencies. Используются принципы
+потоковой SHA-256 проверки R9.5, структура snapshot/manifest/index/missing/checksums
+и существующая проверка A3. Исторический R9.5 verifier сохраняется без изменений;
+его listed-file integrity не подменяет новые проверки комплектности.
+
+```bash
+cd /home/vanko/Projects/ANIMA
+python3 -B -m scripts.dev_package prepare --spec /absolute/selection.json
+python3 -B -m scripts.dev_package build /absolute/prepared-package
+python3 -B -m scripts.dev_package verify /absolute/prepared-package/documentary
+python3 -B -m scripts.dev_package verify /absolute/prepared-package/package.zip
+```
+
+`prepare --spec FILE [--root PATH]` регистрирует план в новом эксклюзивном каталоге
+`ROOT/package_id/`. Default root — `~/ANIMA-Evidence/packages/`, переопределяемый.
+Запрещены Git checkouts, symlink destinations, исторические каталоги внутри
+`~/ANIMA-Evidence/` вне `packages/` и непустой незарегистрированный package root.
+Маркер корня — `.anima-package-root`. Другие локальные roots выбирает владелец,
+они не должны находиться в исторических хранилищах. Идентичность существующего
+пакета не переиспользуется для другого плана; исходные bytes `plan.json` и
+`plan.sha256` не меняются при build. Никакая область независимого аудита не
+выбирается автоматически.
+
+`build DIRECTORY` проверяет checksum и версию плана, pinned packaging tool bytes,
+Python version, выбранные источники и связь A3 с доступными primary records;
+затем создаёт `documentary/`, `package.zip`, `BUILD_COMPLETE.json`. Повторная
+сборка того же плана сравнивает все directory/ZIP bytes, а не заменяет их.
+Изменившийся source, tool или source relationship требует нового плана и ID.
+Незавершённый `documentary/` или ZIP сохраняется; продолжение поверх него
+запрещено. При ошибке записи после начала сборки создаётся `BUILD_ERROR.json`,
+если запись доступна. SIGKILL/power loss не обещают немедленный error record;
+отсутствие completion означает partial package. Build сериализуется flock.
+
+`verify TARGET` принимает именно `documentary/` либо ZIP; ZIP проверяется без
+распаковки и независимо от исходного каталога. Exit 0 — только
+`TECHNICAL_CHECKS_ONLY`, **не PASS аудита или authenticity**. Exit 3 —
+`INCOMPLETE_OR_INCONSISTENT` с раздельными findings; exit 2 — отказ CLI.
+Обычная проверка не читает external paths из manifest. Для явно разрешённых
+локальных оригиналов и первичных A2 runs:
+
+```bash
+python3 -B -m scripts.dev_package verify /absolute/package.zip \
+  --allow-source /absolute/selected-original.zip \
+  --allow-run /absolute/selected-run
+```
+
+Флаги повторяемые; `--allow-source` разрешает только точный canonical file path,
+не всё дерево. `--allow-run` разрешает проверку только выбранного A2 run через
+существующий `dev_report.generate(check=True)`; pytest не повторяется. Без этих
+флагов external integrity и первичная связь A3 — UNVERIFIED. Это отличается от
+MATCHED checksum производных A3 files по COMPLETE. Локальная доступность не
+означает доступ аудитора.
+
+### Package plan и Evidence Registry v1
+
+Спецификация выбора для prepare содержит поля ниже, `reports=[]` и дополнительный
+`report_selections`: массив `{id, directory, run_directory}`. Directory указывает
+на конкретный готовый A3 report, run_directory — на первичный run или null.
+Prepare добавляет pinned receipt/Markdown/COMPLETE/исходный run plan в materials,
+фиксирует execution snapshot и результат проверки доступных локальных sources.
+Неизвестные/отсутствующие оригиналы не реконструируются. Исторические manifests
+и receipts регистрируются обычными materials без преобразования содержимого.
+
+Сохранённая схема `anima.dev-package-plan/1`:
+
+| Поле | Контракт |
+| --- | --- |
+| `schema`, `package_id` | Версия и уникальный ID по правилам ASCII IDs A2 |
+| `purpose`, `scope`, `reproduction` | Явные непустые инструкции владельца; отсутствие научного reproduction workflow указывается текстом, команды не угадываются |
+| `snapshots` | `candidate` — полный SHA; отдельные списки `implementation`, `execution`, `historical`, `preparation` |
+| `required_roles` | Непустой список уникальных обязательных ролей; комплектность проверяется по ним |
+| `materials` | Записи выбранных оригиналов со stable IDs, bytes/hashes, режимом и access policy |
+| `reports` | Подготовленные A3 descriptors: run ID, selected report/run locators, IDs четырёх материалов, execution snapshot, source manifest hash и source check at prepare |
+| `confidentiality` | Только `LOCAL_ONLY`; передачи и публикации нет |
+| `tool` | Версия `anima.dev-package/1`, SHA-256 исходника упаковщика, Python version, ZIP profile `STORED-1980-0600-v1` |
+
+Snapshot lists не отождествляются друг с другом. SHA материала должен быть явно
+зарегистрирован в соответствующем наборе; неизвестные bindings сохраняются пустым
+списком с ограничением UNKNOWN. Наличие historical result не доказывает его
+применимость к candidate. Snapshot подготовки не подменяет execution SHA.
+Версии A3 reporter schema/normalization сохраняются в registry producer metadata.
+
+Evidence Registry `anima.evidence-registry/1` содержит `package_id`, `materials`
+и report bindings. Материал содержит:
+`id`, `original_name`, `role`, `format`, `format_version`, `producer`, `stage`,
+`run_id`, `snapshots`, `bytes`, `sha256`, `dependencies`, `mode`, `required`,
+`source`, `access`, `confidentiality`, `limitations`, `observed` и `destination`.
+Stage/run/version допускают null. Dependencies должны существовать и не иметь
+циклов; duplicate IDs отвергаются. Expected bytes/SHA-256 обязательны для
+EMBEDDED/EXTERNAL, для MISSING допускаются неизвестные значения.
+
+- EMBEDDED: точные исходные bytes в `materials/ID`, original name отдельно.
+- EXTERNAL: locator и ожидаемые bytes/hash, без копирования тела. Observation
+  at prepare не выдаётся за современную проверку или доступность аудитору.
+- MISSING: явная отсутствующая роль/оригинал, без восстановления по пересказу.
+
+`observed` — MATCHED, UNAVAILABLE либо MISSING при prepare. Это зафиксированное
+наблюдение, а не результат будущей проверки на другой машине. Required EXTERNAL
+без явного текущего разрешения/проверки исключает положительный технический итог.
+Required roles могут включать создаваемые documentary roles (readme, package-plan,
+snapshot-bindings, evidence-manifest, evidence-index, missing-materials, checksums,
+reproduction-instructions) и роли выбранных оригиналов, например validation-receipt,
+technical-report, previous-independent-report и reproduction-script.
+
+### Формат и воспроизводимость
+
+Documentary directory и ZIP содержат одинаковые regular files:
+`README.md`, `PACKAGE_PLAN.json`, `SNAPSHOT_BINDINGS.json`,
+`EVIDENCE_MANIFEST.json`, `EVIDENCE_INDEX.md`, `REPRODUCTION.md`,
+`MISSING_MATERIALS.md`, `PUBLIC_METADATA.json`, `PACKAGE_LISTING.json`,
+`SHA256SUMS`, `COMPLETE.json`, а также явно выбранные `materials/ID`.
+Исходный package plan включается exact-byte. Listing содержит bytes/hash всех
+документов кроме себя/checksums/completion. SHA256SUMS включает listing и остальные
+документы, кроме себя/COMPLETE; COMPLETE связывает весь состав кроме самого себя.
+Таким образом checksum self-reference исключён явным контрактом, не пропуском.
+
+Сортировка paths лексикографическая, JSON — UTF-8/LF/sorted keys/indent 2 без
+NaN; текущее время в canonical payload отсутствует. ZIP использует STORED
+(без zlib), timestamp 1980-01-01 00:00:00, Unix regular mode 0600, create_system=3,
+без ZIP64. Совпадающие plan/input/tool bytes при зафиксированном Python дают
+совпадающие manifest/index/listing/checksums/ZIP. Перенос на другую версию Python
+требует нового плана; cross-version воспроизводимость v1 не заявляется.
+Локальные paths в неизменяемом плане сохраняются, автоматической relocation нет.
+
+Embedded file ограничен 32 MiB, общий documentary объём — 64 MiB, максимум
+1000 members. ZIP и directory проверяются с этими пределами; архив не извлекается.
+Крупные external originals хешируются потоково только после явного разрешения,
+с пределом 1 GiB; выше — unsupported/unverified. Полное Evidence root не обходится.
+Воспроизводимость предполагает неизменные источники; инструмент доверенный,
+не sandbox против атакующих локальных writers или всех filesystem races.
+
+### Раздельная верификация и confidentiality
+
+Verifier возвращает schema `anima.package-verification/1`:
+Integrity, Completeness, Provenance, отдельный Authenticity и external/source
+checks. Internal integrity directory/ZIP представляется отдельно от external
+availability/integrity. Проверяются exact listing, обязательные роли/материалы,
+непустые checksums, bytes/hash, IDs, дубли ZIP members, несовместимые snapshot
+bindings, missing/unlisted files (включая relisted extras), unsafe paths, symlinks,
+partial packages и A3 completion/source bindings. Хеши не являются независимым
+trust anchor: согласованная подмена всего unsigned пакета не доказывается ими.
+Authenticity всегда UNVERIFIED; independent audit verdict не вычисляется.
+
+Готовый диагностический/отрицательный A3 report включается без исправления его
+статусов. Partial report без COMPLETE не считается готовым. Проверка производных
+A3 files, связь с первичными records, отсутствие sources и mismatch с выбранным
+отчётом — отдельные факты. Без доступа к primary records provenance PARTIAL;
+ни candidate, ни текущий HEAD не подставляются вместо execution snapshot.
+
+`PUBLIC_METADATA.json` — локальная ограниченная проекция: только фиксированная
+schema, hash package plan, численность EMBEDDED/EXTERNAL/MISSING,
+`publication_authorized=false`, `contextual_privacy_review=NOT_PERFORMED`.
+Нет original names, user IDs, абсолютных paths, host/boot/machine, raw prompts,
+evaluator labels или тел receipt/report. Это allowlist, не regex privacy scan и
+не разрешение публикации. Все полные documentary материалы остаются LOCAL_ONLY.
+Передача владельцем аудитору, private repo и GitHub Release assets не автоматизируются.
+
 ## Исторические Evidence и итоговый отчёт R9.5
 
 Исторические Evidence неизменяемы. Новый запуск проверяет новые материалы и
@@ -602,7 +763,7 @@ receipts не перемещаются и не переписываются.
 
 A5 проверяет реализованные A2–A4 на отдельном малом корпусе. Для каждого случая
 нужны план, ожидаемое поведение, process/criterion outcomes, partial logs, artifacts
-и проверка связей. На A3 полная приёмка A5 **NOT_RUN**; self-tests A2/A3 не заменяют A5, A4 не реализован.
+и проверка связей. На A4 полная приёмка A5 **NOT_RUN**; self-tests A2–A4 не заменяют A5.
 
 | Случай | Ожидаемая проверка |
 | --- | --- |
@@ -641,6 +802,6 @@ R9.5, изменение runtime или внешнюю публикацию.
 
 Согласованная граница: локальный графический интерфейс поверх принятых A2–A4.
 GUI и CLI используют общие механизмы; закрытие GUI не должно останавливать
-самостоятельное испытание. GUI не является частью runtime ANIMA. На A3 GUI
-не реализуется, графические зависимости не добавляются. Реализация A4, приёмка
-A5 и Development Console A6 требуют собственных согласованных задач.
+самостоятельное испытание. GUI не является частью runtime ANIMA. На A3/A4 GUI
+не реализуется, графические зависимости не добавляются. Приёмка A5 и
+Development Console A6 требуют собственных согласованных задач.
