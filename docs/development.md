@@ -15,7 +15,7 @@ A1 принят; A2 реализует локальное исполнение �
 ниже. A3 реализует локальную детерминированную техническую отчётность.
 A4 реализует локальный Audit Package Builder. A5 принят владельцем в проверенной области — [A5.3](TESTING/Infrastructure_A5_3.md).
 A6.0 фиксирует проект Development Console; A6.1 реализует базовую оболочку.
-A6.2 реализует Execution Management; A6.3 реализует History/Reports и UX refinement; A6.4–A6.5 **не реализованы**.
+A6.2 реализует Execution Management; A6.3 реализует History/Reports и UX refinement; A6.4 реализует Audit Management; A6.5 **не реализован**.
 A6.1 принят владельцем в проверенной области; оставшиеся ручные проверки — A6.5.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
@@ -880,7 +880,7 @@ R9.5, изменение runtime или внешнюю публикацию.
 ### Статус, среда и технология
 
 A6.0 — принятая спецификация. A6.1 реализует Application Shell, описанную ниже;
-A6.2 реализован в границах ниже; A6.3 реализован в границах ниже; A6.4–A6.5 не начаты. Архитектура полного приложения ниже задаёт будущие границы,
+A6.2 реализован в границах ниже; A6.3 реализован в границах ниже; A6.4 реализован в области ниже; A6.5 не начат. Архитектура полного приложения ниже задаёт будущие границы,
 а не объявляет все его функции реализованными.
 GUI — локальная необязательная оболочка над принятыми A2–A4, вне runtime ANIMA.
 Выбран Tkinter + ttk без сторонних обязательных пакетов. Проверка 29 ноября 2026:
@@ -1753,3 +1753,118 @@ Owner checklist: обычный right click → отпустить → движ�
 смена раздела, Alt-Tab, повторное открытие, меню внутри modal dialog; проверить
 правильный Run ID/readonly и отсутствие оставшегося grab. Консолидированный запуск
 не повторяет исторические owner runs, использует synthetic fixtures.
+
+
+### A6.3-R2.1 — scoped acceptance владельцем
+
+Owner workflow `r2-1-consolidated-2859973-4290a7/` проверен read-only:
+execution-snapshot.txt и immutable headless plan/receipt связывают его с
+`285997315d29a0ddd80545a911a1f1c8777ce445`, tree
+`01a66b0b07663a403d3c913afae697c06f63551e`. Headless execution COMPLETED:
+planned/attempted/completed steps 1/1/1, JUnit total=36, passed=36,
+failed/errors/skipped=0; automatic A3 normalization 2 receipt присутствует,
+A3 --check PASS, исходные bytes до/после совпали.
+
+GUI: console 59 passed / 1 skipped / 34,16 s, exit code 0; JUnit 60 tests,
+0 failures/errors, 1 skipped, duration 33,994 s (JUnit timing отличается от console).
+Все 16 theme-size fixtures перечислены в JUnit, каждая реализует .75/1/2:
+4 themes × 4 sizes × 3 scales = 48 выполненных cases, не 48 отдельных JUnit rows.
+SKIPPED — `test_popup_foreign_desktop_focus`, причина: WM не позволил подтвердить
+synthetic foreign focus. Автоматический SKIPPED остаётся SKIPPED; реальный Alt-Tab
+и все десять menu scenarios отдельно подтверждены владельцем как 10/10 PASS.
+
+**R2.1 ACCEPTED_SCOPED владельцем** в перечисленной области. Это не A6.5 acceptance,
+не независимый аудит. Исторические timeout FAIL сохранены, UNKNOWN cause не
+реконструируется по успешному rerun. Ранее подготовленная consolidated NOT_RUN
+запись остаётся историей подготовки, эта запись отдельно регистрирует исполнение.
+Существенного нового блокера перед A6.4 не выявлено. Оригинальные workflow/runs
+не изменялись, pytest повторно не запускался.
+
+### A6.4 — Audit Management
+
+Entry point прежний: `.venv/bin/python -B -m scripts.dev_console`. Визуальная
+система R2 не меняется. `packaging.py` — тонкий adapter к dev_package; `audit_views.py`
+— три области «Пакеты», «Создание пакета», «Проверка». Tk только в main thread,
+prepare/build/hash/verify/index в прежнем bounded dispatcher. A2–A4 schema и
+semantics не изменены; никаких новых adapters/evaluators/report generators.
+
+**Пакеты:** одна страница прямых directories packages root, page_limit и Next/Previous,
+без recursive Evidence scan и без глобальной хронологии. Source of truth — A4
+plan/checksum/ID/schema, BUILD_COMPLETE и реальные файлы. PREPARED,
+COMPLETE_RECORDED_UNVERIFIED, PARTIAL, MALFORMED/UNSUPPORTED различаются; ZIP presence
+не доказывает integrity. Selected summary показывает purpose/candidate/ZIP bytes,
+EMBEDDED/EXTERNAL/MISSING counts и последнюю local verification observation,
+явно historical, не текущий re-check. Copy path/hash и xdg-open выбранного local
+folder — без shell/remote URL. Actual ZIP hash читается потоково, без утверждения
+Authenticity. Полный plan/paths/diagnostics доступны отдельно.
+
+**Создание:** scope fields (ID/purpose/scope/candidate и additional implementation/
+historical/preparation SHA), явные required roles и reproduction instructions.
+Candidate никогда не выводится из current HEAD автоматически. Материалы выбираются
+через file dialog/явный path; roles, format/producer, mode, required, dependencies,
+snapshot bindings и limitations заданы owner. Полная A4 metadata доступна в JSON
+draft через «Применить JSON draft» (format_version/stage/run_id и прочие existing
+schema fields). Missing оригиналы не реконструируются. Imported spec сначала только
+читается/показывается: внешние paths не читаются до явного prepare confirmation,
+где перечислены material/report/run sources. Draft — не immutable plan.
+
+Run/report selection использует existing bounded A3 catalogue; конкретная версия
+выбирается явно, auto-latest нет. Reports → «Выбранный report в пакет» добавляет
+только точный selected report. History → draft сначала открывает report explorer
+для точного выбора версии. A4 report_bytes/add_report сохраняют COMPLETE/source
+manifest/original plan/execution snapshot bindings; фактический execution SHA
+регистрируется отдельно от candidate. Diagnostic/negative outcomes не фильтруются.
+После изменения scope/materials/JSON/selection/settings прежнее confirmation
+недействительно. Backend prepare создаёт новый exclusive immutable plan; открытие
+registered plan ничего не строит. Build требует отдельного confirmation checksum,
+directory/scope/settings revision и повторного adapter/backend validation.
+Идемпотентная проверка одинакового build разрешена A4, иные bytes не перезаписываются.
+
+**Проверка:** выбранный documentary directory либо ZIP через existing A4 verify.
+Отдельно Integrity/Completeness/Provenance/Authenticity, internal integrity, external
+checks, report primary/derived checks, findings и overall. Никакого общего зелёного
+PASS, принятия испытаний или audit verdict. Authenticity UNVERIFIED явно означает
+отсутствие независимого подтверждения. Допуск external file/run — только явными
+file/directory selections; перед verify показывается exact target/allowlists,
+никаких разрешений по принадлежности ANIMA-Evidence и relocation. Смена target/
+permissions/settings инвалидирует asynchronous callbacks. Undeclared external
+sources остаются UNVERIFIED/PARTIAL по A4, untrusted manifest не расширяет доступ.
+Selected spec/material preparation и explicit source verification имеют разные
+области чтения; source validation повторно не реализуется в GUI.
+
+Verification observation пишется отдельно под XDG_STATE_HOME либо ~/.local/state/
+anima-development-console/package-verification/<target-key>/<uuid>.json, вне
+primary run/package directories. Старый observation не выдаётся за current check;
+UTC/target/allowlists/limitations сохранены. При ошибочном XDG path внутри checkout/
+Evidence результат остаётся доступен, запись отклоняется. JSON views ограничены
+1 MiB; package member/ZIP/source limits остаются A4. Публикации/передачи нет,
+локальная сборка не разрешает распространение.
+
+**Операции/закрытие:** mutating Audit operation блокирует повторные package actions
+и settings changes, не Tk event loop. GUI success — operation, не test PASS.
+Закрытие во время prepare/build/verify требует явного подтверждения риска partial;
+не гарантируется detached packaging. Daemon worker может быть прерван завершением
+GUI process, A4 completion contract определяет actual state при reopen. Нет сигналов
+по PID, retry/resume/очистки partial. После reopening index восстанавливается из
+persistent records; требуется explicit verify. Промежуточный package не готовый ZIP.
+
+Tests: synthetic `test_dev_console_packaging.py` проверяет adapter boundaries,
+immutable plan, exact A3 normalization 1/2 selection, несколько snapshots,
+EMBEDDED/EXTERNAL/MISSING, negative/incomplete checks, explicit allowlists,
+corrupt/partial/overwrite, stale callbacks, unchanged primary bytes и настоящий GUI
+end-to-end + второй GUI process. Короткая A4/A6/docs regression — 100 PASS / 19,23 s;
+отдельный Audit layout probe: light/dark/graphite × 760×540/900×900/1440×900 PASS.
+Automatic smoke/построение не являются owner visual acceptance/A6.5.
+
+Demonstration package под новым ~/ANIMA-Evidence/packages/ создаётся после commit,
+из уже выполненного owner headless run без повторного pytest. Candidate/execution
+сохраняют 2859973; GUI implementation/preparation имеют собственный SHA. Пакет
+демонстрационный, не полный независимый audit ANIMA. Пути/ZIP hash/точные dimensions
+и screenshots выдаются владельцу отдельно; локальные Evidence не публикуются в Git.
+
+Owner checklist A6.4 NOT_RUN: открыть пакет → проверить purpose/candidate/counts;
+выбрать конкретный run/report → draft scope/roles/materials → prepare plan → inspect
+checksum → подтвердить build; проверить ZIP без allow и затем с одним явным allow-run/
+allow-source; различить четыре dimensions и UNVERIFIED authenticity; copy ZIP/hash,
+reopen и убедиться, что stored verification помечен historical. Проверить compact
+scroll/navigation/context menu. Никакой автоматической публикации. A6.5 не начат.

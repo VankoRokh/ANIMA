@@ -99,6 +99,8 @@ class Console:
         self.execution = ExecutionViews(self)
         from .browser_views import BrowserViews
         self.browser = BrowserViews(self)
+        from .audit_views import AuditViews
+        self.audit=AuditViews(self)
         from .interactions import install
         install(root)
         bottom = ttk.Frame(root, padding=8)
@@ -213,6 +215,7 @@ class Console:
         self.current_section = name
         self.nav_choice.set(name)
         for section,button in self.nav_buttons.items():button.configure(text=('▸ ' if section==name else '')+section,style='NavActive.TButton' if section==name else 'TButton')
+        if name == 'Аудит' and hasattr(self,'audit'):self.audit.refresh()
         if name == 'История' and hasattr(self, 'browser'):
             self.browser.load_history()
         if name == 'Процессы' and hasattr(self, 'execution'):
@@ -260,6 +263,8 @@ class Console:
         return config.validate(value)
 
     def _settings_task(self, action):
+        if hasattr(self,'audit') and self.audit.active_operations:
+            self.error('BUSY: дождитесь package operation перед изменением settings');return
         if self.settings_busy:
             return
         try:
@@ -301,6 +306,7 @@ class Console:
         self._populate_settings()
         self.execution.reset()
         self.browser.reset()
+        self.audit.reset()
         theme = settings.theme
         if theme not in ('system','light','dark','graphite') and theme not in self.style.theme_names():
             self.error(f'Theme {theme} недоступна; используется system.')
@@ -377,6 +383,9 @@ class Console:
                 self.settings_busy = False
                 for button in self.settings_buttons:
                     button.state(['!disabled'])
+            if result.key.startswith('audit:'):
+                self.audit.deliver(result)
+                continue
             if result.key.startswith('browser:'):
                 self.browser.deliver(result)
                 continue
@@ -460,6 +469,8 @@ class Console:
             return
         from .interactions import manager
         manager(self.root).close()
+        if hasattr(self,'audit') and self.audit.active_operations and not self.smoke and not self.strict_callbacks:
+            if not messagebox.askyesno('Package operation выполняется','Закрыть без ожидания? Detached packaging не гарантируется; возможен partial package. Reopen восстановит фактические records.',parent=self.root):return
         self.closed = True
         self.dispatcher.close()  # без join и без сигналов subprocess
         self.root.after_cancel(self.after_id)

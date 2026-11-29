@@ -59,6 +59,7 @@ class BrowserViews:
         selected_actions=ttk.Frame(history);selected_actions.pack(fill='x')
         ttk.Button(selected_actions,text='Открыть отчёт',command=self.to_report).pack(side='left')
         ttk.Button(selected_actions,text='Первичные результаты',command=self.to_process).pack(side='left')
+        ttk.Button(selected_actions,text='В черновик пакета…',command=self.draft_history_report).pack(side='left')
         self.history_details=tk.StringVar(value='Выберите испытание; отрицательные записи не исключаются.')
         ttk.Label(history,textvariable=self.history_details,wraplength=500).pack(anchor='w')
         self.table.bind('<<TreeviewSelect>>',self.select_history)
@@ -90,6 +91,7 @@ class BrowserViews:
         ttk.Label(report,text='Recovery выбранного partial недоступно: точная цель не гарантируется A3.',wraplength=500).pack(anchor='w')
         ttk.Button(report,text='К первичным результатам',command=self.report_to_process).pack(anchor='w',pady=6)
         ttk.Button(report,text='Пути / fingerprints / ограничения',command=lambda:app.error('Технические ссылки',str({'directory':self.directory,'report':self.choice.get(),'recovery':'selected target identity unavailable'}))).pack(anchor='w')
+        ttk.Button(report,text='Выбранный report в пакет',command=lambda:app.audit.add_report(self.directory,str(__import__('pathlib').Path(self.directory)/self.choice.get())) if self.directory and self.choice.get() else None).pack(anchor='w')
         self.identity=tk.StringVar(value='Run не выбран')
         ttk.Label(report,textvariable=self.identity,wraplength=500).pack(anchor='w')
         notebook=ttk.Notebook(report);self.report_notebook=notebook;self.raw_views={}
@@ -205,6 +207,11 @@ class BrowserViews:
         if directory:self.app.show('Процессы');self.app.execution.select_process(directory)
     def report_to_process(self):
         if self.directory:self.app.show('Процессы');self.app.execution.select_process(self.directory)
+    def draft_history_report(self):
+        directory=self.history_directory()
+        if directory:self.open_report(directory)
+        self.app.error('Выберите конкретную версию отчёта, затем «Выбранный report в пакет»')
+
     def choose_run(self):
         directory=filedialog.askdirectory(parent=self.app.root,title='Run directory')
         if directory:self.open_report(directory)
