@@ -20,7 +20,7 @@ A6.1 принят владельцем в проверенной области;
 A6.4-R1 реализован; его пользовательская приёмка приостановлена владельцем при
 пересмотре целевого workflow. [A7.0](#a7--автоматизированный-workflow-проект-a70)
 фиксирует архитектурную основу; [A7.1](#a71--audit-package-profiles) реализует profile resolver.
-A7.2–A7.5 не реализованы.
+[A7.2](#a72--autonomous-workflow-coordinator) реализует конечный coordinator; A7.3–A7.5 не реализованы.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
 релиза вне scope; независимый аудит не выполняется.
@@ -2170,7 +2170,7 @@ A7.0 — **ARCHITECTURE_REVIEW / PROPOSED**, 30 ноября 2026 года. Ут
 требует ручного переноса SHA, ролей, paths или reproduction instructions.
 Архитектура ниже представлена для утверждения; это не реализованный CLI.
 На момент A7.0: A7.1–A7.5 **NOT_IMPLEMENTED / NOT_RUN**. Последующая реализация
-A7.1 описана отдельно ниже; остальные этапы и A6.5 не завершены.
+A7.1/A7.2 описана отдельно ниже; A7.3–A7.5 и A6.5 не завершены.
 
 Исследован чистый HEAD `2eecaecdb1ea53ecfc9cb63a5bd807b45f0406ad` ветки
 `work/v02-development-infrastructure`. A0–A5 и A6.0–A6.3-R2.1 приняты в ранее
@@ -2633,8 +2633,9 @@ GUI, release roadmap и исторические Evidence не менялись.
 [standard-regression/1](../config/development/standard-regression-1.json).
 Исходная основа — `f71fbd3ebced76180bd15830080b924cbf4e5351`. Архитектура A7.0
 принята за основу заданием владельца A7.1; конкретный контракт этого раздела
-уточняет её для первой реализации. A7.2 coordinator/approval ledger, A7.3 summary,
-A7.4 GUI integration и A7.5/A6.5 **не реализованы**. GUI и A2–A4 не изменяются.
+уточняет её для первой реализации. На момент A7.1 coordinator ещё не реализован;
+его последующий контракт — в разделе A7.2 ниже. A7.3 summary, A7.4 GUI integration
+и A7.5/A6.5 **не реализованы**. GUI и A2–A4 не изменяются.
 
 Минимальный сценарий — один явно выбранный run и один package. Multi-run,
 latest-success discovery, произвольные selectors/выражения/shell templates не
@@ -2886,3 +2887,213 @@ PASS. Static/documentation проверки повторяются после и
 Полная ANIMA regression, GUI, fresh inference, Godot, endurance и A7.2–A7.5 NOT_RUN;
 они не требуются для принятой границы A7.1. Пользовательская A6.4-R1 приёмка остаётся
 приостановленной, A6.5 не объявляется завершённым.
+
+
+## A7.2 — Autonomous Workflow Coordinator
+
+### Статус и ответственность
+
+Реализован конечный stdlib coordinator [dev_workflow.py](../scripts/dev_workflow.py)
+и ограниченное durable storage [dev_workflow_records.py](../scripts/dev_workflow_records.py).
+Исходная основа — `bb1354f2189395e1662f7b6cb34f1de64df7fae9`.
+Один logical run, один A7.1 profile, один package ID. Coordinator связывает существующие
+A2 → automatic/обычный A3 → A7.1 resolver → A4 prepare/build → A4 verify.
+Нет собственного executor, normalizer, Registry, builder или verifier.
+A7.3 summary, A7.4 GUI integration, A7.5/A6.5 и cancel не реализованы.
+
+Задание и scope готовит Codex; владелец inspect и одним явным start подтверждает
+всю объявленную цепочку и доступ. После approval стандартный цикл не требует
+ручного заполнения metadata. Публикация, отправка аудитору, adoption decision и
+independent verdict не входят в разрешённые операции. Это доверенный локальный
+инструмент Linux, не sandbox и не криптографическая authentication владельца.
+
+### Task, preview и approval v1
+
+Task schema `anima.dev-workflow/1`, строго обязательные поля:
+
+| Поле | Контракт |
+| --- | --- |
+| `workflow_id`, `title` | A2 identifier и непустое название |
+| `criteria` | Непустой список id/input_ref: plan либо явно объявленный A7.1 input. Критерии и hashes сохраняются в plan/inputs, не дублируются новым evaluator |
+| `mode` | execute-prepared либо attach-terminal |
+| `profile_binding` | Canonical profile ID/revision/SHA-256; profile.json копируется отдельно |
+| `inputs` | Существующий anima.package-profile-inputs/1; purpose/scope, explicit candidate и отдельные snapshot bases, run/path/plan hash/package identity, report policy, materials и inclusion остаются здесь |
+| `plan` | Полный read-only preview A2 plan; canonical hash обязан совпасть с inputs.run.plan_sha256. Actual plan читается только после доступа и повторно сверяется |
+| `tool` | Absolute Python path, version и binary SHA-256; hashes coordinator/storage/A7.1/A2/A3/A4/run_core_acceptance. Изменение — отказ, а не использование новых semantics под старой approval |
+| `outputs` | Exact workflow_root, packages_root, reservations_root; конечные directories вычисляются только из утверждённых IDs |
+| `access` | Exact arrays runs/files/repositories; соответствуют A7.1 selectors, plan inputs/preconditions и repo. Python/его stdlib и известные tool modules — trusted tool boundary, не произвольные private materials |
+| `limits` | Validation, execution wait и reporting/resolver/prepare/build/verify wall limits |
+| `recovery` | execution_retry=false, reconciliation=owner-only, report_partial=owner-only, package_partial=preserve; явные boolean report_generation/diagnostic_packaging |
+
+Unknown fields/versions, duplicate JSON keys, invalid types/paths/IDs/refs/bindings
+отвергаются. Canonical JSON — существующий A3 canonical serializer. Saved task и
+profile bytes сверяются с bindings.json, не переписываются; task не содержит
+случайного generation time. Candidate всегда явный, execution берётся из точного
+плана/records, не из HEAD. Attach не проверяет старый snapshot по текущему HEAD.
+
+`inspect` читает только workflow metadata и сохранённый plan preview, не хеширует
+private materials. Preview содержит task/profile/plan hashes, argv/cwd/producers,
+критерии, resources/timeouts, все snapshots, expected outputs, access и recovery.
+`preview_sha256` связывает фактически показываемое представление.
+
+Approval schema `anima.dev-workflow-approval/1`: workflow ID, task SHA, profile
+binding, plan SHA, preview SHA, grants, outputs, разрешённые operations, owner и UTC.
+Локальная owner identity — заявление, не signature. Approval и её binding immutable;
+изменение task/profile/permissions не применяется к прежней approval. Отдельный
+approve разрешён; `start --approve TASK_HASH --detach` объединяет approval и dispatch
+одним пользовательским действием. Непредусмотренный доступ требует нового задания.
+
+### CLI и автономность
+
+Рабочий интерфейс: `.venv/bin/python -B -m scripts.dev_workflow`.
+
+| Операция | Назначение |
+| --- | --- |
+| `prepare --task FILE --profile FILE` | Создать immutable workflow из подготовленных inputs; roots/identity фиксированы в task, CLI overrides не игнорируются молча |
+| `prepare --documentation REPO --candidate SHA --workflow-id ID [--root PATH] [--packages-root PATH]` | Convenience подготовки: существующий A2 documentation prepare, standard-regression/1 и привязанная reproduction методика; не approve и не run |
+| `inspect DIRECTORY` | Preview и его hash без чтения private materials |
+| `approve DIRECTORY --task-sha256 HASH [--grants FILE] [--owner NAME]` | Явная отдельная approval; без grants файла используются ровно показанные declarations |
+| `start DIRECTORY [--approve HASH] [--detach]` | Одна попытка execution dispatch и delivery; успешный detached Popen — DISPATCHED_NOT_ACCEPTED |
+| `status DIRECTORY` | Проверить ledger/index, показать saved stages/delivery и разрешённое read-only A2 observation; не reconciliation |
+| `continue DIRECTORY` | Явная постобработка/новая verify observation; никогда не новый A2 dispatch |
+
+CLI 0 — операция чтения/подготовки/доставки завершилась; 3 — WAITING/BLOCKED;
+2 — invalid task/approval, busy/refusal. Ни один код не является test PASS.
+Внутренние `_coordinate`/`_worker` не являются пользовательским run/cancel API.
+Public Python API: make_task/prepare/inspect/approve/dispatch/run/status; run и
+supervision используют Linux main-thread signal timers, GUI должен вызывать CLI.
+
+Detached coordinator получает отдельную session, stdin DEVNULL и coordinator.log.
+Pipe-gate разрешает вход после освобождения workflow lock; EOF до permit закрывает
+запуск. Pipe закрыт до A2 и не нужен дальнейшему исполнению. A2 runner — ещё одна
+независимая session с wrapper log в workflow directory; primary stdout/stderr
+сохраняет сам A2. После закрытия launcher/GUI/терминала эти процессы не зависят от
+stdio pipes. Смерть coordinator не отменяет A2; resume процесса не выполняется.
+Механические workers — конечные subprocess с alarm limits, не daemon/scheduler.
+
+### Доступ, locks и повторная проверка
+
+A7.1 selectors/check_access выполняются до private reads. Guard проверяет exact
+repo/run/inputs и канонические paths, hashes, task/profile/approval/tool identity.
+A7.1 check_spec_access применяется перед A4; EXTERNAL требует exact file grants,
+verify получает только нужный subset. Manifest не выдаёт permission. A4 prepare/build
+читают sources независимо от verify flags — guard обязателен перед обоими вызовами.
+Полный environment не сохраняется; records/логи локальные, не разрешение передачи.
+
+Exclusive workflow flock исключает start/continue одновременно. Отдельный operation
+lock защищает workers. Глобальный XDG registry — по умолчанию
+`~/.local/state/anima-development-workflow/reservations/`; exact namespace сохранён
+в task и должен совпасть при возобновлении. Persistent O_EXCL reservations под
+registry lock связывают absolute run (для execution) и package directory с task hash
+и workflow path. Attach не резервирует новое execution. Конфликты между workflow
+roots в этом namespace отклоняются. A2/A3/A4 locks не обходятся; run lock не
+удерживается при A3/reconcile. Lock/PID не служат доказательством живости.
+
+Reservations не очищаются и не передаются другому task автоматически, даже если
+approval не использована. Для изменённого задания могут понадобиться новые IDs;
+terminal run можно явно attach с новым package ID. Direct backend CLI сохраняет
+собственные locks, но не участвует в A7 reservations. Это граница кооперации
+локального инструмента, не защита от другого доверенного writer/TOCTOU.
+
+Перед execution используются существующие A2 output_root/preflight/provenance;
+при известном отказе до dispatch workflow BLOCKED, A2 остаётся PREPARED — outcome
+испытания не придумывается. Durable dispatch intent записан до Popen. Есть отдельные
+approval, intent, launch identity, A2 acceptance record, execution observation и
+terminal status. A2 execution.json с проверенными run/plan binding означает
+recorded acceptance, не начало workload и не ACTIVE. Saved RUNNING/наличие PID не
+проверка живости. Никаких сигналов из saved PID/PGID или автоматического reconcile.
+
+A7.1 resolution сохраняет canonical outcome и `specs/<spec_sha256>.json`.
+Перед prepare/build/verify заново проверяются sources, exact report/COMPLETE,
+spec bytes и scope против сохранённого resolver outcome. A4 plan сравнивается с
+**A4 expansion** утверждённого spec через add_report/validate, включая generated
+metadata/tool identity и report dependencies. Буквальное равенство spec и plan
+не требуется. Неутверждённые роли/materials/bindings блокируют build, plan сохраняется.
+BUILD_COMPLETE/plan/ZIP bytes/hash обязательны; наличие ZIP не означает ready.
+
+### Storage, состояния и recovery
+
+Новый root: `~/ANIMA-Evidence/workflows/`, marker anima.dev-workflow/1; нельзя
+в checkout, primary run или исторические каталоги. Внутри workflow:
+
+- task.json/profile.json/bindings.json и immutable approval/binding;
+- append-only events.jsonl с sequence, UTC и hash chain; atomic state.json — индекс;
+- dispatch.json — durable one-shot execution intent; launch/exit observations;
+- operations — stage invocations, worker identity claims, immutable results и logs;
+- specs — canonical A4 spec; package plan/ZIP bindings находятся в stage outcomes;
+- completions — immutable manifests по content hash, включая exact stage refs,
+  package readiness и verification; прежние версии не заменяются;
+- refusals и index-observations — diagnostics/сохранённые повреждённые index bytes.
+
+Schemas: anima.dev-workflow-event/1, anima.dev-workflow-state/1,
+anima.dev-workflow-stage/1, anima.dev-workflow-completion/1 и refusal/1.
+Structured record максимум 4 MiB, ledger 16 MiB/1024 events; logs отдельными streams.
+Workflow records не попадают в primary run и не меняют A3 fingerprint. Generation
+UTC/process observations отделены от детерминированных task/profile/spec payloads.
+
+```mermaid
+stateDiagram-v2
+    [*] --> PREPARED
+    PREPARED --> APPROVED: явная approval
+    APPROVED --> RUNNING: start
+    RUNNING --> WAITING: неизвестность или busy
+    RUNNING --> BLOCKED: проверяемый отказ
+    WAITING --> RUNNING: явное continue
+    BLOCKED --> RUNNING: явное continue при тех же bindings
+    RUNNING --> COMPLETED: delivery records сохранены
+    COMPLETED --> RUNNING: явная повторная verify
+```
+
+COMPLETED означает доставку предусмотренных результатов, в том числе test FAIL или
+отрицательной verification. Execution/criterion/reporting/resolver/packaging/verify
+сохраняются раздельно. Stage outcomes: DONE/DIAGNOSTIC/WAITING/ERROR. Общего PASS,
+выдуманных counts или процентов progress нет.
+
+| Crash/отказ | Поддерживаемое поведение |
+| --- | --- |
+| До execution intent | Continue не запускает A2; явный start допустим, если разрешение ещё не использовано |
+| Intent есть, saved PREPARED | UNCERTAIN_DISPATCH, без нового Popen даже после потери wrapper |
+| A2 RUNNING/ownership UNKNOWN | WAITING; owner может отдельно вызвать действующий A2 reconcile. Coordinator не сигналит и не объявляет process lost сам |
+| A2 terminal после смерти coordinator | Проверить actual records, использовать terminal без pytest retry; неизвестный wrapper exit остаётся null с причиной |
+| Automatic A3 отсутствует | Обычная generation только при approved report_generation и стабильных terminal sources; busy/changing → WAITING |
+| Partial/corrupt A3 | Сохранить bytes. Exact selection не заменять; recovery только отдельным действием владельца. Approved current policy может дать A7.1 diagnostic spec/MISSING roles |
+| Lost mechanical worker | Только подтверждённая потеря worker/group допускает новую postprocessing попытку. Нет identity/неподтверждённая group — WAITING, не PID/age эвристика |
+| После A4 prepare | Использовать тот же package ID после exact expanded-plan comparison; несовпадение блокирует build |
+| Во время build | Partial/BUILD_ERROR сохраняются; нет cleanup/нового ID. Новая identity требует нового согласования |
+| После build | A4 проверяет прежние bytes; BUILD_COMPLETE и ZIP bindings обязательны. Исчезновение completion либо изменение ZIP отражается отдельно от raw A4 verification |
+| После verify | Можно сохранить новую observation того же target/scope при explicit continue; старые outcomes неизменны |
+| Перед completion/index publication | Восстановить индекс из валидного ledger, сохранить новые immutable completion refs; A2 не повторять |
+| Malformed/partial ledger | BLOCKED/refusal без truncation/перезаписи. Повреждённый derived index можно восстановить explicit continue с сохранением raw оригинала |
+
+Ни одна recovery policy не выполняет A2 retry или automatic reconciliation.
+Известное ограничение A7.1/A4: selected recovery report destination не совместим
+с текущим A4 check_sources. Coordinator не обходит это изменением normalization
+или подменой report. Допустим diagnostic package либо BLOCKED с причиной.
+Универсальное exactly-once при произвольном power loss не заявляется.
+
+### Limits и результаты для A7.3
+
+Defaults в секундах: validation 30, execution **wait после dispatch** 90,
+reporting/resolver/prepare/build/verify по 30. A2 workload timeout/grace остаются в
+его плане. Поддерживаемые значения .001–86400, только конечные положительные числа
+без bool; иные значения требуют другой версии/решения, не повышения после FAIL.
+Preflight/source barriers используют validation limit. Worker deadline включает
+material initialization; supervisor имеет 3 s startup/teardown allowance, при
+необходимости завершает только принадлежащую ему freshly launched worker group
+через существующую A2 ownership проверку. Вложенный timer не продлевает outer limit.
+Execution wait timeout не отменяет A2 и не доказывает отсутствия workload.
+CPU/RAM/disk ceilings coordinator не обещает; A2 unsupported limits сохраняются.
+
+`status` проверяет ledger/index; его delivery DTO содержит exact A3 binding,
+исходные criterion outcomes, reporting error, resolver status/spec ref, package
+record и verification observation. Run observation читает только разрешённые A2
+records через существующие validators, показывает acceptance отдельно от liveness.
+Package/verification записи — сохранённые observations, не новая проверка файлов.
+Raw A4 output, CLI exit, target hash, used grants и observation UTC сохраняются
+в stage result и stdout/stderr files. Authenticity UNVERIFIED не изменяется.
+
+A7.3 получает task/run identity, execution snapshot, A3 refs, per-stage outcomes,
+readiness/verification и next-action diagnostics без нового исполнения. Summary
+renderer отсутствует; count metrics берутся только будущим renderer из exact A3.
+При невозможности reporting/packaging остаются records, error и допустимое следующее
+действие. Методика и результаты — [scoped validation A7.2](TESTING/Workflow_A7_2.md).
