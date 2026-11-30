@@ -141,10 +141,10 @@ from pathlib import Path
 from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[2]).parent/'absent-settings',initial_settings=validate(json.loads(sys.argv[1])),strict_callbacks=True)
-root.update();end=time.monotonic()+8
-while app.settings_busy and time.monotonic()<end:root.update()
+from tests.gui_audit_driver import wait_for
+wait_for(root,app,lambda:not app.settings_busy and app.dispatcher.pending==0,8)
 app.audit.open_plan(sys.argv[2])
-while app.audit.selected is None and time.monotonic()<end and not app.closed:root.update()
+wait_for(root,app,lambda:app.audit.selected is not None,8)
 assert app.audit.selected['state']=='COMPLETE_RECORDED_UNVERIFIED'
 assert app.audit.selected['last_verification'] is not None
 app.close()

@@ -2025,8 +2025,8 @@ R2. Новый Tcl pathname callback defect при этом отдельно в�
 Deadlines и исходные acceptance criteria не увеличены/не ослаблены. Native driver
 ожидает mapped dialog/local grab, передаёт корректные root coordinates и проверяет
 mapped button; callback assertions попадают в strict diagnostics.
-До успешной GUI регрессии в исходных deadlines и самостоятельной проверки владельцем A6.4-R1
-остаётся BLOCKED по приёмке. Эта запись не исправляет исторические timeout FAIL.
+Промежуточно, до успешной GUI регрессии в исходных deadlines и самостоятельной проверки владельцем, A6.4-R1
+оставался BLOCKED по приёмке. Эта запись не исправляет исторические timeout FAIL.
 
 На implementation `63cc07f7bda7271b56d35fcb8c5cbb7231c47993` создан новый
 `a6-4-r1-demo-63cc07f-390242`: 4 EMBEDDED, 0 EXTERNAL, 0 MISSING. ZIP SHA-256
@@ -2065,8 +2065,8 @@ revision binding и cleanup на owner destroy. Исходный отрицат�
 8 s deadline. Это не исправление/переклассификация исторических timeout FAIL.
 Успешные GUI cases включают Audit light/dark/graphite × 760×540/900×900/1440×900,
 popup click-release-select/readonly/modal и существующие interaction safeguards.
-Два исходных 15 s reopening tests на завершающем test/docs commit повторно
-не исполнялись (NOT_RUN); их предыдущие FAIL и UNKNOWN cause остаются блокером
+На промежуточном test/docs snapshot `53cd820` два исходных 15 s reopening tests повторно
+не исполнялись (на этом snapshot NOT_RUN); их предыдущие FAIL и UNKNOWN cause остаются блокером
 полной приёмки до воспроизводимого GREEN и решения владельца.
 
 Дополнительная точечная проверка F07/F11: шаг 4 содержит readonly просмотр именно
@@ -2078,3 +2078,46 @@ identity не инвалидирует подтверждение. Empty context
 Действующие revision/row-directory guards не ослаблены; другие table views сохраняют
 прежнее поведение optional callback. Actual native targets, driver cleanup,
 правый клик Audit root/empty area и полный wizard с readonly plan — 4 PASS / 33,22 s.
+
+### Итог проверок A6.4-R1
+
+Два reopening tests повторно дали FAIL на GUI implementation
+`9332e2d` (2 FAIL / 51,80 s); предыдущие логи/JSON/XML сохранены.
+В test observer выявлено неограниченное опустошение очереди через `root.update()`.
+Ожидание теперь обрабатывает по одному Tk event через
+`dooneevent(ALL_EVENTS | DONT_WAIT)` с проверкой predicate между событиями.
+Это изменение только observer: сохранены assertions реальных widgets, package
+bytes/source bindings и прежние deadlines 8/15/30 s. В reopen observer дополнительно
+дожидается завершения initialization dispatcher, а не только settings load.
+Synthetic непрерывно занятая Tk queue проверяет возврат при readiness; два исходных
+reopening scenarios вместе с этим test — 3 PASS / 13,39 s. Это не устанавливает
+причину исторических timeout R2: для них причина остаётся UNKNOWN.
+
+Консолидированный набор R1: **33 PASS / 27,91 s**, без skipped, failures и errors.
+Включены [Audit integration tests](../tests/test_dev_console_audit_refinement.py),
+package service tests, native dialogs, полный widget wizard, Audit 3 themes ×
+3 sizes, существующие popup/readonly/keyboard safeguards. Production GUI соответствует
+`9332e2d`; последующее исправление observer не меняет A2–A4 или runtime.
+Технический блокер двух reopening tests снят; пользовательская приёмка R1 ещё
+**NOT_RUN** и требует отдельного решения владельца. A6.5 не начат.
+
+| Finding | Результат в проверенной области | Основное подтверждение |
+| --- | --- | --- |
+| F01 | PASS: Tcl/native/destroyed/unknown targets; повторный native ZIP выбор | real native + reopening + strict callback tests |
+| F02 | PASS: пять каталогов — PACKAGE_ROOT; malformed/unsupported/partial различаются | read-only classification и nested index test |
+| F03 | PASS: четыре отдельных шага, Back/Next, prepare/build | полный synthetic widget workflow |
+| F04 | PASS: пустое обязательное поле блокирует dialog prepare | baseline RED, widget error и structural tests |
+| F05 | PASS: exact A4 roles, без молчаливого выбора | exact-set assertion и выбор checkbox widgets |
+| F06 | PASS: единый draft, pending JSON требует Apply/Discard | baseline RED и widget workflow |
+| F07 | PASS: shared confirmations, cancel, readonly stored plan, bindings | modal/native + immutable sources + full workflow |
+| F08 | PASS scoped: текущие themes/sizes, scroll и верхние actions | Audit layout probe и factual screenshots |
+| F09 | PASS: inline причина, bounded status, полный details | error-channel tests и compact screenshot |
+| F10 | PASS scoped: wheel routing, вложенный Text без двойного scroll | native wheel test и семь views |
+| F11 | PASS: fresh row/summary, pin/see, exact context и ошибки чтения | selection tests, actual context gestures, package screenshot |
+| F12 | PASS: declarations отдельно от grants, target reset, exact fingerprint | baseline RED, source permission/target tests и workflow |
+
+PASS здесь относится к указанным автоматизированным/synthetic/read-only проверкам,
+не к независимому аудиту или окончательной A6.5. Owner checklist остаётся обязательным.
+Реализация: [Audit views](../scripts/dev_console/audit_views.py),
+[package adapter](../scripts/dev_console/packaging.py),
+[safe widget events](../scripts/dev_console/widget_events.py).

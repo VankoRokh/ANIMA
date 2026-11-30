@@ -92,3 +92,20 @@ assert not errors,errors
 r.destroy()
 '''
     subprocess.run([sys.executable,'-B','-c',code],check=True,timeout=8)
+
+
+def test_observer_returns_when_ready_with_a_continuously_busy_tk_queue():
+    if not os.environ.get('DISPLAY'):pytest.skip('desktop unavailable')
+    code="""
+import tkinter as tk
+from types import SimpleNamespace
+from tests.gui_audit_driver import wait_for
+r=tk.Tk();state={'ready':False,'timer':None,'ticks':0}
+def busy():
+ state['ticks']+=1;state['timer']=r.after(0,busy)
+state['timer']=r.after(0,busy);r.after(50,lambda:state.update(ready=True))
+wait_for(r,SimpleNamespace(closed=False,details='busy queue'),lambda:state['ready'],1)
+assert state['ticks']>0
+r.after_cancel(state['timer']);r.destroy()
+"""
+    subprocess.run([sys.executable,'-B','-c',code],check=True,timeout=3)

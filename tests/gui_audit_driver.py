@@ -1,5 +1,6 @@
 """Real Tk widgets/dialog gestures for small synthetic Audit integration tests."""
 import time
+import _tkinter
 
 
 def children(widget):
@@ -73,5 +74,5 @@ def native_select(root,path,directory=False):
 def wait_for(root,app,predicate,seconds=8):
     end=time.monotonic()+seconds
     while not app.closed and not predicate() and time.monotonic()<end:
-        root.update();time.sleep(.01)
+        root.tk.dooneevent(_tkinter.ALL_EVENTS | _tkinter.DONT_WAIT);time.sleep(.01)
     assert not app.closed and predicate(),app.details
