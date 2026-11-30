@@ -4,7 +4,7 @@
 
 ## Куда идти
 
-[Регламент разработки и инфраструктуры](development.md) — организация работ, роли, автономные испытания CLI A2–A4 и будущие контракты A5/A6; краткие правила агентов — в корневом `AGENTS.md`.
+[Регламент разработки и инфраструктуры](development.md) — организация работ, роли, автономные испытания CLI A2–A4, scoped acceptance A5 и Development Console A6; краткие правила агентов — в корневом `AGENTS.md`. [Проект A7.0](development.md#a7--автоматизированный-workflow-проект-a70) описывает автоматизированный workflow для утверждения, без реализации A7.1–A7.5.
 
 Канонические входы: [дорожная карта](roadmap.md), [история](history/README.md), [архитектура](system/README.md), [исследования](RESEARCH/README.md), [контракт v0.1](versions/v0.1/contract.md), [приёмка v0.1](versions/v0.1/acceptance.md), [ресурсы R-08](versions/v0.1/resources.md), [эксплуатация](operations.md), [рабочее пространство](workspace.md), [верификация](verification.md) и [правила ведения](documentation.md). Старые пути `ROADMAP/`, `STAGES/` и `RELEASES/` пока сохранены для исторических ссылок.
 
