@@ -19,7 +19,8 @@ A6.2 реализует Execution Management; A6.3 реализует History/Re
 A6.1 принят владельцем в проверенной области; оставшиеся ручные проверки — A6.5.
 A6.4-R1 реализован; его пользовательская приёмка приостановлена владельцем при
 пересмотре целевого workflow. [A7.0](#a7--автоматизированный-workflow-проект-a70)
-фиксирует архитектурное предложение; A7.1–A7.5 не реализованы.
+фиксирует архитектурную основу; [A7.1](#a71--audit-package-profiles) реализует profile resolver.
+A7.2–A7.5 не реализованы.
 Runtime, существующие executors/gates, когнитивные и экспериментальные профили,
 permissions, historical fixtures и Evidence не изменяются. Findings R9.5 и roadmap
 релиза вне scope; независимый аудит не выполняется.
@@ -2168,7 +2169,8 @@ A7.0 — **ARCHITECTURE_REVIEW / PROPOSED**, 30 ноября 2026 года. Ут
 локальный пакет и техническая проверка. После подтверждения штатная цепочка не
 требует ручного переноса SHA, ролей, paths или reproduction instructions.
 Архитектура ниже представлена для утверждения; это не реализованный CLI.
-A7.1–A7.5 **NOT_IMPLEMENTED / NOT_RUN**. A6.5 не завершён.
+На момент A7.0: A7.1–A7.5 **NOT_IMPLEMENTED / NOT_RUN**. Последующая реализация
+A7.1 описана отдельно ниже; остальные этапы и A6.5 не завершены.
 
 Исследован чистый HEAD `2eecaecdb1ea53ecfc9cb63a5bd807b45f0406ad` ветки
 `work/v02-development-infrastructure`. A0–A5 и A6.0–A6.3-R2.1 приняты в ранее
@@ -2621,3 +2623,210 @@ side effect и receipt требует осторожного восстанов�
 GUI, release roadmap и исторические Evidence не менялись. Это проверка структуры
 и согласованности документации, не исполнение/приёмка проектируемого workflow.
 После документационного commit обязательные static checks повторяются на его SHA.
+
+
+## A7.1 — Audit Package Profiles
+
+### Статус и действующая граница
+
+Реализован [stdlib resolver](../scripts/dev_workflow_profiles.py) и reusable template
+[standard-regression/1](../config/development/standard-regression-1.json).
+Исходная основа — `f71fbd3ebced76180bd15830080b924cbf4e5351`. Архитектура A7.0
+принята за основу заданием владельца A7.1; конкретный контракт этого раздела
+уточняет её для первой реализации. A7.2 coordinator/approval ledger, A7.3 summary,
+A7.4 GUI integration и A7.5/A6.5 **не реализованы**. GUI и A2–A4 не изменяются.
+
+Минимальный сценарий — один явно выбранный run и один package. Multi-run,
+latest-success discovery, произвольные selectors/выражения/shell templates не
+поддерживаются. Resolver не исполняет команды, не генерирует A3 report и не
+вызывает A4 prepare/build/verify. Для структурной проверки spec используется
+существующий A4 validate/add_report; последний проверяет A3 source relationship.
+Это не альтернативный Registry или verifier.
+
+### Schema профиля и immutable binding
+
+`anima.audit-package-profile/1`, `profile_id=standard-regression`, `revision=1`.
+Все поля обязательны; неизвестные поля/версии, duplicate JSON keys, duplicate IDs,
+циклические/неопределённые зависимости и неподдерживаемые policies отвергаются.
+Полный машиночитаемый пример — generic template по ссылке выше, без локальных
+пользовательских paths, Evidence и current HEAD.
+
+| Поле | Реализованное правило v1 |
+| --- | --- |
+| `schema`, `profile_id`, `revision` | Точная schema, A2 identifier, положительный int без bool |
+| `purpose`, `scope`, `candidate_binding` | Только фиксированные bindings `task.purpose`, `task.scope`, `task.candidate`; это names, не вычисляемые expressions |
+| `run_rules` | Ровно один объект `id`, `producers`; только generic/pytest-junit, явный набор без повторов |
+| `report_rules` | `selection=task.report`, непустой набор normalizations 1/2 |
+| `required_roles` | Сохраняет execution-plan, validation-receipt, technical-report, report-completion; можно явно добавить роли, включая отсутствующие |
+| `additional_materials` | Объекты `id`, `selector`, `role`, `format`, nullable `format_version`, `producer`, boolean `required`, `dependencies` |
+| Selectors | Ровно один `a3-sources` с logical run ref; `input` с exact task input ref. Нет glob, path expression или обхода Evidence root |
+| `inclusion` | `default=EMBEDDED`, overrides только из `task.inclusion`; значения EMBEDDED/EXTERNAL, автоматического перехода в EXTERNAL нет |
+| `reproduction` | Input ref, `substitutions=known-run-refs/1`; один reproduction selector обязателен |
+| `missing_policy` | Только `record-and-continue-if-A4-valid` |
+| `access_requests` | Точный набор объявленных `run:<ref>` / `input:<ref>`; не является grants |
+
+Canonical serialization использует A3 canonical JSON: UTF-8, sorted keys, indent 2,
+LF и один конечный newline, finite numbers, сохранённый порядок arrays.
+`binding(profile)` возвращает profile_id/revision/SHA-256 **canonical bytes**.
+Human-formatted template сначала канонизируется. `register_profile` сохраняет
+canonical bytes в `<root>/<profile_id>/<revision>.json` эксклюзивно: одинаковые bytes
+идемпотентны, другие bytes той же revision запрещены. Изменение требует новой
+revision. `load_profile(path, expected=...)` проверяет и canonical binding, и bytes
+зарегистрированного файла; даже изменение whitespace под прежним hash отвергается.
+Registry конфигурации хранится вне ANIMA-Evidence, например в XDG config; наличие
+файла профиля не заменяет approval владельца и не доказывает authenticity.
+
+### Подготовленные inputs задания
+
+Отдельный небольшой объект `anima.package-profile-inputs/1` — вход resolver,
+**не** реализованный `anima.dev-workflow/1` coordinator. Строгая структура:
+
+| Объект | Поля |
+| --- | --- |
+| Верхний уровень | `schema`, `package_id`, `purpose`, `scope`, `snapshots`, `run`, `report`, `inputs`, `inclusion`, `fallback_files` |
+| `snapshots` | `candidate` — явный объект sha/basis; implementation/preparation/historical — отдельные arrays таких объектов; basis непустой, SHA полный. Execution сюда не вводится |
+| `run` | `id` — logical ref из профиля, `run_id`, absolute canonical `directory`, `plan_sha256`, ожидаемый `stage` |
+| Новый report | `mode=current`, объявленная `normalization` 1 либо 2; выбирается только canonical COMPLETE report текущих стабильных sources, без генерации |
+| Attach report | `mode=exact`, normalization, точный directory, source_sha256 fingerprint, receipt_sha256, complete_sha256. Никакого выбора последнего report |
+| `inputs` | Mapping refs в `path`, `bytes`, `sha256`, `snapshots`. Для доступного input expected bytes/hash обязательны; для заранее отсутствующего допустимы null. Snapshot refs должны быть зарегистрированы в task |
+| `inclusion` | Mapping `primary:<relative source path>` или `input:<ref>` в EMBEDDED/EXTERNAL; неизвестный или неиспользованный override — отказ |
+| `fallback_files` | Явный конечный список relative primary paths при недоступном current report, минимум plan.json/state.json; никакого обхода всего run для копирования |
+
+Execution snapshot извлекается из проверенного A2 plan; plan/run_id/stage/checksum,
+terminal state и A3 run/plan/execution_snapshot должны совпадать. Candidate никогда
+не выводится из HEAD или execution SHA. Implementation/preparation/historical
+сохраняются отдельно. `basis` — явное основание автора задания, не автоматически
+проверенное доказательство научной применимости или independent audit.
+
+Exact report должен находиться в этом run, namespace normalization и fingerprint
+соответствуют directory и COMPLETE. `bind_report` получает bindings выбранного
+report после grants; resolver сверяет их, A3 canonical bytes и source inventory.
+A4 использует normalization 2 при lifecycle.json и 1 без него. Другой выбранный
+normalization даёт `A4_NORMALIZATION_INCOMPATIBLE`, другой/устаревший fingerprint —
+`A4_SOURCE_INCOMPATIBLE`; hashes — `REPORT_BINDING_MISMATCH`. Report не заменяется.
+Legacy v1 и v2 проверены synthetic integration fixtures; неизвестные formats,
+selected recovery destinations и невозможность A3 check остаются ограничениями.
+
+### Access boundary и материализация
+
+1. `selectors(profile, task)` — чистая декларация exact run/files; не вызывает
+   stat/resolve/open/hash источников. `a3-sources` явно запрашивает scoped inventory
+   одного run, а не всего Evidence. Future approval должен показывать эту policy.
+2. `check_access(requested, grants)` требует точные arrays `runs`, `files`.
+   Missing grants дают ACCESS_REQUIRED до любого filesystem access материалов.
+   Избыточные grants возвращаются отдельно и не расширяют selectors. Root/home/
+   ANIMA-Evidence и общий runs root не могут быть grants.
+3. После доступа выполняются existing A2/A3/A4 path, checksum, lifecycle и report
+   checks. Symlinks, traversal и неоднозначные paths отвергаются; RUNNING не
+   используется как законченный run. Scoped inventory хешируется потоково A3.
+4. `check_spec_access(spec, scope)` — отдельный чистый guard перед передачей A4;
+   scope должен происходить из approval вызывающего, не из manifest. A4 prepare/build
+   читают sources независимо от verify flags. EXTERNAL требует exact file grant,
+   даже если primary файл находится внутри уже разрешённого run.
+
+Объект grants передаёт вызывающий после разрешения владельца; durable approval,
+проверка личности/отзывов/TOCTOU OS sandbox и scheduling не реализованы. Tool/config
+files, явно открытые CLI аргументами, не являются произвольными private materials.
+Resolver не читает extra grant sources. До каждого последующего A4 вызова coordinator
+должен снова проверить task/profile/input identity и scope. Backend A4 повторно
+проверяет bytes; resolver не выдаёт гарантию неизменности источников после возврата.
+
+### Комплектация, отрицательные исходы и provenance
+
+`a3-sources` раскрывается в **точный source manifest проверенного A3 report**:
+primary state/events/environment/lifecycle/process records, logs и artifacts.
+Это объявленная bounded policy, а не recursive copy run; reports/reporting-errors,
+lock и незарегистрированные вне manifest материалы не добавляются. Сам source
+manifest может включать диагностические undeclared records — исходный A3 finding
+сохраняется. До 512 primary paths, до 512 объявлений/значений в bounded arrays.
+Обязательные artifacts плана, отсутствующие в manifest, добавляются как MISSING.
+
+Plan не дублируется: A4 add_report создаёт execution-plan и три report materials,
+их роли и зависимости. Resolver добавляет выбранные primary files и reproduction
+original; A4-generated README/Registry/checksums/bindings остаются только в A4.
+IDs primary files стабильно получаются из prefix и hash relative path; scope mapping
+сохраняется в resolver outcome. Native artifact format не переинтерпретируется.
+
+EMBEDDED ограничен A4 MAX_FILE (32 MiB). Большой источник без заранее заявленного
+EXTERNAL selector становится MISSING с причиной; EXTERNAL ограничен действующим
+A4 пределом проверки 1 GiB, не означает переданный аудитору файл. Total/members/ZIP
+limits, tool/Python profile и окончательная build validity остаются у A4.
+`READY` resolver означает валидный spec, **не** test PASS или гарантию build.
+
+FAIL при COMPLETED, BLOCKED, INTERRUPTED, skipped/UNKNOWN/generic и complete
+diagnostic report не исключаются. При недоступном/partial/corrupt current report
+допускается diagnostic spec с явно перечисленными fallback_files и MISSING report
+roles. Нет fake receipt/COMPLETE. Explicit attach при конфликте не деградирует в
+другой report/fallback молча. Невозможность получить корректный spec даёт BLOCKED.
+Required roles не удаляются; A4 Completeness может честно быть FAILED.
+
+Встроенные primary файлы позволяют изучать происхождение и сверять hashes с A3;
+это больше, чем derived-only report. Однако действующий A4 проверяет A3 source
+relationship **по original run**, а не реконструирует run из embedded files.
+`a4_verify_requests` содержит exact source files/runs для отдельного разрешения
+verify. Без run grants ZIP internal integrity может быть MATCHED при Provenance
+PARTIAL; EXTERNAL остаётся UNVERIFIED без exact file grants. Пакет не является
+независимым аудитом, portable первичные материалы и original source verification
+различаются. Универсальная relocation не реализуется.
+
+### Reproduction materials
+
+Для documentation profile подготовлены
+[проверяемые инструкции](TESTING/Documentation_Profile_Reproduction.md): среда,
+проверка сохранённого A3 и новое выполнение через A2 prepare с новым Run ID.
+Источник задаётся input ref с expected bytes/SHA-256, включается как original
+reproduction-material. Spec reproduction ссылается на hash источника и сохраняет
+его текст с одной детерминированной подстановкой.
+
+Whitelist: run_dir, run_id, repository, execution_sha, candidate, plan_sha256.
+Нет eval, format expressions, выполнения текста/команд или произвольных templates.
+Неизвестные/nested braces отвергаются. Применимость выбранной методики к argv
+подтверждает автор задания; resolver проверяет её bytes, не придумывает команды.
+Reproduction text ограничен 1 MiB, при отсутствии source команды не угадываются.
+
+### API и CLI
+
+| API | Назначение |
+| --- | --- |
+| `validate`, `canonical`, `binding`, `load_profile`, `register_profile` | Строгий профиль и immutable revision |
+| `validate_task`, `selectors`, `check_access` | Prepared inputs, декларативное разрешение selectors и точные grants до чтения |
+| `bind_report(run_directory, directory, normalization, grants)` | Exact report hashes после разрешения run; A3/A4 compatibility check |
+| `check_spec_access(spec, scope)` | Повторный pure guard перед любым A4 prepare/build |
+| `resolve(profile, task, grants, expected_profile=...)` | READY/DIAGNOSTIC + spec либо BLOCKED + причины; profile/task/spec digests и exact report binding |
+
+Outcome содержит diagnostics, source-ref/material mapping, access/excess grants,
+a4_verify_requests, snapshot bases и сохранённый A3 validation. Это технический
+resolver result, не summary renderer, approval или persistent workflow state.
+Ошибки загрузки/schema API отклоняются исключением; resolve возвращает BLOCKED
+без spec. Canonical spec не содержит времени генерации.
+
+```bash
+.venv/bin/python -B -m scripts.dev_workflow_profiles template
+.venv/bin/python -B -m scripts.dev_workflow_profiles register \
+  --profile config/development/standard-regression-1.json \
+  --root "${XDG_CONFIG_HOME:-$HOME/.config}/anima-development/profiles"
+```
+
+`resolve --profile FILE --task FILE --grants FILE --profile-sha256 HASH` печатает
+canonical outcome, а не только spec. Prepared task/grants готовит Codex или будущий
+coordinator; они не должны заполняться вручную владельцем после approval.
+Из outcome поле spec передаётся существующему A4 prepare. CLI 0 означает READY
+**или DIAGNOSTIC**, 2 — BLOCKED/invalid input; test result не выводится из exit code.
+Для inspect/generation A3 и A4 используются их существующие CLI, без нового wrapper.
+
+### Проверки и граница A7.2
+
+[Targeted/integration tests](../tests/test_dev_workflow_profiles.py) используют
+только новые synthetic repositories: strict schema, keys/IDs/revisions, no-read
+access boundary, candidate/execution разделение, exact norm1/2, corrupted/stale
+report, missing/negative/diagnostic, external, symlink, reproduction и CLI.
+Положительный и failing pytest fixtures проходят реальную цепочку A2→automatic A3→
+resolver→A4 prepare/build/verify, сравнивают primary inventory до/после.
+
+A7.2 должен сохранять task/profile/grants и resolved outcome, фиксировать будущие
+outputs без заранее выдуманных hashes, повторно проверять input scope, связывать
+mechanical stage outcomes и выполнять detached dispatch. Automatic execution retry
+запрещён; partial report recovery требует явного решения; partial package сохраняется,
+новый ID — новое согласование. Эти policies здесь только документированы.
+Никаких coordinator/ledger/recovery, GUI integration, новых adapters или runtime
+изменений A7.1 не вводит. Исторические owner runs не повторяются и не мигрируются.

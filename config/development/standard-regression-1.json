@@ -1,0 +1,19 @@
+{
+  "schema": "anima.audit-package-profile/1",
+  "profile_id": "standard-regression",
+  "revision": 1,
+  "purpose": "task.purpose",
+  "scope": "task.scope",
+  "candidate_binding": "task.candidate",
+  "run_rules": [{"id": "test", "producers": ["generic", "pytest-junit"]}],
+  "report_rules": {"selection": "task.report", "normalizations": ["1", "2"]},
+  "required_roles": ["execution-plan", "validation-receipt", "technical-report", "report-completion"],
+  "additional_materials": [
+    {"id": "primary", "selector": {"kind": "a3-sources", "run": "test"}, "role": "primary-evidence", "format": "A2 primary file", "format_version": "anima.dev-run/1", "producer": "dev_runner", "required": true, "dependencies": []},
+    {"id": "reproduction", "selector": {"kind": "input", "ref": "reproduction"}, "role": "reproduction-material", "format": "UTF-8 instructions", "format_version": null, "producer": "task-supplied", "required": true, "dependencies": []}
+  ],
+  "inclusion": {"default": "EMBEDDED", "overrides": "task.inclusion"},
+  "reproduction": {"input": "reproduction", "substitutions": "known-run-refs/1"},
+  "missing_policy": "record-and-continue-if-A4-valid",
+  "access_requests": ["run:test", "input:reproduction"]
+}
