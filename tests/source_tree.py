@@ -67,6 +67,7 @@ _VAL_DOC_SOURCES = frozenset({
     Path("labs/virtual_anima_lab/python/cognition/turn_status.py"),
     Path("labs/virtual_anima_lab/python/cognition/observable.py"),
     Path("labs/virtual_anima_lab/python/lifecycle/e26_r941_experiments.py"),
+    Path("labs/virtual_anima_lab/python/lifecycle/e26_historical_comparison.py"),
     Path("labs/virtual_anima_lab/python/lifecycle/e26_r944_fresh.py"),
     Path("labs/virtual_anima_lab/python/lifecycle/e26_r945_diagnostic.py"),
     Path("labs/virtual_anima_lab/python/lifecycle/e26_r945c_confirmatory.py"),

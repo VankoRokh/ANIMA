@@ -14,6 +14,7 @@ from unittest.mock import patch
 from anima.agent.generation_termination import classify_termination
 from anima.agent.native_tools import canonical
 from . import e26_reproducibility as frozen
+from . import e26_historical_comparison as historical
 from ..cognition.cognitive_result import build_cognitive_result, _bound_records, _project_result
 from ..cognition.claim_verification import ObservationClaimVerifier, _verify_captured_claim
 from ..cognition.coordinator import E25LabCognitiveCoordinator
@@ -407,13 +408,18 @@ def rebuild_raw(raw, destination):
     return memory
 
 
-def _stable(value):
-    # Only known runtime duration diagnostics are excluded. Budgets, verdicts,
-    # flags, IDs, order and all terminal/content fields remain compared.
+def _stable(value, path=()):
+    # Exclude durations only at known schema locations. An identically named
+    # field inside a wire response, claim, request or journal remains compared.
+    timing = {("latency_ms",), ("resource_budget", "elapsed_ms"),
+              ("execution", "resource_budget", "elapsed_ms"),
+              ("cognitive_result", "execution", "resource_budget", "elapsed_ms"),
+              ("claim_projection", "call", "latency_ms"),
+              ("claim_projection_call", "latency_ms")}
     if isinstance(value, dict):
-        return {k:_stable(v) for k,v in value.items() if k not in ("latency_ms", "elapsed_ms")}
+        return {k:_stable(v, path + (k,)) for k,v in value.items() if path + (k,) not in timing}
     if isinstance(value, list):
-        return [_stable(v) for v in value]
+        return [_stable(v, path + (i,)) for i,v in enumerate(value)]
     return value
 
 
@@ -441,6 +447,8 @@ def recorded_trajectory(fixture, raw, *, output, task, requirement, max_steps,
     adapter = NativeLabAdapter(base_url="http://127.0.0.1:8085", model=calls[0]["request"]["model"],
         trace_path=root / "generated-calls.jsonl", task=task, transport=transport, **(adapter_flags or {}))
     report = None
+    comparison = {"schema":historical.SCHEMA, "status":"NOT_COMPARED",
+                  "result_bytes_equal":False, "terminal_metadata":[]}
     try:
         report = coordinator.run_turn(adapter, turn_id=turn,
             memory_enabled=(fixture["trace"][0]["context_snapshot"]["memory_enabled"] if fixture["trace"] else True),
@@ -456,33 +464,76 @@ def recorded_trajectory(fixture, raw, *, output, task, requirement, max_steps,
             transport.fail("READ_ONLY_INVARIANT_CHANGED")
         if transport.index != len(calls):
             transport.fail("MISSING_GENERATED_REQUESTS", expected=len(calls), actual=transport.index)
-        if _stable(report) != _stable(original):
+        generated_calls = list(adapter.calls)
+        if report.get("claim_projection", {}).get("call") is not None:
+            generated_calls.append(report["claim_projection"]["call"])
+        try:
+            if len(generated_calls) != len(calls):
+                raise ValueError("generated call count differs")
+            for index, (archived, generated) in enumerate(zip(calls, generated_calls)):
+                left, source = historical.terminal_call(archived)
+                right, current = historical.terminal_call(generated, generated=True)
+                comparison["terminal_metadata"].append({"index":index, "archived":source, "generated":current,
+                    "wire_response_sha256":_sha(archived["raw_response"])})
+                if canonical(_stable(left)) != canonical(_stable(right)):
+                    transport.fail("MODEL_CALL_MISMATCH", call_index=index, generated=generated, expected=archived)
+            left_turn = historical.terminal_turn(original)
+            right_turn = historical.terminal_turn(report, generated=True)
+            comparison["terminal_metadata_status"] = "VERIFIED_FROM_RECORDED_WIRE"
+        except (ValueError, KeyError, TypeError) as error:
+            transport.fail("TERMINAL_METADATA_MISMATCH", reason=str(error))
+        if canonical(_stable(right_turn)) != canonical(_stable(left_turn)):
             transport.fail("TURN_OR_BUDGET_MISMATCH", generated=report)
         records = coordinator.decision_records(turn)
         if records != fixture["trace"]:
             transport.fail("JOURNAL_LENGTH_MISMATCH")
         result = build_cognitive_result(coordinator, report, requirement=requirement, research_calls=adapter.calls, claim_phase=claim_phase)
+        frozen.write_json(root / "generated-result.json", result)
         if fixture.get("result") is not None:
-            expected_result = fixture["result"].get("cognitive_result", fixture["result"])
+            try:
+                generated_aggregate = historical.aggregate_result(fixture, coordinator, memory, report,
+                    adapter.calls, requirement, result, host_profile=host_profile, claim_phase=claim_phase,
+                    read_only_unchanged=readonly_after == readonly_before and memory._core.core_execution is None)
+                expected_result = historical.terminal_aggregate(fixture["result"])
+                compared_result = historical.terminal_aggregate(generated_aggregate, generated=True)
+            except (ValueError, KeyError, TypeError) as error:
+                transport.fail("UNSUPPORTED_RESULT_CONTRACT", reason=str(error))
+            frozen.write_json(root / "generated-aggregate.json", generated_aggregate)
+            comparison["historical_format"] = ("HYBRID_AGGREGATE/0.1" if "cognitive_result" in fixture["result"]
+                                                else "R7_LEGACY_TEMPORAL_COMPLETION/508851d")
+            comparison["unrecorded_historical_fields"] = ([] if "cognitive_result" in fixture["result"] else ["cognitive_result"])
+            comparison["result_bytes_equal"] = False  # Parsed fixtures cannot establish source byte identity.
+            comparison["external_validation"] = {"historical_world_and_core_fingerprints":"NOT_RECORDED",
+                "replay_scope":"ISOLATED_RECONSTRUCTION_EVENTS_MEMORY_COUNT_NO_CORE_EXECUTION",
+                "live_world_validation":"NOT_RUN"}
         else:
             verifier = ObservationClaimVerifier(coordinator)
             expected_result = _project_result(original, fixture["trace"], requirement=requirement,
                 research_calls=fixture["model_calls"], claim_phase=None,
                 verify=lambda t,c: _verify_captured_claim(t,c,fixture["trace"],verifier._load_view),
                 evaluate_claims=lambda c: None)
-        if _stable(result) != _stable(expected_result):
-            transport.fail("COGNITIVE_RESULT_MISMATCH", generated=result, expected=expected_result)
-        frozen.write_json(root / "generated-result.json", result)
+            compared_result = result
+            comparison.update(historical_format="UNRECORDED_RESULT", unrecorded_historical_fields=["result"])
+        if canonical(_stable(compared_result)) != canonical(_stable(expected_result)):
+            transport.fail("COGNITIVE_RESULT_MISMATCH", generated=compared_result, expected=expected_result)
+        if ({"events":_sha(memory._core.event_log.load_events()),
+             "memory_count":memory._core.memory_store.count()} != readonly_before
+                or memory._core.core_execution is not None):
+            transport.fail("READ_ONLY_INVARIANT_CHANGED_DURING_COMPARISON")
+        comparison["status"] = "SEMANTIC_MATCH" if fixture.get("result") is not None else "CHECKED_SOURCE_PROJECTION_MATCH"
     except ReplayDivergence:
         pass
     records = coordinator.decision_records(turn)
     frozen.write_json(root / "generated-journal.json", records)
     frozen.write_json(root / "generated-turn.json", report)
+    frozen.write_json(root / "comparison.json", comparison)
     summary = {"schema":SCHEMA,"arm":"T-recorded","policy":"EXACT_PRESERVE",
                "status":"DIVERGED" if transport.first_divergence else "MATCHED",
                "matched_requests":transport.index,"first_divergence":transport.first_divergence,
                "journal_equal":records == fixture["trace"],
                "result_equal":transport.first_divergence is None,
+               "comparison":comparison, "result_equality":("VERSION_AWARE_SEMANTIC_NOT_BYTES" if fixture.get("result") is not None
+                                                           else "CHECKED_SOURCE_PROJECTION_NO_RECORDED_RESULT"),
                "runtime_timing":"DIAGNOSTIC_ONLY", "source_authority":"ISOLATED_SYNTHETIC_RESTORATION",
                "read_only_invariant_checked":report is not None}
     frozen.write_json(root / "summary.json", summary)

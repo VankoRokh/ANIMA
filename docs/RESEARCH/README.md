@@ -59,6 +59,10 @@
 
 ## Отдельные направления
 
+[B1 / R95-02: совместимость исторического replay](e2-6-r95-b1-historical-replay-v02.md):
+version-aware comparator, targeted controls и подготовка отдельного owner replay;
+полная матрица Original/Recovery до исполнения имеет статус NOT_RUN.
+
 [Историческая таблица направлений](legacy-index.md#отдельные-направления).
 
 ## Иерархия
