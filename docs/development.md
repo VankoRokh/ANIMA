@@ -2014,14 +2014,14 @@ source verification выполнялся успешно; отмена не вы�
 Общий GUI smoke прошёл. Audit layout probe охватывает light/dark/graphite и
 760×540/900×900/1440×900; построение widgets не равно UX acceptance.
 
-Существенное незакрытое ограничение: расширенная GUI suite дала 15 PASS и
+Промежуточное ограничение до исправления observer: расширенная GUI suite дала 15 PASS и
 2 FAIL / 103,00 s: native ZIP reopening и второй GUI process с package reopening
 превышали исходный 15 s deadline. Повторные отрицательные результаты сохранены.
 Phase timestamps показывают задержку startup/event delivery до 11–14 s при
 простаивающих worker threads; faulthandler указывает на Tk update/mainloop.
 Причина UNKNOWN; не установлено, совпадает ли она с исторической нестабильностью
 R2. Новый Tcl pathname callback defect при этом отдельно воспроизведён RED и
-проверен GREEN на real native dialogs. Нельзя считать это полным GREEN всего F01.
+проверен GREEN на real native dialogs. На том промежуточном этапе это не являлось полным GREEN всего F01.
 Deadlines и исходные acceptance criteria не увеличены/не ослаблены. Native driver
 ожидает mapped dialog/local grab, передаёт корректные root coordinates и проверяет
 mapped button; callback assertions попадают в strict diagnostics.
@@ -2121,3 +2121,35 @@ PASS здесь относится к указанным автоматизир�
 Реализация: [Audit views](../scripts/dev_console/audit_views.py),
 [package adapter](../scripts/dev_console/packaging.py),
 [safe widget events](../scripts/dev_console/widget_events.py).
+
+Локальный итоговый реестр и галерея: `README.md`, `RESULTS-08306b5.json` и
+`SCREENSHOTS.json` в указанном R1 evidence directory. Галерея содержит девять
+actual screenshots: список packages, все четыре шага, compact confirmation,
+dependencies, четыре verification dimensions и ошибка обязательного поля.
+Palette/неизменённые views сняты на ad637dd; финальные list/step4/error —
+`08306b5-q2-*` на чистом 08306b5, GUI code 9332e2d. Перед capture обработаны
+Configure/Expose и проверены фактическая ширина scroll contents/видимость selection.
+Ранние незавершённые captures сохранены отдельно и не считаются UI verdict.
+
+Отклонения/границы: compact layout использует vertical scroll; вторичные copy/details
+actions при длинной summary могут требовать scroll также в wide mode. Primary
+prepare/build/verify доступны сверху. Количество records ограничено page_limit,
+индекс не является integrity verification. Stored observation не становится текущим
+после reopening. Закрытие во время packaging может дать partial; detached packaging
+не гарантируется. Это сохранённые границы A4, не новая автоматизация resume/retry.
+Runtime и backend A2–A4, profiles, historical Evidence и release roadmap не изменены.
+
+Самостоятельный старт владельцем:
+
+```bash
+cd /home/vanko/Projects/ANIMA
+.venv/bin/python -B -m scripts.dev_console
+```
+
+Короткий owner checklist: дважды открыть owner ZIP через native dialog после нового
+GUI process; пройти четыре шага нового draft с конкретным report и checkbox roles;
+проверить пустое обязательное поле, Apply/Discard JSON и readonly immutable plan;
+отменить confirmation, затем отдельно prepare/build нового уникального ID; сверить
+выделенную строку и summary; verify без grants и с одним необходимым allow-run;
+сменить ZIP и проверить очистку grants/raw/result; проверить wheel/context menu
+и reopening со stored (не текущим) observation. Пользовательский R1 run — NOT_RUN.
