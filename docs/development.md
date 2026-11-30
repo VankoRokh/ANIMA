@@ -3142,7 +3142,7 @@ checks и AST новых modules — PASS. После commit обязатель�
 [dev_summary.py](../scripts/dev_summary.py) предоставляет локальное deterministic
 представление зарегистрированных outcomes, без LLM, evaluator, нового normalizer
 или source/ZIP verification. Summary независима от A4 и не добавляется в primary
-run или обязательные package materials. A7.4 GUI, A7.5/A6.5 и cancellation не входят
+run или обязательные package materials. GUI описан в A7.4 ниже; A7.5/A6.5 и cancellation не входят
 в реализацию. Действующие A2–A4 и A7.1 schemas/semantics не меняются.
 
 Новые задания используют `anima.dev-workflow/2`, approval `/2`, event/state/stage/
@@ -3292,3 +3292,140 @@ verification не выполнялась. Исторические bytes и ис
 историческими, позднее исполнение регистрируется этой отдельной записью.
 
 Методика и фактические результаты: [проверки A7.3](TESTING/Result_Summary_A7_3.md).
+
+## A7.4 — Automated Workflow GUI Integration
+
+### Статус и границы
+
+Development Console использует действующие A7.2/A7.3 workflow v2 как основной
+сценарий: выбрать подготовленное задание → прочитать назначение/критерии/scope →
+подтвердить → получить summary/A3/package. GUI не создаёт executor, normalizer,
+resolver, evaluator или verifier. A2–A4, A7.1 и coordinator/renderer implementation
+не меняются; GUI source не входит в backend tool binding. Backend продолжает
+отвергать несовместимую tool/Python identity. Новые dependencies/daemon/БД отсутствуют.
+A7.5/A6.5, cancellation и Runtime Observability не реализованы.
+
+### Settings и service boundary
+
+В settings schema `anima.dev-console-settings/1` добавлено поле `workflows_root`.
+Прежний exact набор полей принимается с in-memory default `evidence_root/workflows`;
+новый полный набор также валиден. Иные неизвестные/неполные поля отвергаются.
+Load не перезаписывает настройки; новое поле сохраняется только явным Save, через
+прежний atomic save/backup. Default — `~/ANIMA-Evidence/workflows/`, без создания
+каталогов от выбора пути. Это GUI location, не параллельная конфигурация coordinator.
+Темы/scale/log limits/page limit и ручные инструменты сохранены.
+
+[workflows.py](../scripts/dev_console/workflows.py) — ограниченный headless adapter:
+
+| API | Ответственность |
+| --- | --- |
+| index | Первые 100 непосредственных каталогов выбранного canonical root; bounded filtering/pagination, saved state/summary/report/package отдельно |
+| inspect, observe | Backend inspect/status/ledger readers; exact directory/task binding, без generation/recovery/verify |
+| summary_state | Различить доступность pending/error/partial/corrupt; metrics/integrity — A7.3 view/read_bundle |
+| confirmation | Exact task/preview hash, settings revision и operation; v1 только read-only; full preview должен укладываться в утверждённый GUI display limit |
+| dispatch | Fixed argv существующего CLI, выбранный pinned Python, stdin DEVNULL, отдельная session, local operation log |
+| operation_log | Ограниченные последние 16 KiB exact GUI operation log; не произвольный filesystem reader |
+
+Index сортирует только загруженную область по сохранённому ledger UTC, не выдаёт
+её за глобальную историю. UNREGISTERED, PARTIAL, CORRUPT и UNSUPPORTED видимы;
+отрицательные outcomes не исключаются. Root не сканируется рекурсивно, ZIP hashes
+не вычисляются при обычном refresh. Symlink/unsafe root/path отвергаются существующими
+backend helpers. Package links ограничены exact task output identity.
+
+Approval/start передаются CLI `start DIRECTORY --approve TASK_HASH --detach`.
+Разрешения из inspect становятся разрешениями только после явного owner confirmation;
+не берутся автоматически из manifest/profile. Adapter может до 5 s ожидать именно
+короткую CLI submission, не A2 execution; timeout не отменяет процесс и не разрешает
+retry. Успешная отправка остаётся DISPATCHED_NOT_ACCEPTED. CLI refusal показывается
+в контексте операции, с local log/traceback, без имитации активного workload.
+
+Explicit continue запускает существующий foreground `continue` в отдельной session
+с file stdout/stderr; worker/UI не ждёт всей цепочки. Backend lock/reservations,
+no duplicate execution, immutable bindings и recovery policy остаются authority.
+Никаких сигналов по сохранённым PID/PGID. Закрытие GUI не завершает coordinator/A2.
+Publication/передача материалов не входят в действия GUI.
+
+### Рабочее пространство
+
+[workflow_views.py](../scripts/dev_console/workflow_views.py) — лениво создаваемые
+views внутри прежних семи разделов. В Испытаниях/Процессах/Истории/Отчётах/Аудите
+первая вкладка — «Подготовленные workflow», вторая — «Ручные A2 / A3 / A4».
+Ручные controllers работают в прежних пределах. `show_manual` открывает именно
+manual pane, exact A3 link выбирает зарегистрированный report, не первый/latest.
+
+- **Обзор:** первые 20 workflow directories, до пяти строк сохранённых результатов,
+  отдельные summary/report/package states и переход к exact выбранному заданию.
+  Частичная область указана, глобальные показатели не вычисляются. Dashboard прокручивается.
+- **Испытания:** prepared task preview: purpose/scope, candidate/execution snapshots,
+  criteria refs, полный argv/cwd/producer, artifacts, timeout/grace, profile и access;
+  полные inputs/resources/preconditions/snapshot bases/recovery/hashes доступны в
+  technical details и confirmation scope. Нет ручного переноса package metadata.
+- **Процессы:** семь stage outcomes, acceptance observation, saved state и diagnostics
+  отдельно от liveness NOT_CHECKED; explicit continue с подтверждением, operation log.
+- **История:** фильтр ID/title и enum status, pagination и exact transitions ко всем
+  связанным материалам. Manual A2 history с прежними фильтрами остаётся доступной.
+- **Отчёты:** structured A7.3 summary — основное представление, negative problems перед
+  статистикой, groups/criteria/counts/duration из DTO без суммирования или пересчёта.
+  Неизвестное не заменяется 0. Полный JSON и A3 доступны отдельно.
+- **Аудит:** сохранённые build identity/ZIP path/bytes/hash и отдельные четыре
+  verification dimensions. UTC observation показан явно; stored verification не
+  становится текущей проверкой. Новая проверка открывает manual A4 target, очищая
+  прежние allowlists; разрешения запрашиваются его действующим явным механизмом.
+
+Из выбранного задания доступны summary, preview, stages/package и technical tabs,
+A3, primary run, copy ZIP/checksum, package directory и явная дополнительная verify.
+Стандартный сценарий не требует обхода всех разделов. Material popup использует
+принятый PopupManager и exact selection token. Не создаётся новый дизайн/palette.
+В compact mode index раскрывается отдельно; после выбора виден результат, полный
+список/пагинация доступны через «Список заданий». Wide mode сохраняет resizable panes.
+Локальные dialogs принадлежат root; Escape/Cancel не дают approval.
+
+### Pending и error semantics
+
+| GUI summary state | Значение |
+| --- | --- |
+| NOT_STARTED | PREPARED/APPROVED, execution ещё не зарегистрирован |
+| EXECUTION_PENDING | Ожидается execution/reporting; saved RUNNING не является liveness |
+| PENDING | Reporting уже записан, summary ещё не опубликована |
+| READY / NOTICE | A7.3 view доступна; notice отдельно от полноценной A3 summary |
+| ERROR | Зарегистрированный summary ERROR stage с исходной причиной |
+| PARTIAL | Сохранён partial primary bundle; автоматического recovery нет |
+| CORRUPT / UNAVAILABLE | Broken/unsupported bindings или derived bytes; подтверждённых metrics нет |
+| LEGACY_NO_SUMMARY | V1 read-only, без автоматического retrospective generation |
+
+Первичная summary доступна до завершения A4. Отсутствующая delivery revision
+показывается как PENDING отдельно от готовности primary. Ошибки workflow и package
+не скрываются за положительными test counts. COMPLETED workflow не является test
+PASS; UNVERIFIED authenticity означает отсутствие независимого подтверждения.
+
+Selections независимы по разделам; callbacks связываются с directory, generation
+и settings revision. Stale queued операции отвергаются до backend вызова; начатая
+утверждённая операция не отменяется сменой GUI selection. Устаревший index не
+перезаписывает selected row новым для неё наблюдением более старой давности:
+строка/details используют одно selected observation. Settings reset очищает прежние
+payloads. Сохранённое RUNNING не превращается в ACTIVE по GUI эвристике.
+
+Selected-only refresh — 1.5 s, максимум 120 успешных/ошибочных observations до
+ручного refresh. Скрытые panes не опрашиваются, весь root не сканируется на каждом
+тике. WAITING/BLOCKED после трёх стабильных тиков прекращают ненужный refresh;
+COMPLETED ждёт только незавершённой delivery publication. Tight polling, automatic
+retry/reconciliation/cleanup и фиктивный процент отсутствуют. Bounded dispatcher
+прежний: два worker threads, main-thread widget updates, no join on close.
+
+### Scoped owner acceptance A7.3
+
+Owner workflow `a7-3-owner-c6330c2-18689f` прочитан без изменения/повторного execution.
+Решение владельца — ACCEPTED_SCOPED. Семь stages DONE, execution COMPLETED,
+criterion documentation original UNKNOWN / normalized PASS / trusted=true;
+27 passed, 0 failed/errors/skipped, execution wall 7.8392981459983275 s.
+Summary прочитана владельцем; A3 CONSISTENT, resolver READY. Сохранённая verification:
+Integrity MATCHED, Completeness COMPLETE, Provenance CONSISTENT, Authenticity
+UNVERIFIED. ZIP 122096 bytes, SHA-256
+`d509b0d1dfc3a28345801c2ee2576d666106bb86040862892ed69890f20d8565`.
+
+Первое сообщение `Summary unavailable; inspect summary stage error/partial records`
+зарегистрировано отдельно. Время первого запроса не сохранено, причина UNKNOWN;
+ранний запрос до publication — гипотеза, не подтверждённый root cause. A7.4 различает
+pending/error/corrupt явно, не меняя исторические A7.3 records или CLI bytes.
+
+Методика, RED/GREEN, screenshots и ограничения среды: [проверки A7.4](TESTING/Workflow_GUI_A7_4.md).

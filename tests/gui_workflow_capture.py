@@ -14,6 +14,7 @@ class XImage(c.Structure):
 def capture(widget, path):
     """Real visible X11 window pixels. No conceptual rendering or image editing."""
     widget.update_idletasks()
+    if not widget.winfo_exists() or not widget.winfo_viewable():raise RuntimeError('Capture target not mapped; no image claimed')
     name=c.util.find_library('X11')
     if not name:raise RuntimeError('X11 capture unavailable; screenshots BLOCKED')
     lib=c.CDLL(name);lib.XOpenDisplay.argtypes=[c.c_char_p];lib.XOpenDisplay.restype=c.c_void_p
@@ -21,11 +22,16 @@ def capture(widget, path):
     lib.XDestroyImage.argtypes=[c.POINTER(XImage)];lib.XCloseDisplay.argtypes=[c.c_void_p]
     display=lib.XOpenDisplay(None)
     if not display:raise RuntimeError('Desktop display unavailable; screenshots BLOCKED')
-    image=None
+    image=None;errors=[]
+    # External-display X errors must not reach Tk's handler for its own display.
+    handler_type=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_void_p)
+    handler=handler_type(lambda display,event:(errors.append(True),0)[1])
+    lib.XSetErrorHandler.argtypes=[c.c_void_p];lib.XSetErrorHandler.restype=c.c_void_p
+    previous=lib.XSetErrorHandler(c.cast(handler,c.c_void_p))
     try:
         width,height=widget.winfo_width(),widget.winfo_height()
         image=lib.XGetImage(display,widget.winfo_id(),0,0,width,height,c.c_ulong(-1).value,2)
-        if not image:raise RuntimeError('Mapped framebuffer unavailable')
+        if not image or errors:raise RuntimeError('X11 framebuffer not ready; no image claimed')
         view=image.contents
         if (view.bits_per_pixel,view.byte_order,view.red_mask,view.green_mask,view.blue_mask)!=(32,0,0xff0000,0xff00,0xff):raise RuntimeError('Unsupported X11 pixel format')
         data=c.string_at(view.data,view.bytes_per_line*height);rows=[]
@@ -39,6 +45,7 @@ def capture(widget, path):
     finally:
         if image:lib.XDestroyImage(image)
         lib.XCloseDisplay(display)
+        lib.XSetErrorHandler(previous)
 
 
 def wait_for(root, app, predicate, seconds=8):
