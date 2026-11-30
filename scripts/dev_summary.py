@@ -183,6 +183,43 @@ def compact(payload):
     return '\n'.join(lines)
 
 
+def owner_text(payload):
+    """CLI presentation only; immutable renderer/1 bundle bytes stay unchanged."""
+    lines = [compact(payload)]
+    delivery = payload.get('delivery')
+    if delivery:
+        labels = dict(execution='Испытания', reporting='Отчёт A3', summary='Сводка',
+                      resolver='Профиль пакета', prepare='Подготовка пакета',
+                      build='Сборка пакета', verify='Проверка пакета')
+        lines.append('Этапы: '+ '; '.join(label+' — '+delivery['stages'].get(stage, {}).get('status', 'NOT_RUN')
+                                         for stage, label in labels.items()))
+    if any(g['criterion']['normalized'] == 'UNKNOWN' and g['producer']['kind'] == 'generic'
+           for g in payload['groups']):
+        lines.append('Проблема: A3 не устанавливает научный verdict для generic process; '
+                     'UNKNOWN требует чтения специализированного научного отчёта.')
+    if not payload['problems']:
+        lines.append('Проблемы: не зарегистрированы. Действия: повторный запуск не требуется; '
+                     'следующий этап — по решению владельца.')
+    lines.append('Подробные журналы: '+payload['links']['workflow']+'/operations/')
+    return '\n'.join(lines)
+
+
+def unavailable_text(base, state, row):
+    """Explain saved state without polling, recovery or primary artifact reads."""
+    partial = store.safe(base, 'summaries/primary').exists()
+    status = row['status'] if row else ('PARTIAL' if partial else 'PENDING')
+    if not row and not partial and state['status'] in ('PREPARED', 'APPROVED'):
+        status = 'NOT_STARTED'
+    action = ('Дождаться завершения локального процесса и повторить summary; не запускать start повторно.'
+              if status == 'PENDING' and state['status'] == 'RUNNING' else
+              'Изучить сохранённые status и operations/*.result.json; не повторять завершённый run.')
+    reason = row.get('error') if row else state.get('diagnostic')
+    return (f"Этап: сводка — {status}. Workflow: {state['status']}; "
+            f"текущий этап: {state['stage'] or 'нет'}. Итоговая сводка пока недоступна. "
+            f"Проблема: {_text(reason) if reason else 'нет записи завершённой публикации'}. "
+            f"Действия: {action} Подробные журналы: {base}/operations/")
+
+
 def markdown(payload):
     lines=['# ANIMA — краткий результат', '', *[_text(x)+'  ' for x in compact(payload).splitlines()], '', '## Подробности', '',
            f"Тип: `{payload['kind']}`; renderer `{payload['renderer']['version']}`", '',
@@ -316,13 +353,14 @@ def delivery_payload(payload,state,outcomes,ref,digest):
 def view(base):
     from scripts import dev_workflow as w
     base,task,profile,digest=w.load(base)
-    store.derive(base,digest,task['workflow_id'])
+    state=store.derive(base,digest,task['workflow_id'])
     r.require(task['schema'].endswith('/2'),'Legacy workflow: explicitly create retrospective summary in a separate output directory')
     path=store.safe(base,'summaries/delivery-index.json')
     if path.exists():payload=read_bundle(base,store.read(path))
     else:
         row=w.latest(dict(base=base,task=task,digest=digest),'summary')
-        r.require(row is not None and row['status']=='DONE','Summary unavailable; inspect summary stage error/partial records')
+        if row is None or row['status'] != 'DONE':
+            raise ValueError(unavailable_text(base,state,row))
         payload=read_bundle(base,row['data']['reference'])
     r.require(payload['workflow_id']==task['workflow_id'] and payload['run_id']==task['inputs']['run']['run_id'] and
               payload['source_binding']['task_sha256']==digest,'Summary/task identity mismatch')

@@ -113,7 +113,8 @@ forged knowledge authority и terminal metadata. Диагностика врем
 
 ## Самостоятельный replay и автоматизация
 
-Статус полной матрицы: **NOT_RUN**. Подготовленный immutable A7 task привязан
+При подготовке статус полной матрицы был **NOT_RUN** (исторический handoff
+сохранён). Результат исполнения зарегистрирован ниже. Immutable A7 task привязан
 к окончательным SHA/tree, Python/tool hashes, оригинальным input hashes и новым
 output roots. Его локальное расположение и готовые команды — в
 `~/ANIMA-Evidence/v0.2/E2.6/B1/owner-handoff.json` и `owner-workflow.sh`.
@@ -150,3 +151,106 @@ R95-02 владельцем. При превышении существующи�
 
 Повторный запуск требует нового task/run/output; historical Evidence не
 перезаписываются. После реализации и подготовки B1 работа останавливается.
+
+## Финализация B1 Owner Validation — 30 ноября 2026 года
+
+Пользовательские научные испытания завершены на чистом snapshot
+`4a465720fda3230ff5721fd20a1df786ced19aa0`, tree
+`a61cde5954280bc9207050155ffe45046da930b8`. Это snapshot испытаний;
+последующие изменения CLI и документации не получают его научный PASS автоматически.
+Владелец подтвердил Scientific verdict **PASS**. Проверены сохранённые bindings
+и результаты; повторный replay не выполнялся.
+
+Источник: `~/ANIMA-Evidence/v0.2/E2.6/B1/scientific-4a465720fda3/b1-replay-summary.json`,
+SHA-256 `6d8eb862531bca5f5a453cffe3ad060fe8914bf9dab73efc299a8eeadddad13c`.
+Семантика сравнения — VERSION_AWARE_SEMANTIC_NOT_BYTES.
+
+| Проверка | Результат |
+| --- | --- |
+| Original / Recovery | 28/28 / 28/28 |
+| Exact requests / exact journals | 185/185 / 56/56 |
+| Semantic results | 56/56 |
+| Terminal checks | 185 |
+| Расхождения | Нет, во всех четырёх группах |
+| Исторические bytes | `historical_bytes_unchanged=true` |
+| Offline regression того же запуска | 235 passed, 0 failed/errors/skipped |
+
+Workflow `~/ANIMA-Evidence/workflows/b1-4a465720fda3/b1-4a465720fda3`:
+ledger/state согласованы (sequence 24), task SHA-256
+`7b5cb0d31aa9576028fd1d436940451ff41be33f69b810f3498a4083ede80b80`.
+Проверены hashes семи outcome records и связанные Summary/A3 bundles.
+
+| Этап Owner Workflow | Состояние |
+| --- | --- |
+| execution | DONE; A2 COMPLETED, 32,906 с |
+| reporting | DONE; A3 CONSISTENT, authoritative_final=true |
+| summary | DONE; A3_SUMMARY |
+| resolver | DONE; READY |
+| prepare | DONE |
+| build | DONE |
+| verify | DONE; cli_exit=0, readiness=true |
+| Workflow / delivery | COMPLETED / опубликована |
+
+Научный replay — generic process для A3: сохранённый normalized criterion
+`UNKNOWN`, trusted=true. Это отсутствие специализированной научной нормализации,
+а не отрицание PASS из `b1-replay-summary.json`. UNKNOWN не переписан в PASS.
+Owner validation не является независимым аудитом.
+
+Локальный пакет:
+`~/ANIMA-Evidence/packages/b1-4a465720fda3/b1-4a465720fda3-package/package.zip`,
+2 855 295 bytes; SHA-256
+`f5463fbafa8a27f45768e95e6d2dfa1547f70a2e47f3d481b3ce34e4d4297815`.
+Размер и текущий hash повторно сопоставлены с build record. Сохранённая verification
+от `2026-11-30T18:31:34.780465+00:00`: Integrity MATCHED, Completeness COMPLETE,
+Provenance CONSISTENT, Authenticity UNVERIFIED. Повторная полная verification
+не выполнялась, публикация пакета не разрешена и не производилась.
+
+### Причина сообщения Summary unavailable
+
+В [view](../../scripts/dev_summary.py) сообщение выдавалось, если delivery index
+отсутствовал и ledger ещё не содержал `summary=DONE`, либо summary завершилась
+другим состоянием. Оно смешивало ожидание и ошибку. В B1 сохранённая summary
+завершилась без ошибки: outcome зарегистрирован в
+`2026-11-30T18:31:30.803704+00:00`, весь workflow — в
+`2026-11-30T18:31:35.145464+00:00`. Текущее чтение исходной команды успешно.
+Время первого неудачного запроса не записано. Ранний запрос до регистрации
+summary — совместимая с фактами гипотеза, но историческая причина **UNKNOWN**.
+Повреждение или сбой генерации сохранёнными outcomes не подтверждаются.
+
+Исправлена только CLI-диагностика: NOT_STARTED/PENDING/PARTIAL и сохранённые
+ERROR/WAITING различаются, показываются этап, результат, действия и путь к logs.
+Готовая CLI-сводка перечисляет семь этапов и объясняет generic UNKNOWN.
+`--json` готовой сводки, immutable bundles и renderer/1 не изменены.
+Подробные журналы остаются в `operations/`; автоматических retries/polling нет.
+Исторические handoff, task, Evidence и `owner-workflow.sh` не редактировались.
+
+Повторное чтение из актуального checkout:
+
+```bash
+.venv/bin/python -B -m scripts.dev_workflow summary "$HOME/ANIMA-Evidence/workflows/b1-4a465720fda3/b1-4a465720fda3"
+```
+
+Первоначальная wrapper-команда также работает; её прежний вывод raw scientific
+JSON сохранён. Исправленный CLI даёт русскую краткую сводку перед ним.
+
+### Статус R95-02 и граница следующей работы
+
+**R95-02 закрыт в области B1 owner validation**: historical comparison исправлен,
+полная согласованная Original/Recovery матрица PASS, инфраструктурные этапы
+завершены. Это не закрытие остальных findings R9.5 и не независимый verdict.
+Backend attestation NOT_VERIFIED; live world validation NOT_RUN; исторические
+world/Core fingerprints NOT_RECORDED. B2, fresh inference, Godot experiments,
+independent audit и Development Console не запускались. Следующая граница требует
+отдельного решения владельца; повторять завершённый B1 run не требуется.
+
+### Проверки изменений финализации
+
+Targeted developer validation: `tests/test_dev_summary.py` — 49 passed за 44,16 с;
+после уточнения generic UNKNOWN и добавления фактического CLI/read-only контроля —
+8 passed, 42 deselected за 4,79 с. `tests/test_documentation.py` — 27 passed
+за 7,64 с. Это короткие проверки исправления CLI и документации, не повторный
+научный replay. Полная регрессия NOT_RUN: runtime/comparator/executors не менялись;
+Summary suite включает positive/negative, integrity, publication/recovery и
+реальные synthetic workflow cases. Финальные static checks повторяются после
+commit; новые протоколы сохраняются отдельно в
+`~/ANIMA-Evidence/v0.2/E2.6/B1/finalization-20261130-01/`.

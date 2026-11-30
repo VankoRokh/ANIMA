@@ -728,7 +728,7 @@ def main():
         elif args.operation=='summary':
             from scripts import dev_summary
             value=dev_summary.view(args.directory)
-            print(a3.canonical(value).decode(),end='') if args.json else print(dev_summary.compact(value))
+            print(a3.canonical(value).decode(),end='') if args.json else print(dev_summary.owner_text(value))
             return 0
         elif args.operation=='continue':value=run(args.directory,continuing=True)
         elif args.operation=='_worker':worker(args.directory,args.operation_id);return 0

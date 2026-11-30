@@ -60,8 +60,9 @@
 ## Отдельные направления
 
 [B1 / R95-02: совместимость исторического replay](e2-6-r95-b1-historical-replay-v02.md):
-version-aware comparator, targeted controls и подготовка отдельного owner replay;
-полная матрица Original/Recovery до исполнения имеет статус NOT_RUN.
+version-aware comparator и завершённая owner validation на `4a465720fda3`:
+Original 28/28, Recovery 28/28, Scientific PASS; R95-02 закрыт в области B1.
+Все семь этапов workflow DONE; независимый аудит не выполнялся.
 
 [Историческая таблица направлений](legacy-index.md#отдельные-направления).
 

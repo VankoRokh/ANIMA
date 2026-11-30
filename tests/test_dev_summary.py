@@ -251,3 +251,56 @@ def test_view_cli_readonly_and_publication_boundaries(terminal,monkeypatch):
     # No report generation or verifier may be called by view.
     monkeypatch.setattr(a3,'generate',lambda *a,**kw:pytest.fail('View generated report'))
     assert s.compact(s.view(c['base'])) and a3.inventory(run)==before
+    cli = subprocess.run([sys.executable, '-B', '-m', 'scripts.dev_workflow', 'summary', str(c['base'])],
+                         capture_output=True, text=True, check=True)
+    assert 'Подробные журналы:' in cli.stdout
+    assert a3.inventory(run) == before
+
+
+@pytest.mark.parametrize('case,expected', [
+    ('pending', 'PENDING'), ('prepared', 'NOT_STARTED'),
+    ('partial', 'PARTIAL'), ('error', 'ERROR'), ('waiting', 'WAITING'),
+])
+def test_unpublished_summary_explains_saved_state_without_writes(terminal, monkeypatch, case, expected):
+    c, run, _ = terminal()
+    if case == 'partial':
+        folder = c['base']/'summaries/primary'
+        folder.mkdir(parents=True)
+        (folder/'summary.md').write_text('preserved partial')
+    if case in ('error', 'waiting'):
+        row = dict(status=expected, error=dict(reason='synthetic failure'))
+        monkeypatch.setattr(w, 'latest', lambda *args: row)
+    if case == 'prepared':
+        original = store.derive
+        def prepared_state(*args):
+            state = original(*args)
+            state.update(status='PREPARED', stage=None)
+            return state
+        monkeypatch.setattr(store, 'derive', prepared_state)
+    before = a3.inventory(c['base']); primary = a3.inventory(run)
+    with pytest.raises(ValueError, match=expected) as error:
+        s.view(c['base'])
+    assert 'Действия:' in str(error.value) and '/operations/' in str(error.value)
+    if case == 'pending': assert 'Дождаться' in str(error.value)
+    assert before == a3.inventory(c['base']) and primary == a3.inventory(run)
+
+
+def test_owner_cli_preserves_renderer_and_explains_generic_unknown(terminal):
+    c, _, _ = terminal(kind='generic')
+    payload = collect(c)
+    payload['delivery'] = dict(workflow_state='COMPLETED', packaging_state='DONE',
+                               dimensions={}, zip=None, stages={'summary': {'status': 'DONE'}})
+    before = a3.canonical(payload); rendered = s.markdown(payload)
+    text = s.owner_text(payload)
+    assert 'Сводка — DONE' in text and 'Испытания — NOT_RUN' in text
+    assert 'UNKNOWN требует чтения специализированного научного отчёта' in text
+    assert 'Подробные журналы:' in text
+    assert s.markdown(payload) == rendered and a3.canonical(payload) == before
+
+
+def test_owner_cli_does_not_explain_skipped_pytest_as_generic(terminal):
+    c, _, _ = terminal('<testcase classname="unit" name="skip"><skipped/></testcase>',
+                       required=[dict(classname='unit', name='skip')])
+    payload = collect(c)
+    assert payload['groups'][0]['criterion']['normalized'] == 'UNKNOWN'
+    assert 'generic process' not in s.owner_text(payload)
