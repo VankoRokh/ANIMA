@@ -32,7 +32,7 @@ def workflow(setup, tmp_path, monkeypatch, request):
     profile=profiles.load_profile(profiles.TEMPLATE)
     data=inputs(profile,run,None,tmp_path)
     task=w.make_task('workflow','Synthetic workflow',data,plan,profile,
-        workflow_root=tmp_path/'workflows',packages_root=tmp_path/'packages')
+        workflow_root=tmp_path/'workflows',packages_root=tmp_path/'packages',summary=False)
     task['limits'].update(execution=10,reporting=5,resolver=5,prepare=5,build=5,verify=5)
     fixture=(task,profile,run,marker)
     yield fixture

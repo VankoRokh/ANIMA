@@ -1,4 +1,4 @@
-"""Finite A7.2 coordinator: A2 -> A3 -> A7.1 -> A4. Local only; no summary/GUI."""
+"""Finite A7.2 coordinator: A2 -> A3 -> A7.1 -> A4. Local only; versioned deterministic summary, no GUI."""
 import argparse
 from contextlib import contextmanager
 import copy
@@ -34,11 +34,32 @@ def _boundary(point, base):
     """No-op seam for owned subprocess fault fixtures; no environment fault switches."""
 
 
-def tool_identity():
+def tool_identity(summary=True):
+    modules = (sys.modules[__name__], records, profiles, r, a3, a4, run_core_acceptance)
+    if summary:
+        from scripts import dev_summary
+        modules += (dev_summary,)
     return dict(python=str(Path(sys.executable).absolute()), python_version=platform.python_version(),
         python_sha256=r.digest(Path(sys.executable)),
-        sources={Path(m.__file__).name:r.digest(Path(m.__file__)) for m in
-                 (sys.modules[__name__], records, profiles, r, a3, a4, run_core_acceptance)})
+        sources={Path(m.__file__).name:r.digest(Path(m.__file__)) for m in modules})
+
+
+
+def approved_operations(task):
+    return (['execute'] if task['mode']=='execute-prepared' else []) + ['report'] + (['summary','delivery'] if task['schema'].endswith('/2') else []) + ['resolve','prepare','build','verify']
+
+
+def publish_delivery(c):
+    from scripts import dev_summary
+    try:
+        _boundary('before_delivery_publication', c['base'])
+        with supervisor_deadline(c['task']['limits']['delivery']):
+            result = dev_summary.delivery(c)
+        _boundary('after_delivery_publication', c['base'])
+        return result
+    except (Exception, Deadline) as exc:
+        records.new(c['base'], 'summary-errors/'+uuid.uuid4().hex+'.json', dict(type=type(exc).__name__, reason=str(exc), utc=r.utc()))
+        return None
 
 
 def requests(task, profile):
@@ -49,8 +70,9 @@ def requests(task, profile):
 
 
 def validate(task, profile):
-    a4.fields(task, 'schema workflow_id title criteria mode profile_binding inputs plan tool outputs access limits recovery')
-    r.require(task['schema'] == records.SCHEMA, 'Unsupported workflow task')
+    modern = task.get('schema') == 'anima.dev-workflow/2'
+    a4.fields(task, 'schema workflow_id title criteria mode profile_binding inputs plan tool outputs access limits recovery'+(' summary' if modern else ''))
+    r.require(task['schema'] in (records.SCHEMA, 'anima.dev-workflow/2'), 'Unsupported workflow task')
     r.identifier(task['workflow_id']); profiles.text(task['title'])
     profiles.validate(profile); profiles.check_binding(profile, task['profile_binding']); profiles.validate_task(profile, task['inputs'])
     r.validate(task['plan'])
@@ -67,7 +89,7 @@ def validate(task, profile):
     a4.fields(task['tool'], 'python python_version python_sha256 sources')
     profiles.absolute(task['tool']['python']); profiles.text(task['tool']['python_version']); profiles.checksum(task['tool']['python_sha256'])
     r.require(type(task['tool']['sources']) is dict and set(task['tool']['sources']) ==
-        {'dev_workflow.py','dev_workflow_records.py','dev_workflow_profiles.py','dev_runner.py','dev_report.py','dev_package.py','run_core_acceptance.py'}, 'Unsupported tool sources')
+        {'dev_workflow.py','dev_workflow_records.py','dev_workflow_profiles.py','dev_runner.py','dev_report.py','dev_package.py','run_core_acceptance.py'} | ({'dev_summary.py'} if modern else set()), 'Unsupported tool sources')
     for value in task['tool']['sources'].values(): profiles.checksum(value)
     a4.fields(task['outputs'], 'workflow_root packages_root reservations_root')
     for value in task['outputs'].values(): profiles.absolute(value)
@@ -77,7 +99,10 @@ def validate(task, profile):
         r.require(not p.is_relative_to(repo) and not p.is_relative_to(base) and p not in (Path('/'),Path.home(),Path.home()/'ANIMA-Evidence'), 'Unsafe output root')
     wr = Path(task['outputs']['workflow_root']); pk = Path(task['outputs']['packages_root'])
     r.require(not wr.is_relative_to(pk) and not pk.is_relative_to(wr), 'Overlapping workflow/package roots')
-    a4.fields(task['limits'], 'validation execution reporting resolver prepare build verify')
+    a4.fields(task['limits'], 'validation execution reporting resolver prepare build verify'+(' summary delivery' if modern else ''))
+    if modern:
+        from scripts import dev_summary
+        dev_summary.validate_policy(task['summary'], task['plan'])
     for value in task['limits'].values():
         r.number(value);r.require(.001<=value<=86400,'Unsupported workflow wall limit (allowed .001..86400 seconds)')
     a4.fields(task['recovery'], 'execution_retry reconciliation report_partial package_partial diagnostic_packaging report_generation')
@@ -91,13 +116,16 @@ def validate(task, profile):
     return task
 
 
-def make_task(workflow_id, title, inputs, plan, profile, *, mode='execute-prepared', workflow_root=None, packages_root=None):
-    task = dict(schema=records.SCHEMA, workflow_id=workflow_id, title=title,
+def make_task(workflow_id, title, inputs, plan, profile, *, mode='execute-prepared', workflow_root=None, packages_root=None, summary=True):
+    task = dict(schema='anima.dev-workflow/2' if summary else records.SCHEMA, workflow_id=workflow_id, title=title,
         criteria=[dict(id='planned-criteria',input_ref='plan'), dict(id='reproduction',input_ref=profile['reproduction']['input'])],
-        mode=mode, profile_binding=profiles.binding(profile), inputs=copy.deepcopy(inputs), plan=copy.deepcopy(plan), tool=tool_identity(),
+        mode=mode, profile_binding=profiles.binding(profile), inputs=copy.deepcopy(inputs), plan=copy.deepcopy(plan), tool=tool_identity(summary),
         outputs=dict(workflow_root=str(Path(workflow_root or Path.home()/'ANIMA-Evidence/workflows').absolute()),
                      packages_root=str(Path(packages_root or Path.home()/'ANIMA-Evidence/packages').absolute()), reservations_root=records.registry_root()),
         limits=dict(DEFAULT_LIMITS), recovery=dict(RECOVERY, report_generation=inputs['report']['mode']=='current'))
+    if summary:
+        task['summary'] = dict(renderer='1', labels=[])
+        task['limits'].update(summary=30, delivery=30)
     task['access'] = requests(task, profile)
     return validate(task, profile)
 
@@ -110,7 +138,7 @@ def prepare(task, profile):
     if not marker.exists():
         r.require(not any(root.iterdir()), 'Nonempty unregistered workflow root')
         r.exclusive(marker,(records.SCHEMA+'\n').encode());r.sync_directory(root)
-    r.require(not marker.is_symlink() and marker.read_text() == records.SCHEMA+'\n','Invalid workflow root marker')
+    r.require(not marker.is_symlink() and marker.read_text() in (records.SCHEMA+'\n', 'anima.dev-workflow/2\n'),'Invalid workflow root marker')
     base = root/task['workflow_id'];base.mkdir(mode=0o700)
     task_hash = records.new(base,'task.json',task); profile_hash = records.new(base,'profile.json',profile)
     records.new(base,'bindings.json',dict(task_sha256=task_hash,profile_sha256=profile_hash))
@@ -149,11 +177,11 @@ def _check_access(task, profile, grants):
 def approval_record(base, task, profile, digest, ledger_required=True):
     approval = records.read(records.safe(base,'approval.json'))
     a4.fields(approval,'schema workflow_id task_sha256 profile_binding plan_sha256 preview_sha256 grants outputs operations owner utc')
-    r.require(approval['schema'] == records.APPROVAL and approval['workflow_id'] == task['workflow_id'] and
+    r.require(approval['schema'] == records.version(task, records.APPROVAL) and approval['workflow_id'] == task['workflow_id'] and
               approval['task_sha256'] == digest and approval['profile_binding'] == task['profile_binding'] and
               approval['plan_sha256'] == task['inputs']['run']['plan_sha256'] and
               approval['preview_sha256'] == inspect(base)['preview_sha256'] and approval['outputs'] == task['outputs'], 'Approval binding mismatch')
-    r.require(approval['operations'] == (['execute'] if task['mode']=='execute-prepared' else []) + ['report','resolve','prepare','build','verify'], 'Approval operations mismatch')
+    r.require(approval['operations'] == approved_operations(task), 'Approval operations mismatch')
     profiles.text(approval['owner']);r.utc_value(approval['utc']);_check_access(task,profile,approval['grants'])
     expected = a3.sha(a3.canonical(approval))
     r.require(records.read(records.safe(base,'approval-binding.json')) == {'sha256':expected}, 'Approval checksum mismatch')
@@ -178,10 +206,10 @@ def approve(base, task_sha256, grants=None, owner=None):
                 records.publish(base,records.derive(base,digest,task['workflow_id']))
             else:r.require(len(rows)==1 and rows[0]['payload']=={'sha256':a3.sha(a3.canonical(approval))},'Approval ledger binding mismatch')
             return approval
-        approval=dict(schema=records.APPROVAL,workflow_id=task['workflow_id'],task_sha256=digest,
+        approval=dict(schema=records.version(task, records.APPROVAL),workflow_id=task['workflow_id'],task_sha256=digest,
             profile_binding=task['profile_binding'],plan_sha256=task['inputs']['run']['plan_sha256'],
             preview_sha256=inspect(base)['preview_sha256'],grants=grants,outputs=task['outputs'],
-            operations=(['execute'] if task['mode']=='execute-prepared' else [])+['report','resolve','prepare','build','verify'],
+            operations=approved_operations(task),
             owner=owner or getpass.getuser(),utc=r.utc())
         sha=records.new(base,'approval.json',approval);records.new(base,'approval-binding.json',{'sha256':sha})
         records.append(base,'approved',dict(sha256=sha));records.publish(base,records.derive(base,digest,task['workflow_id']))
@@ -191,7 +219,7 @@ def approve(base, task_sha256, grants=None, owner=None):
 def context(base):
     base,task,profile,digest=load(base)
     approval=approval_record(base,task,profile,digest)
-    r.require(task['tool']==tool_identity(),'Tool/Python identity changed')
+    r.require(task['tool']==tool_identity(task['schema'].endswith('/2')),'Tool/Python identity changed')
     records.reservations(task,base)
     # Use the requested subset, never excess grants, for actual operations.
     scope={k:task['access'][k] for k in ('runs','files')}
@@ -263,7 +291,7 @@ def status(base):
         resolver_status=resolution['data'].get('status') if resolution else None,
         canonical_spec='specs/'+resolution['data']['spec_sha256']+'.json' if resolution and 'spec_sha256' in resolution['data'] else None,
         package_record=built['data'] if built else None,verification_observation=verified['data'] if verified else None,
-        summary='NOT_IMPLEMENTED; A7.3')
+        summary=outcome('summary') if task['schema'].endswith('/2') else 'NOT_IMPLEMENTED; A7.3')
     return state
 
 
@@ -273,7 +301,7 @@ def set_state(c, state, stage=None, diagnostic=None):
 
 
 def result_record(c, stage, operation, status, data=None, error=None):
-    value=dict(schema=records.STAGE,task_sha256=c['digest'],operation=operation,stage=stage,status=status,data=data or {},error=error)
+    value=dict(schema=records.version(c['task'], records.STAGE),task_sha256=c['digest'],operation=operation,stage=stage,status=status,data=data or {},error=error)
     records.validate_stage(value,c['digest'])
     name='operations/'+operation+'.result.json'
     records.new(c['base'],name,value)
@@ -448,16 +476,19 @@ def worker(base, operation):
         base,task,profile,digest=load(base)
         invocation=records.read(records.safe(base,'operations/'+operation+'.json'))
         a4.fields(invocation,'schema task_sha256 operation stage')
-        r.require(invocation['schema']==records.STAGE and invocation['task_sha256']==digest and invocation['operation']==operation and invocation['stage'] in records.STAGES[1:],'Invalid worker invocation')
+        r.require(invocation['schema']==records.version(task, records.STAGE) and invocation['task_sha256']==digest and invocation['operation']==operation and invocation['stage'] in records.stages(task)[1:],'Invalid worker invocation')
         r.require(any(e['type']=='intent' and e['payload']==dict(stage=invocation['stage'],operation=operation,kind='mechanical') for e in records.ledger(base)),'Worker without durable intent')
         records.new(base,'operations/'+operation+'.claim.json',dict(task_sha256=digest,operation=operation,identity=r.identity(os.getpid()),utc=r.utc()))
-        stage=invocation['stage'];c=dict(base=base,digest=digest)
+        stage=invocation['stage'];c=dict(base=base,digest=digest,task=task)
         def expired(sig, frame):raise Deadline()
         previous=signal.signal(signal.SIGALRM,expired);signal.setitimer(signal.ITIMER_REAL,task['limits'][stage])
         try:
             # Initialization material reads share the stage deadline and durable error channel.
             c=context(base)
             if stage=='reporting':data=reporting(c)
+            elif stage=='summary':
+                from scripts import dev_summary
+                data=dev_summary.primary(c)
             elif stage=='resolver':
                 data=resolved(c);name='specs/'+data['spec_sha256']+'.json'
                 if records.safe(base,name).exists():r.require(records.read_bytes(records.safe(base,name))==a3.canonical(data['spec']),'Existing spec bytes changed')
@@ -500,13 +531,14 @@ def _pending(c, stage):
 
 
 def operation(c, stage, force=False):
+    r.require(stage in records.stages(c['task'])[1:], 'Stage not approved for task version')
     pending=_pending(c,stage)
     saved=latest(c,stage)
     if not force and saved and saved['status'] in ('DONE','DIAGNOSTIC'):return saved
     if pending and pending['status']=='WAITING':raise Waiting(str(pending['error']))
     with records.locked(c['base'],'operation.lock'):pass
     operation=stage+'-'+uuid.uuid4().hex
-    records.new(c['base'],'operations/'+operation+'.json',dict(schema=records.STAGE,task_sha256=c['digest'],operation=operation,stage=stage))
+    records.new(c['base'],'operations/'+operation+'.json',dict(schema=records.version(c['task'], records.STAGE),task_sha256=c['digest'],operation=operation,stage=stage))
     records.append(c['base'],'intent',dict(stage=stage,operation=operation,kind='mechanical'))
     _boundary('before_'+stage,c['base'])
     log=records.safe(c['base'],'operations/'+operation+'.log')
@@ -541,9 +573,14 @@ def complete(c):
     next_actions=[]
     if verification['cli_exit']!=0 or not verification['readiness']:next_actions.append('Review verification findings and target binding; not a fully verified package')
     if latest(c,'reporting')['status']=='ERROR':next_actions.append('Diagnostic package only; reporting requires owner review, no automatic partial recovery')
-    payload=dict(schema=records.COMPLETION,task_sha256=c['digest'],approval_sha256=a3.sha(a3.canonical(c['approval'])),
+    payload=dict(schema=records.version(c['task'], records.COMPLETION),task_sha256=c['digest'],approval_sha256=a3.sha(a3.canonical(c['approval'])),
         stages=state['stages'],summary='NOT_IMPLEMENTED; A7.3',execution_snapshot=c['task']['plan']['snapshot'],
         package=package_data,verification=verification,next_actions=next_actions)
+    if c['task']['schema'].endswith('/2'):
+        summary = latest(c,'summary')
+        payload['summary'] = summary['data'].get('reference') if summary else None
+        payload['delivery'] = publish_delivery(c)
+        if not summary or summary['status']!='DONE': payload['next_actions'].append('Summary unavailable; review preserved summary error')
     data=a3.canonical(payload);name='completions/'+a3.sha(data)+'.json'
     if not records.safe(c['base'],name).exists():records.new(c['base'],name,payload)
     _boundary('before_completion',c['base'])
@@ -604,19 +641,25 @@ def run(base, continuing=False):
                         observe_execution(c)
                     else:launch_execution(c)
                 else:observe_execution(c)
-            for stage in records.STAGES[1:]:
+            for stage in records.stages(c['task'])[1:]:
                 # Worker wall deadline plus a fixed 3s supervisor startup/teardown allowance.
                 with supervisor_deadline(c['task']['limits'][stage]+3):
-                    c=guarded_context(base);set_state(c,'RUNNING',stage)
+                    c=guarded_context(base)
+                    if stage=='resolver' and latest(c,'reporting')['status']=='ERROR':
+                        r.require(c['task']['recovery']['diagnostic_packaging'] and c['task']['inputs']['report']['mode']=='current', 'Reporting failed; diagnostic packaging not approved')
+                    set_state(c,'RUNNING',stage)
                     outcome=operation(c,stage,force=continuing and stage=='verify')
                     if outcome['status'] not in ('DONE','DIAGNOSTIC'):
-                        if stage=='reporting' and outcome['status']=='ERROR' and c['task']['recovery']['diagnostic_packaging'] and c['task']['inputs']['report']['mode']=='current':continue
+                        if stage=='summary' and outcome['status']=='ERROR':continue
+                        if stage=='reporting' and outcome['status']=='ERROR' and (c['task']['schema'].endswith('/2') or (c['task']['recovery']['diagnostic_packaging'] and c['task']['inputs']['report']['mode']=='current')):continue
                         if outcome['status']=='WAITING':raise Waiting(str(outcome['error']))
                         raise ValueError(str(outcome['error']))
             complete(c)
         except Deadline:set_state(c,'WAITING',stage,dict(code='COORDINATOR_STAGE_TIMEOUT',reason='Child completion unknown; A2 not cancelled',next_action='Inspect records; explicitly continue after owned work is finished'))
         except Waiting as exc:set_state(c,'WAITING',stage,dict(code='WAITING',reason=str(exc),next_action='Inspect records; explicit continue or A2 reconciliation by owner'))
         except (ValueError,OSError,KeyError,TypeError,subprocess.SubprocessError) as exc:set_state(c,'BLOCKED',stage,dict(code=type(exc).__name__,reason=str(exc),next_action='Inspect preserved evidence; no automatic retry or new package ID'))
+        if c['task']['schema'].endswith('/2'):
+            publish_delivery(c)
         return status(base)
 
 
@@ -664,7 +707,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest='operation',required=True)
     prep=sub.add_parser('prepare');group=prep.add_mutually_exclusive_group(required=True);group.add_argument('--task');group.add_argument('--documentation')
     prep.add_argument('--profile');prep.add_argument('--candidate');prep.add_argument('--workflow-id');prep.add_argument('--root');prep.add_argument('--packages-root')
-    for name in ('inspect','status','continue'):sub.add_parser(name).add_argument('directory')
+    for name in ('inspect','status','continue','summary'):sub.add_parser(name).add_argument('directory')
+    sub.choices['summary'].add_argument('--json', action='store_true')
     approve_parser=sub.add_parser('approve');approve_parser.add_argument('directory');approve_parser.add_argument('--task-sha256',required=True);approve_parser.add_argument('--grants');approve_parser.add_argument('--owner')
     start=sub.add_parser('start');start.add_argument('directory');start.add_argument('--approve');start.add_argument('--detach',action='store_true')
     coordinate=sub.add_parser('_coordinate');coordinate.add_argument('directory');coordinate.add_argument('gate',type=int)
@@ -681,6 +725,11 @@ def main():
         elif args.operation=='inspect':value=inspect(args.directory)
         elif args.operation=='approve':value=approve(args.directory,args.task_sha256,records.read(Path(args.grants)) if args.grants else None,args.owner)
         elif args.operation=='status':value=status(args.directory)
+        elif args.operation=='summary':
+            from scripts import dev_summary
+            value=dev_summary.view(args.directory)
+            print(a3.canonical(value).decode(),end='') if args.json else print(dev_summary.compact(value))
+            return 0
         elif args.operation=='continue':value=run(args.directory,continuing=True)
         elif args.operation=='_worker':worker(args.directory,args.operation_id);return 0
         elif args.operation=='_coordinate':

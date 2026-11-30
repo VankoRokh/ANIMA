@@ -17,6 +17,19 @@ STAGE = 'anima.dev-workflow-stage/1'
 COMPLETION = 'anima.dev-workflow-completion/1'
 STATUSES = {'PREPARED', 'APPROVED', 'RUNNING', 'WAITING', 'BLOCKED', 'COMPLETED'}
 STAGES = ('execution', 'reporting', 'resolver', 'prepare', 'build', 'verify')
+STAGES_V2 = ('execution', 'reporting', 'summary', 'resolver', 'prepare', 'build', 'verify')
+
+
+def stages(task):
+    return STAGES_V2 if task['schema'] == 'anima.dev-workflow/2' else STAGES
+
+
+def version(task, schema):
+    return schema.rsplit('/', 1)[0] + ('/2' if task['schema'] == 'anima.dev-workflow/2' else '/1')
+
+
+def task_version(base, schema):
+    return version(read(safe(base, 'task.json')), schema)
 MAX_RECORD = 4 * 1024 * 1024
 MAX_LEDGER = 16 * 1024 * 1024
 MAX_EVENTS = 1024
@@ -112,7 +125,7 @@ def ledger(base):
         runner.require(len(line) <= MAX_RECORD, 'Oversized ledger event')
         row = runner.parse_json(line)
         package.fields(row, 'schema sequence previous utc type payload')
-        runner.require(row['schema'] == EVENT and type(row['sequence']) is int and row['sequence'] == i,
+        runner.require(row['schema'] == task_version(base, EVENT) and type(row['sequence']) is int and row['sequence'] == i,
                        'Invalid ledger sequence/schema')
         runner.require(row['previous'] == previous, 'Ledger hash-chain mismatch')
         runner.utc_value(row['utc']); runner.require(type(row['payload']) is dict, 'Invalid event payload')
@@ -124,7 +137,7 @@ def ledger(base):
 def append(base, kind, payload):
     rows = ledger(base)
     runner.require(len(rows) < MAX_EVENTS, 'Ledger event limit exceeded')
-    obj = dict(schema=EVENT, sequence=len(rows), previous=report.sha(report.canonical(rows[-1])) if rows else '0'*64,
+    obj = dict(schema=task_version(base, EVENT), sequence=len(rows), previous=report.sha(report.canonical(rows[-1])) if rows else '0'*64,
                utc=runner.utc(), type=kind, payload=payload)
     # One-line canonical serialization; hash-chain uses canonical(obj).
     import json
@@ -139,7 +152,8 @@ def append(base, kind, payload):
 
 
 def derive(base, task_hash, workflow_id):
-    state = dict(schema=STATE, workflow_id=workflow_id, task_sha256=task_hash, status='PREPARED', stage=None,
+    task = read(safe(base, 'task.json')); selected = stages(task)
+    state = dict(schema=version(task, STATE), workflow_id=workflow_id, task_sha256=task_hash, status='PREPARED', stage=None,
                  diagnostic=None, stages={}, completion=None, last_sequence=-1, last_hash='0'*64)
     intents = {}; dispatches = 0; outcomes = set(); approval_sha = None
     for row in ledger(base):
@@ -153,12 +167,12 @@ def derive(base, task_hash, workflow_id):
             approval_sha=payload['sha256'];state['status'] = 'APPROVED'
         elif kind == 'state':
             package.fields(payload, 'status stage diagnostic')
-            runner.require(approval_sha is not None and payload['status'] in ('RUNNING','WAITING','BLOCKED') and payload['stage'] in STAGES, 'Invalid workflow state transition')
+            runner.require(approval_sha is not None and payload['status'] in ('RUNNING','WAITING','BLOCKED') and payload['stage'] in selected, 'Invalid workflow state transition')
             validate_diagnostic(payload['diagnostic'])
             state.update(payload)
         elif kind == 'intent':
             package.fields(payload, 'stage operation kind')
-            runner.require(payload['stage'] in STAGES and payload['kind'] in ('dispatch','observe','mechanical'), 'Invalid stage intent')
+            runner.require(payload['stage'] in selected and payload['kind'] in ('dispatch','observe','mechanical'), 'Invalid stage intent')
             runner.identifier(payload['operation']); runner.require(payload['operation'] not in intents, 'Duplicate operation ID')
             intents[payload['operation']] = payload
             if payload['kind'] == 'dispatch':
@@ -168,22 +182,28 @@ def derive(base, task_hash, workflow_id):
             runner.require(payload['operation'] not in outcomes,'Duplicate operation outcome')
             outcomes.add(payload['operation'])
             runner.require(payload['operation'] in intents and intents[payload['operation']]['stage'] == payload['stage'], 'Outcome without intent')
-            runner.require(payload['stage'] in STAGES and payload['status'] in ('DONE','DIAGNOSTIC','WAITING','ERROR'), 'Invalid stage outcome')
+            runner.require(payload['stage'] in selected and payload['status'] in ('DONE','DIAGNOSTIC','WAITING','ERROR'), 'Invalid stage outcome')
             runner.require(payload['record']=='operations/'+payload['operation']+'.result.json','Invalid outcome path identity')
             profiles.checksum(payload['sha256']); path = safe(base, payload['record'])
             runner.require(report.sha(read_bytes(path)) == payload['sha256'], 'Stage outcome checksum mismatch')
             result = read(path); validate_stage(result, task_hash)
+            runner.require(result['schema'] == version(task, STAGE), 'Stage protocol mismatch')
             runner.require(result['operation'] == payload['operation'] and result['stage'] == payload['stage'] and result['status'] == payload['status'], 'Stage event/result mismatch')
             state['stages'][payload['stage']] = copy.deepcopy(payload)
         elif kind == 'complete':
             package.fields(payload, 'record sha256'); profiles.checksum(payload['sha256'])
             runner.require(report.sha(read_bytes(safe(base, payload['record']))) == payload['sha256'], 'Completion checksum mismatch')
-            runner.require(all(s in state['stages'] for s in STAGES), 'Incomplete stage delivery')
+            runner.require(all(s in state['stages'] for s in selected), 'Incomplete stage delivery')
             done=read(safe(base,payload['record']))
-            package.fields(done,'schema task_sha256 approval_sha256 stages summary execution_snapshot package verification next_actions')
-            runner.require(done['schema']==COMPLETION and done['task_sha256']==task_hash and done['approval_sha256']==approval_sha and done['stages']==state['stages'],'Completion binding mismatch')
+            package.fields(done,'schema task_sha256 approval_sha256 stages summary execution_snapshot package verification next_actions'+(' delivery' if task['schema'].endswith('/2') else ''))
+            runner.require(done['schema']==version(task, COMPLETION) and done['task_sha256']==task_hash and done['approval_sha256']==approval_sha and done['stages']==state['stages'],'Completion binding mismatch')
             runner.require(payload['record']=='completions/'+payload['sha256']+'.json','Invalid completion path')
-            runner.require(all(state['stages'][s]['status'] in ('DONE','DIAGNOSTIC') for s in STAGES if s!='reporting') and state['stages']['reporting']['status'] in ('DONE','ERROR'),'Incomplete stage outcomes')
+            runner.require(all(state['stages'][s]['status'] in ('DONE','DIAGNOSTIC') for s in selected if s not in ('reporting','summary')) and state['stages']['reporting']['status'] in ('DONE','ERROR'),'Incomplete stage outcomes')
+            if 'summary' in selected:
+                runner.require(state['stages']['summary']['status'] in ('DONE','ERROR'), 'Unfinished summary stage')
+                from scripts import dev_summary
+                if done['summary'] is not None: dev_summary.read_bundle(base, done['summary'])
+                if done['delivery'] is not None: dev_summary.read_bundle(base, done['delivery'])
             runner.require(type(done['next_actions'])is list and all(type(v)is str for v in done['next_actions']),'Invalid next actions')
             state.update(status='COMPLETED', stage=None, diagnostic=None, completion=payload)
         state['last_sequence'] = row['sequence']; state['last_hash'] = report.sha(report.canonical(row))
@@ -210,14 +230,15 @@ def validate_diagnostic(value):
 
 def validate_index(value):
     package.fields(value, 'schema workflow_id task_sha256 status stage diagnostic stages completion last_sequence last_hash')
-    runner.require(value['schema'] == STATE and value['status'] in STATUSES, 'Invalid state index')
+    selected = STAGES_V2 if value['schema'] == 'anima.dev-workflow-state/2' else STAGES
+    runner.require(value['schema'] in (STATE, 'anima.dev-workflow-state/2') and value['status'] in STATUSES, 'Invalid state index')
     runner.identifier(value['workflow_id']); profiles.checksum(value['task_sha256']); profiles.checksum(value['last_hash'])
     runner.require(type(value['last_sequence']) is int and value['last_sequence'] >= 0 and type(value['stages']) is dict,
                    'Invalid state index fields')
-    runner.require(value['stage'] is None or value['stage'] in STAGES, 'Invalid index stage')
+    runner.require(value['stage'] is None or value['stage'] in selected, 'Invalid index stage')
     validate_diagnostic(value['diagnostic'])
     for stage,entry in value['stages'].items():
-        runner.require(stage in STAGES,'Invalid stage index key');package.fields(entry,'stage operation record sha256 status')
+        runner.require(stage in selected,'Invalid stage index key');package.fields(entry,'stage operation record sha256 status')
         runner.require(entry['stage']==stage and entry['status'] in ('DONE','DIAGNOSTIC','ERROR','WAITING'),'Invalid stage index entry')
         runner.identifier(entry['operation']);profiles.relative(entry['record']);profiles.checksum(entry['sha256'])
     if value['completion'] is not None:
@@ -228,7 +249,8 @@ def validate_index(value):
 
 def validate_stage(value, task_hash):
     package.fields(value, 'schema task_sha256 operation stage status data error')
-    runner.require(value['schema'] == STAGE and value['task_sha256'] == task_hash and value['stage'] in STAGES and
+    selected = STAGES_V2 if value['schema'] == 'anima.dev-workflow-stage/2' else STAGES
+    runner.require(value['schema'] in (STAGE, 'anima.dev-workflow-stage/2') and value['task_sha256'] == task_hash and value['stage'] in selected and
                    value['status'] in ('DONE','DIAGNOSTIC','WAITING','ERROR'), 'Invalid stage record')
     runner.identifier(value['operation']); runner.require(type(value['data']) is dict, 'Invalid stage data')
     runner.require((value['status'] in ('ERROR','WAITING')) == (value['error'] is not None),'Invalid outcome/error relationship')
