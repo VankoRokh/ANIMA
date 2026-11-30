@@ -23,8 +23,8 @@ class ExecutionViews:
         self.buffer = b''
         self.log_generation = 0
         self.tail_id = None
-        tests = app.views['Испытания']
-        processes = app.views['Процессы']
+        tests = app.manual_views['Испытания']
+        processes = app.manual_views['Процессы']
         for frame in (tests, processes):
             for child in frame.winfo_children():
                 child.destroy()
@@ -67,7 +67,7 @@ class ExecutionViews:
         self.table.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
         self.table.bind('<<TreeviewSelect>>', self.select_row)
         from .interactions import table_menu, run_actions
-        def primary(directory):app.show('Процессы');self.select_process(directory)
+        def primary(directory):app.show_manual('Процессы');self.select_process(directory)
         table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:run_actions(app,row,lambda directory:app.browser.open_report(directory),primary),lambda:app.revision)
         self.process_details = tk.StringVar(value='Saved RUNNING не означает ACTIVE. Cancel API не реализован.')
         ttk.Label(details_frame, textvariable=self.process_details, wraplength=650).pack(anchor='w', pady=4)
@@ -252,7 +252,7 @@ class ExecutionViews:
 
     def dispatched(self, directory, result):
         self.operation_logs[directory] = result['operation_log']
-        self.app.show('Процессы')
+        self.app.show_manual('Процессы')
         self.select_process(directory)
         self.process_details.set('DISPATCHED_NOT_ACCEPTED — ' + directory)
         self.app.error('DISPATCHED_NOT_ACCEPTED: проверяется saved state, не живость.', json.dumps(result, ensure_ascii=False))
@@ -282,7 +282,7 @@ class ExecutionViews:
 
     def watch(self):
         if self.app.closed: return
-        if self.app.current_section == 'Процессы' and self.process_selected and self.watch_count < 40:
+        if self.app.current_section == 'Процессы' and (not hasattr(self.app,'mode_tabs') or self.app.mode_tabs['Процессы'].index('current')==1) and self.process_selected and self.watch_count < 40:
             value = getattr(self, 'last_observed', {})
             if value.get('status') not in api.runner.TERMINAL or value.get('reporting') in ('ABSENT', 'PARTIAL_OR_UNKNOWN'):
                 self.update_selected()

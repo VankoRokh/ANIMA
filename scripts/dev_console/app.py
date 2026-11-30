@@ -20,7 +20,7 @@ FUTURE = {
 }
 LABELS = {
     'repository_path': 'Репозиторий', 'evidence_root': 'Корень Evidence', 'runs_root': 'Каталог запусков',
-    'packages_root': 'Каталог пакетов', 'python_executable': 'Исполняемый Python', 'theme': 'Тема',
+    'workflows_root': 'Каталог заданий workflow', 'packages_root': 'Каталог пакетов', 'python_executable': 'Исполняемый Python', 'theme': 'Тема',
     'font_scale': 'Масштаб шрифта (0.75–2.0)', 'log_initial_bytes': 'Начальное чтение лога, bytes',
     'log_limit_bytes': 'Предел просмотра лога, bytes', 'page_limit': 'Записей на странице',
 }
@@ -93,6 +93,14 @@ class Console:
             if section in FUTURE:
                 ttk.Label(view, text=f'{section} — NOT_IMPLEMENTED', font='TkHeadingFont').pack(anchor='w', pady=12)
                 ttk.Label(view, text=FUTURE[section], wraplength=650, justify='left').pack(anchor='w')
+        self.manual_views={};self.workflow_hosts={};self.mode_tabs={}
+        for section in ('Испытания','Процессы','История','Отчёты','Аудит'):
+            host=self.views[section]
+            for child in host.winfo_children():child.destroy()
+            tabs=ttk.Notebook(host);tabs.pack(fill='both',expand=True);self.mode_tabs[section]=tabs
+            auto=ttk.Frame(tabs);manual=ttk.Frame(tabs)
+            tabs.add(auto,text='Подготовленные workflow');tabs.add(manual,text='Ручные A2 / A3 / A4')
+            self.manual_views[section]=manual;self.workflow_hosts[section]=auto
         self._build_overview()
         self._build_settings()
         from .execution_views import ExecutionViews
@@ -101,6 +109,9 @@ class Console:
         self.browser = BrowserViews(self)
         from .audit_views import AuditViews
         self.audit=AuditViews(self)
+        from .workflow_views import WorkflowViews
+        self.workflows=WorkflowViews(self)
+        for name,tabs in self.mode_tabs.items():tabs.bind('<<NotebookTabChanged>>',lambda event,section=name:self.show(section) if hasattr(self,'current_section') and self.current_section==section else None)
         from .interactions import install
         install(root)
         from .widget_events import install_wheel
@@ -125,16 +136,23 @@ class Console:
         ttk.Label(view, text='Обзор проекта', font='TkHeadingFont').pack(anchor='w', pady=8)
         ttk.Label(view, textvariable=self.settings_warning, wraplength=650).pack(anchor='w', pady=4)
         notebook = ttk.Notebook(view); notebook.pack(fill='both', expand=True)
-        dashboard = ttk.Frame(notebook, padding=12); text_frame = ttk.Frame(notebook)
-        notebook.add(dashboard, text='Состояние проекта'); notebook.add(text_frame, text='Технические данные')
-        self.dashboard = {}
+        dashboard_host = ttk.Frame(notebook); text_frame = ttk.Frame(notebook)
+        from .browser_views import BrowserViews
+        dashboard=BrowserViews.scroll_page(dashboard_host)
+        notebook.add(dashboard_host, text='Состояние проекта'); notebook.add(text_frame, text='Технические данные')
+        self.dashboard = {};self.overview_labels=[]
         for title in ('Repository и Git', 'Рабочая среда', 'Хранилища', 'Результаты'):
             group = ttk.LabelFrame(dashboard, text=title, padding=8); group.pack(fill='x', pady=5)
             variable = tk.StringVar(value='Сведения ещё не получены')
             self.dashboard[title] = variable
-            ttk.Label(group, textvariable=variable, wraplength=700).pack(anchor='w')
+            label=ttk.Label(group, textvariable=variable, wraplength=700);label.pack(anchor='w',fill='x')
+            self.overview_labels.append(label)
         ttk.Button(dashboard, text='Подготовить испытание', command=lambda:self.show('Испытания')).pack(anchor='w', pady=5)
         ttk.Button(dashboard, text='История и отчёты', command=lambda:self.show('История')).pack(anchor='w', pady=5)
+        quick=ttk.Frame(dashboard);quick.pack(fill='x',pady=3)
+        self.workflow_choice=tk.StringVar();self.overview_workflows={}
+        self.workflow_chooser=ttk.Combobox(quick,textvariable=self.workflow_choice,state='readonly',width=30);self.workflow_chooser.pack(fill='x')
+        ttk.Button(quick,text='Открыть выбранное задание и результат',command=lambda:self.open_workflow(self.overview_workflows[self.workflow_choice.get()]) if self.workflow_choice.get() in self.overview_workflows else None).pack(anchor='w')
         self.overview_text = tk.Text(text_frame, height=17, wrap='word', state='disabled', takefocus=True)
         scroll = ttk.Scrollbar(text_frame, command=self.overview_text.yview)
         self.overview_text.configure(yscrollcommand=scroll.set)
@@ -171,7 +189,7 @@ class Console:
         ttk.Label(view, text=str(self.settings_path), wraplength=650).grid(row=1, column=0, columnspan=3, sticky='w', pady=6)
         self.fields = {}
         categories = [('Рабочая среда', ('repository_path','python_executable')),
-                      ('Хранилища', ('evidence_root','runs_root','packages_root')),
+                      ('Хранилища', ('evidence_root','runs_root','packages_root','workflows_root')),
                       ('Внешний вид', ('theme','font_scale')),
                       ('Ограничения отображения', ('log_initial_bytes','log_limit_bytes','page_limit'))]
         for group_row, (category, keys) in enumerate(categories, start=2):
@@ -217,11 +235,21 @@ class Console:
         self.current_section = name
         self.nav_choice.set(name)
         for section,button in self.nav_buttons.items():button.configure(text=('▸ ' if section==name else '')+section,style='NavActive.TButton' if section==name else 'TButton')
+        if hasattr(self,'workflows') and name in self.mode_tabs and self.mode_tabs[name].index('current')==0:
+            self.workflows.shown(name)
+            return
         if name == 'Аудит' and hasattr(self,'audit'):self.audit.refresh()
         if name == 'История' and hasattr(self, 'browser'):
             self.browser.load_history()
         if name == 'Процессы' and hasattr(self, 'execution'):
             self.execution.refresh()
+
+    def show_manual(self,name):
+        if name in self.mode_tabs:self.mode_tabs[name].select(1)
+        self.show(name)
+
+    def open_workflow(self,directory,section='Испытания'):
+        self.mode_tabs[section].select(0);self.show(section);self.workflows.panels[section].open(directory)
 
     def resize_event(self,event):
         if event.widget!=self.root or getattr(self,'_resize_pending',False):return
@@ -241,6 +269,8 @@ class Console:
         visible=self.nav_override if self.nav_override is not None else self.root.winfo_width()>=1050
         if visible:self.navigation.grid()
         else:self.navigation.grid_remove()
+        for label in self.overview_labels:label.configure(wraplength=max(260,self.root.winfo_width()-(280 if visible else 90)))
+        if hasattr(self,'workflows'):self.workflows.adapt()
         if hasattr(self,'browser'):self.browser.adapt(self.root.winfo_width())
         if hasattr(self,'audit'):self.audit.adapt(self.root.winfo_width())
 
@@ -310,6 +340,7 @@ class Console:
         self.execution.reset()
         self.browser.reset()
         self.audit.reset()
+        self.workflows.reset()
         theme = settings.theme
         if theme not in ('system','light','dark','graphite') and theme not in self.style.theme_names():
             self.error(f'Theme {theme} недоступна; используется system.')
@@ -328,6 +359,10 @@ class Console:
             value['recent']=history(settings,limit=20)['rows'][:5]
         except Exception as exc:
             value['recent_error']=str(exc)
+        try:
+            from .workflows import index
+            value['workflow_index']=index(settings,limit=20)
+        except Exception as exc:value['workflow_error']=str(exc)
         return value
 
     def refresh(self):
@@ -346,6 +381,14 @@ class Console:
         self.dashboard['Рабочая среда'].set(str(paths.get('python', {}).get('version') or 'Python недоступен') + '\nTcl/Tk: ' + self.gui_environment['Tcl/Tk'] + '; backend: ' + self.gui_environment['Tk backend'])
         self.dashboard['Хранилища'].set('\n'.join(f'{key}: {item["status"]}' for key,item in paths.items() if key != 'python'))
         self.dashboard['Результаты'].set('Последние по UTC state в первых 20 каталогах (частичная область):\n' + ('\n'.join(row['run_id']+' — '+row['status'] for row in value.get('recent',[])) or value.get('recent_error','Записей нет')))
+        workflow_index=value.get('workflow_index')
+        if workflow_index:
+            rows=workflow_index['rows'][:5]
+            self.overview_workflows={row['id']:row['directory'] for row in rows}
+            self.workflow_chooser.configure(values=tuple(self.overview_workflows))
+            if self.workflow_choice.get() not in self.overview_workflows:self.workflow_choice.set(rows[0]['id'] if rows else '')
+            self.dashboard['Результаты'].set('Workflow: первые 20 каталогов (частичная область; сохранённые states):\n'+'\n'.join(row['id']+' — '+row['status']+' · summary '+row['summary']+' · report '+row['report']+' · package '+row['package'] for row in rows))
+        elif value.get('workflow_error'):self.dashboard['Результаты'].set('Workflow index: '+value['workflow_error'])
         lines = [f'{key}: {value}' for key, value in self.gui_environment.items()]
         git = value['git']
         if git:
@@ -386,6 +429,9 @@ class Console:
                 self.settings_busy = False
                 for button in self.settings_buttons:
                     button.state(['!disabled'])
+            if result.key.startswith('workflow:'):
+                self.workflows.deliver(result)
+                continue
             if result.key.startswith('audit:'):
                 self.audit.deliver(result)
                 continue
@@ -447,8 +493,11 @@ class Console:
                 self.root.update_idletasks()
             self.show('Обзор')
             self.smoke_refreshed = True
-            self.refresh()
             self.smoke_id = self.root.after(100, self._smoke_tick)
+        elif self.overview_count == 1 and self.smoke_refreshed and not getattr(self,'smoke_final_refresh',False) and self.dispatcher.pending==0:
+            self.smoke_final_refresh=True
+            self.refresh()
+            self.smoke_id=self.root.after(100,self._smoke_tick)
         elif self.overview_count >= 2:
             if len(self.views) != 7 or not self.full_sha:
                 self.exit_code = 1
@@ -475,6 +524,7 @@ class Console:
         if hasattr(self,'audit') and self.audit.active_operations and not self.smoke and not self.strict_callbacks:
             if not self.audit.ask('Закрытие во время package operation','Возможен partial package. Закрыть без ожидания?', 'Detached packaging не гарантируется. Reopen восстановит actual records; операция не повторяется автоматически.'):return
         self.closed = True
+        if hasattr(self,'workflows'):self.root.after_cancel(self.workflows.timer)
         self.dispatcher.close()  # без join и без сигналов subprocess
         self.root.after_cancel(self.after_id)
         if self.smoke and hasattr(self, 'smoke_id'):

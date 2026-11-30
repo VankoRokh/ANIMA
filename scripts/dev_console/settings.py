@@ -29,6 +29,7 @@ class Settings:
     log_initial_bytes: int = 262144
     log_limit_bytes: int = 1048576
     page_limit: int = 100
+    workflows_root: str = ''
 
 
 def defaults(workspace=None):
@@ -36,7 +37,7 @@ def defaults(workspace=None):
     evidence = Path.home() / 'ANIMA-Evidence'
     python = repo / '.venv/bin/python'
     return Settings(SCHEMA, str(repo), str(evidence), str(evidence / 'runs'),
-                    str(evidence / 'packages'), str(python if python.is_file() else Path(sys.executable).absolute()))
+                    str(evidence / 'packages'), str(python if python.is_file() else Path(sys.executable).absolute()), workflows_root=str(evidence/'workflows'))
 
 
 def config_path(environ=None, home=None):
@@ -57,11 +58,14 @@ def _pairs(pairs):
 
 
 def validate(value):
+    # Additive schema/1 compatibility: old exact field set is accepted in memory.
+    if isinstance(value,dict) and set(value)==set(Settings.__dataclass_fields__)-{'workflows_root'}:
+        value=dict(value,workflows_root=str(Path(value['evidence_root'])/'workflows') if isinstance(value.get('evidence_root'),str) else '')
     if not isinstance(value, dict) or set(value) != set(Settings.__dataclass_fields__):
         raise SettingsError('Неверная структура settings: нужны только поля schema/1.')
     if value['schema'] != SCHEMA:
         raise SettingsError('Неподдерживаемая schema settings.')
-    for key in ('repository_path', 'evidence_root', 'runs_root', 'packages_root', 'python_executable'):
+    for key in ('repository_path', 'evidence_root', 'runs_root', 'packages_root', 'python_executable', 'workflows_root'):
         path = value[key]
         if not isinstance(path, str) or not path or '\x00' in path or not Path(path).is_absolute():
             raise SettingsError(f'{key}: требуется абсолютный путь.')

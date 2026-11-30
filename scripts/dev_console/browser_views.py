@@ -10,7 +10,7 @@ class BrowserViews:
     def __init__(self, app):
         self.app=app;self.callbacks={};self.generation=0;self.report_generation=0
         self.page=0;self.rows=[];self.directory=None;self.choices=[];self.current=None
-        history=app.views['История'];report=app.views['Отчёты']
+        history=app.manual_views['История'];report=app.manual_views['Отчёты']
         for frame in (history,report):
             for child in frame.winfo_children():child.destroy()
         history=self.scroll_page(history);report=self.scroll_page(report)
@@ -64,7 +64,7 @@ class BrowserViews:
         ttk.Label(history,textvariable=self.history_details,wraplength=500).pack(anchor='w')
         self.table.bind('<<TreeviewSelect>>',self.select_history)
         from .interactions import table_menu, run_actions
-        def primary(directory):app.show('Процессы');app.execution.select_process(directory)
+        def primary(directory):app.show_manual('Процессы');app.execution.select_process(directory)
         table_menu(app.root,self.table,lambda item:self.rows[int(item)],lambda row:run_actions(app,row,self.open_report,primary),lambda:(app.revision,self.generation))
         def double(event):
             item=self.table.identify_row(event.y)
@@ -204,9 +204,9 @@ class BrowserViews:
         if directory:self.open_report(directory)
     def to_process(self):
         directory=self.history_directory()
-        if directory:self.app.show('Процессы');self.app.execution.select_process(directory)
+        if directory:self.app.show_manual('Процессы');self.app.execution.select_process(directory)
     def report_to_process(self):
-        if self.directory:self.app.show('Процессы');self.app.execution.select_process(self.directory)
+        if self.directory:self.app.show_manual('Процессы');self.app.execution.select_process(self.directory)
     def draft_history_report(self):
         directory=self.history_directory()
         if directory:self.open_report(directory)
@@ -216,15 +216,19 @@ class BrowserViews:
         directory=filedialog.askdirectory(parent=self.app.root,title='Run directory')
         if directory:self.open_report(directory)
 
-    def open_report(self,directory):
+    def open_report(self,directory,relative=None):
         self.report_generation+=1;self.directory=directory;self.current=None;self.choice.set('');self.choices=[]
         self.clear_result()
         self.identity.set('Отчёт загружается; проверка источников не выполнена')
         for text in self.texts.values():self.app.execution.set_text(text,'Загрузка / исходы неизвестны')
-        self.app.show('Отчёты');settings=self.app.settings
+        self.app.show_manual('Отчёты');settings=self.app.settings
         def loaded(value):
             self.choices=value;self.combo.configure(values=[v['relative'] for v in value])
-            if value:self.choice.set(value[0]['relative']);self.load_report()
+            if relative is not None:
+                if relative not in [v['relative'] for v in value]:
+                    self.identity.set('Exact report отсутствует: '+relative);return
+                self.choice.set(relative);self.load_report()
+            elif value:self.choice.set(value[0]['relative']);self.load_report()
             else:self.identity.set('Run: '+directory+' — отчёт отсутствует')
         self.task('reports',lambda:api.reports(settings,directory),loaded,self.token())
 

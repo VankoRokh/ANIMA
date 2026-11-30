@@ -50,7 +50,7 @@ from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 from tests.gui_audit_driver import children,click,approve,native_select
 root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[4])/'absent',initial_settings=validate(json.loads(sys.argv[1])),strict_callbacks=True)
-a=app.audit;app.show('Аудит');a.tabs.select(1)
+a=app.audit;app.show_manual('Аудит');a.tabs.select(1)
 def wait(p):
  end=time.monotonic()+8
  while not p() and not app.closed and time.monotonic()<end:root.update();time.sleep(.005)
@@ -147,7 +147,7 @@ r=tk.Tk();app=Console(r,settings_path=Path(sys.argv[2]).parent/'absent',initial_
 print('constructed',time.monotonic(),flush=True)
 wait_for(r,app,lambda:not app.settings_busy and app.dispatcher.pending==0)
 print('initialized',time.monotonic(),flush=True)
-app.show('Аудит');wait_for(r,app,lambda:app.dispatcher.pending==0)
+app.show_manual('Аудит');wait_for(r,app,lambda:app.dispatcher.pending==0)
 print('indexed',time.monotonic(),flush=True)
 for index in range(2):
  print('native-open',index,flush=True)

@@ -11,7 +11,7 @@ class AuditViews:
     def __init__(self,app):
         self.app=app;self.generation=0;self.callbacks={};self.spec=api.draft();self.selected=None;self.rows=[];self.offset=0;self.active_operations=0
         self.allowed_sources=[];self.allowed_runs=[];self.target=None;self.result=None
-        parent=app.views['Аудит']
+        parent=app.manual_views['Аудит']
         for child in parent.winfo_children():child.destroy()
         self.adaptive_groups=[]
         self.notice=tk.StringVar();ttk.Label(parent,textvariable=self.notice,wraplength=600,style='Title.TLabel').pack(anchor='w',pady=4)
@@ -273,7 +273,7 @@ class AuditViews:
 
     def add_report(self,directory,report):
         if self.pending_json:self.fail('Примените или отмените JSON изменения');return
-        self.app.show('Аудит');self.tabs.select(1);draft=self.collect();ident='report-'+str(len(draft.get('report_selections',[]))+1)
+        self.app.show_manual('Аудит');self.tabs.select(1);draft=self.collect();ident='report-'+str(len(draft.get('report_selections',[]))+1)
         self.task('add-report',lambda:api.add_report(draft,ident,report,directory),self.load_spec)
 
     def request_prepare(self):

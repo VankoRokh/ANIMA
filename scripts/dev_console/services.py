@@ -53,7 +53,7 @@ def git_state(repository):
 
 def inspect_paths(settings):
     paths = {}
-    for name in ('repository_path', 'evidence_root', 'runs_root', 'packages_root'):
+    for name in ('repository_path', 'evidence_root', 'runs_root', 'packages_root', 'workflows_root'):
         path = Path(getattr(settings, name))
         paths[name] = {'path': str(path), 'status': (
             'MISSING' if not path.exists() else 'NOT_DIRECTORY' if not path.is_dir()

@@ -110,7 +110,7 @@ from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 from tests.gui_audit_driver import click,approve,native_select
 root=tk.Tk();app=Console(root,settings_path=Path(sys.argv[2]).parent/'absent-settings',initial_settings=validate(json.loads(sys.argv[1])),strict_callbacks=True)
-a=app.audit;app.show('Аудит')
+a=app.audit;app.show_manual('Аудит')
 root.update()
 def wait(predicate):
  end=time.monotonic()+10
@@ -167,7 +167,7 @@ root=tk.Tk();s=validate(json.loads(sys.argv[1]));app=Console(root,settings_path=
 root.update()
 for theme in ('light','dark','graphite'):
  for size in ('760x540','900x900','1440x900'):
-  root.geometry(size);app._apply(replace(s,theme=theme));app.show('Аудит');root.update_idletasks()
+  root.geometry(size);app._apply(replace(s,theme=theme));app.show_manual('Аудит');root.update_idletasks()
   for index in range(3):app.audit.tabs.select(index);root.update_idletasks()
   assert app.views['Аудит'].winfo_width()>100
 app.settings_busy=False;app.close()

@@ -65,9 +65,9 @@ def test_specific_confirmation(monkeypatch, change, message):
 
 
 def test_dispatch_focuses_exact_run_beyond_page():
-    v = controller(); v.operation_logs = {}; v.app.show = Mock(); v.select_process = Mock(); v.process_details = Mock()
+    v = controller(); v.operation_logs = {}; v.app.show_manual = Mock(); v.select_process = Mock(); v.process_details = Mock()
     v.dispatched('/other-page/B', {'operation_log':'/local/log'})
-    v.app.show.assert_called_once_with('Процессы')
+    v.app.show_manual.assert_called_once_with('Процессы')
     v.select_process.assert_called_once_with('/other-page/B')
     assert '/other-page/B' in v.operation_logs
 
