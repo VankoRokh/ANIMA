@@ -2830,3 +2830,59 @@ mechanical stage outcomes и выполнять detached dispatch. Automatic exe
 новый ID — новое согласование. Эти policies здесь только документированы.
 Никаких coordinator/ledger/recovery, GUI integration, новых adapters или runtime
 изменений A7.1 не вводит. Исторические owner runs не повторяются и не мигрируются.
+
+
+### A7.1 — зарегистрированные integration результаты
+
+Implementation и execution documentation run:
+`ac5c540119671a08aa23beb4b80a5b17a697cae9`; итоговый documentation commit не
+подменяет этот snapshot. Candidate выбран явно как этот же implementation SHA.
+Negative fixture имеет отдельный execution SHA
+`b65994d054618f72d485a7088e51e6ad26c1518b`; это новый synthetic repository,
+не результаты проверки всего candidate.
+
+| Fixture | Run ID | Execution / criterion / tests | Пакет, EMBEDDED / EXTERNAL / MISSING |
+| --- | --- | --- | --- |
+| Реальный существующий documentation profile | `a7-1-documentation-ac5c540-9a5998` | COMPLETED / PASS / 27 passed | `a7-1-documentation-ac5c540-9a5998`, 21 / 0 / 0 |
+| Намеренный failing pytest | `a7-1-negative-ac5c540-194cfe` | COMPLETED / FAIL / 1 passed, 1 failed | `a7-1-negative-ac5c540-194cfe`, 21 / 0 / 0 |
+
+ZIP находятся в `~/ANIMA-Evidence/packages/<package_id>/package.zip`.
+Documentation ZIP: 122267 bytes, SHA-256
+`f6eed39aad1b3e69aeafba79c126365736528ad060beb3907da0731dae506678`.
+Negative ZIP: 100207 bytes, SHA-256
+`2996ed5871607741c6ec06e888060b20f3312636f1f1cefbf528fa64a6f8d5c9`.
+
+Для обоих с exact allow-run: Integrity MATCHED, Completeness COMPLETE,
+Provenance CONSISTENT, A3 primary/derived MATCHED, Authenticity UNVERIFIED,
+overall TECHNICAL_CHECKS_ONLY. Без original run grants — Provenance PARTIAL,
+internal integrity MATCHED; никакого ложного полного provenance. Одинаковый
+повторный A4 build сохранил ZIP bytes. Для каждого run сравнение 17 primary files
+и трёх A3 files до/после resolver/packaging показало неизменность. Наборы не
+суммируются в общий test count. Исторические owner runs не исполнялись.
+
+Материалы в каждом пакете: 16 primary files по exact A3 manifest (с plan отдельно
+через A4), reproduction original, три A3 report files и execution-plan. Среда,
+checkout и execution inputs остаются зависимостями reproduction; negative source
+repository сохранён отдельно локально. Это demonstration, не полный audit package
+ANIMA или независимый аудит. A7.1 fixture grants выданы явно тестовой методикой в
+разрешённой владельцем области задания, а не получены из профиля/manifest.
+
+Полные локальные записи:
+`~/ANIMA-Evidence/development-sources/A7.1/profile-validation-73fa25e3dc/`:
+`profile.json`, `profile-binding.json`, `documentation-task.json`,
+`documentation-grants.json`, `documentation-resolved.json`, `documentation-spec.json`,
+аналогичные negative records, verification без/с grants, preservation listings,
+JUnit/logs и `demonstrations.json`. Исходный canonical template binding:
+`58696522897b7b854b60629289d4b2144f62023c6c1c66bbf156fa56d10d9fff`.
+Содержимое первичных Evidence не публикуется в Git.
+
+
+Короткие проверки A7.1: 47 новых targeted cases, включая два реальных pytest
+integration fixtures; в релевантном A7.1/A2/lifecycle/A3/A4 наборе на implementation
+ac5c540 — **186 PASS / 24,26 s** (`regression-ac5c540.xml`). Targeted + documentation
+перед commit — **74 PASS / 13,25 s** (`targeted.xml`), scopes пересекаются.
+AST нового модуля, `git diff --check`, `update_docs.py --check`, project checks —
+PASS. Static/documentation проверки повторяются после итогового commit.
+Полная ANIMA regression, GUI, fresh inference, Godot, endurance и A7.2–A7.5 NOT_RUN;
+они не требуются для принятой границы A7.1. Пользовательская A6.4-R1 приёмка остаётся
+приостановленной, A6.5 не объявляется завершённым.
