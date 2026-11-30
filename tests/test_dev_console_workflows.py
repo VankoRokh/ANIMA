@@ -129,6 +129,23 @@ def test_stale_context_and_worker_error():
     panel.fail.assert_called_once_with('diagnostic','traceback');assert not panel.busy
 
 
+
+def gui_run(argv, timeout, label):
+    import uuid
+    try:
+        result=subprocess.run(argv,capture_output=True,text=True,timeout=timeout)
+        data=dict(label=label,timeout=timeout,exit_code=result.returncode,stdout=result.stdout,stderr=result.stderr)
+    except subprocess.TimeoutExpired as exc:
+        data=dict(label=label,timeout=timeout,exit_code=None,diagnostic='TIMEOUT',stdout=(exc.stdout or b'').decode(errors='replace') if isinstance(exc.stdout,bytes) else exc.stdout,stderr=(exc.stderr or b'').decode(errors='replace') if isinstance(exc.stderr,bytes) else exc.stderr)
+        raise
+    finally:
+        output=os.environ.get('ANIMA_A74_TEST_EVIDENCE')
+        if output:
+            destination=Path(output)/'gui-observations';destination.mkdir(parents=True,exist_ok=True)
+            rec.new(destination,uuid.uuid4().hex+'.json',data)
+    return result
+
+
 GUI_SCRIPT=r'''
 import sys,json,time,tkinter as tk
 from pathlib import Path
@@ -142,6 +159,7 @@ print('GUI startup',time.monotonic(),flush=True)
 r=tk.Tk();app=Console(r,initial_settings=settings,settings_path=Path(sys.argv[4])/'absent.json',strict_callbacks=True)
 print('GUI constructed',time.monotonic(),flush=True)
 r.update()  # Cold mapping is separate from bounded worker/callback observation.
+print('GUI mapped',time.monotonic(),flush=True)
 wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0 and app.dispatcher.pending==0)
 app.show('Испытания');r.update();p=app.workflows.panels['Испытания'];wait_for(r,app,lambda:bool(p.rows) and app.dispatcher.pending==0)
 # Exact row selection through actual Treeview, not a controller shortcut.
@@ -191,7 +209,7 @@ def test_real_gui_workflow(task,tmp_path,action):
         plan=copy.deepcopy(task['plan']);plan['run_id']='detached-gui';plan['steps'][0]['argv'][-1]='2';plan['steps'][0]['timeout']=4;plan['timeout']=6
         run=r.prepare(plan,run.parent);data=copy.deepcopy(task['inputs']);data['run'].update(run_id=run.name,directory=str(run),plan_sha256=r.digest(run/'plan.json'))
         profile=rec.read(base/'profile.json');task=w.make_task('detached-task','Detached GUI synthetic',data,plan,profile,workflow_root=base.parent,packages_root=settings.packages_root);base=w.prepare(task,profile)
-    result=subprocess.run([sys.executable,'-B','-c',GUI_SCRIPT,json.dumps(asdict(settings)),str(base),action,str(tmp_path),str(marker)],capture_output=True,text=True,timeout=25)
+    result=gui_run([sys.executable,'-B','-c',GUI_SCRIPT,json.dumps(asdict(settings)),str(base),action,str(tmp_path),str(marker)],25,'workflow-'+action)
     assert result.returncode==0,result.stdout+result.stderr
     if action=='close':
         assert marker.read_text().startswith('START')
@@ -215,7 +233,7 @@ app.open_workflow(sys.argv[2],'Отчёты');r.update();p=app.workflows.panels[
 assert p.value['status']=='COMPLETED' and p.value['summary']['status']=='READY'
 assert p.value['state']['delivery']['package_record']['ready'];app.close();sys.exit(app.exit_code)
 '''
-        before=a3.inventory(run);reopened=subprocess.run([sys.executable,'-B','-c',script,json.dumps(asdict(settings)),str(base)],capture_output=True,text=True,timeout=12)
+        before=a3.inventory(run);reopened=gui_run([sys.executable,'-B','-c',script,json.dumps(asdict(settings)),str(base)],12,'reopen')
         assert reopened.returncode==0,reopened.stdout+reopened.stderr
         assert a3.inventory(run)==before and len([e for e in rec.ledger(base) if e['type']=='intent' and e['payload']['kind']=='dispatch'])==1
 
@@ -259,7 +277,7 @@ for name in app.mode_tabs:
  app.show_manual(name);r.update_idletasks();assert app.manual_views[name].winfo_viewable()
 app.close();sys.exit(app.exit_code)
 '''
-    result=subprocess.run([sys.executable,'-B','-c',script,json.dumps(asdict(settings)),str(base)],capture_output=True,text=True,timeout=15)
+    result=gui_run([sys.executable,'-B','-c',script,json.dumps(asdict(settings)),str(base)],15,'historical-package-failure')
     assert result.returncode==0,result.stdout+result.stderr
     assert before=={str(p.relative_to(base)):p.read_bytes() for p in base.rglob('*') if p.is_file()} and a3.inventory(run)==primary
 
@@ -289,5 +307,5 @@ q.show_index(dict(rows=[row],scope='Synthetic older index',matched=1,indexed=1,p
 assert q.table.item(q.directory,'values')[2]==q.value['status']
 app.close();sys.exit(app.exit_code)
 '''
-    result=subprocess.run([sys.executable,'-B','-c',script,json.dumps(asdict(settings)),str(base),str(b)],capture_output=True,text=True,timeout=15)
+    result=gui_run([sys.executable,'-B','-c',script,json.dumps(asdict(settings)),str(base),str(b)],15,'selection')
     assert result.returncode==0,result.stdout+result.stderr

@@ -22,6 +22,7 @@ class WorkflowPanel:
         selector=ttk.Frame(host);selector.pack(fill='x')
         self.list_button=ttk.Button(selector,text='Список заданий ▾',command=self.toggle_list);self.list_button.grid(row=0,column=0,sticky='w')
         ttk.Button(selector,text='Открыть задание…',command=self.choose).grid(row=0,column=1,sticky='w')
+        self.result_button=ttk.Button(selector,text='Результат выбранного',command=self.hide_list)
         self.index_header=ttk.Frame(host);self.index_header.pack(fill='x')
         bar=ttk.Frame(self.index_header);bar.pack(fill='x',pady=4)
         self.query=tk.StringVar();self.filter=tk.StringVar()
@@ -44,7 +45,10 @@ class WorkflowPanel:
         for orient,key,position in [('vertical','y',(0,1)),('horizontal','x',(1,0))]:
             scrollbar=ttk.Scrollbar(table,orient=orient,command=getattr(self.table,key+'view'));scrollbar.grid(row=position[0],column=position[1],sticky='ns' if key=='y' else 'ew');self.table.configure(**{key+'scrollcommand':scrollbar.set})
         self.table.bind('<<TreeviewSelect>>',self.select_row)
-        self.table.bind('<Double-1>',lambda event:self.select_row())
+        def double(event):
+            item=self.table.identify_row(event.y)
+            if item:self.open(item)
+        self.table.bind('<Double-1>',double)
         paging=ttk.Frame(table);paging.grid(row=2,column=0,sticky='ew')
         self.previous=ttk.Button(paging,text='Назад',command=lambda:self.turn(-1));self.previous.pack(side='left')
         self.page_info=tk.StringVar(value='Страница 1');ttk.Label(paging,textvariable=self.page_info).pack(side='left',padx=8)
@@ -262,6 +266,8 @@ class WorkflowPanel:
             menu.add_command(label=button.cget('text'),command=perform,state='disabled' if button.instate(['disabled']) else 'normal')
         manager(self.app.root).show(menu,self.material_button.winfo_rootx(),self.material_button.winfo_rooty()+self.material_button.winfo_height(),self.material_button)
 
+    def hide_list(self):self.list_override=False;self.adapt()
+
     def toggle_list(self):
         self.list_override=not bool(self.index_header.winfo_manager());self.adapt()
 
@@ -275,7 +281,9 @@ class WorkflowPanel:
         else:
             self.index_header.pack_forget()
             if str(self.table_frame) in self.panes.panes():self.panes.forget(self.table_frame)
-        show_detail=not(compact and visible and not self.directory)
+        show_detail=not(compact and visible)
+        if compact and visible and self.directory:self.result_button.grid(row=1,column=0,columnspan=2,sticky='w')
+        else:self.result_button.grid_remove()
         if show_detail and str(self.detail_frame) not in self.panes.panes():self.panes.add(self.detail_frame,weight=3)
         elif not show_detail and str(self.detail_frame) in self.panes.panes():self.panes.forget(self.detail_frame)
         self.list_button.configure(text='Скрыть список ▴' if visible else 'Список заданий ▾')
