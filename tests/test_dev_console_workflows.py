@@ -134,9 +134,9 @@ def gui_run(argv, timeout, label):
     import uuid
     try:
         result=subprocess.run(argv,capture_output=True,text=True,timeout=timeout)
-        data=dict(label=label,timeout=timeout,exit_code=result.returncode,stdout=result.stdout,stderr=result.stderr)
+        data=dict(label=label,input_method=os.environ.get('XMODIFIERS'),timeout=timeout,exit_code=result.returncode,stdout=result.stdout,stderr=result.stderr)
     except subprocess.TimeoutExpired as exc:
-        data=dict(label=label,timeout=timeout,exit_code=None,diagnostic='TIMEOUT',stdout=(exc.stdout or b'').decode(errors='replace') if isinstance(exc.stdout,bytes) else exc.stdout,stderr=(exc.stderr or b'').decode(errors='replace') if isinstance(exc.stderr,bytes) else exc.stderr)
+        data=dict(label=label,input_method=os.environ.get('XMODIFIERS'),timeout=timeout,exit_code=None,diagnostic='TIMEOUT',stdout=(exc.stdout or b'').decode(errors='replace') if isinstance(exc.stdout,bytes) else exc.stdout,stderr=(exc.stderr or b'').decode(errors='replace') if isinstance(exc.stderr,bytes) else exc.stderr)
         raise
     finally:
         output=os.environ.get('ANIMA_A74_TEST_EVIDENCE')
@@ -158,10 +158,8 @@ settings=validate(json.loads(sys.argv[1]));directory=sys.argv[2];action=sys.argv
 print('GUI startup',time.monotonic(),flush=True)
 r=tk.Tk();app=Console(r,initial_settings=settings,settings_path=Path(sys.argv[4])/'absent.json',strict_callbacks=True)
 print('GUI constructed',time.monotonic(),flush=True)
-r.update()  # Cold mapping is separate from bounded worker/callback observation.
-print('GUI mapped',time.monotonic(),flush=True)
-wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0 and app.dispatcher.pending==0)
-app.show('Испытания');r.update();p=app.workflows.panels['Испытания'];wait_for(r,app,lambda:bool(p.rows) and app.dispatcher.pending==0)
+wait_for(r,app,lambda:r.winfo_viewable() and not app.settings_busy and app.overview_count>0 and app.dispatcher.pending==0)
+app.show('Испытания');p=app.workflows.panels['Испытания'];wait_for(r,app,lambda:p.table.winfo_viewable() and bool(p.rows) and app.dispatcher.pending==0)
 # Exact row selection through actual Treeview, not a controller shortcut.
 p.table.see(directory);r.update_idletasks();x,y,width,height=p.table.bbox(directory)
 p.table.event_generate('<ButtonPress-1>',x=x+5,y=y+5);p.table.event_generate('<ButtonRelease-1>',x=x+5,y=y+5,state=0x100)
@@ -212,7 +210,7 @@ def test_real_gui_workflow(task,tmp_path,action):
     result=gui_run([sys.executable,'-B','-c',GUI_SCRIPT,json.dumps(asdict(settings)),str(base),action,str(tmp_path),str(marker)],25,'workflow-'+action)
     assert result.returncode==0,result.stdout+result.stderr
     if action=='close':
-        assert marker.read_text().startswith('START')
+        assert marker.read_text().startswith('START') and 'END' not in marker.read_text(), 'Workload must remain active after actual GUI process exit'
         deadline=time.monotonic()+10
         while time.monotonic()<deadline:
             state=api.observe(settings,base)
@@ -227,9 +225,8 @@ from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 from tests.gui_workflow_capture import wait_for
 r=tk.Tk();app=Console(r,initial_settings=validate(json.loads(sys.argv[1])),settings_path=Path(sys.argv[2]).parent/'absent',strict_callbacks=True)
-r.update()
-wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0)
-app.open_workflow(sys.argv[2],'Отчёты');r.update();p=app.workflows.panels['Отчёты'];wait_for(r,app,lambda:p.value is not None)
+wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0 and r.winfo_viewable())
+app.open_workflow(sys.argv[2],'Отчёты');p=app.workflows.panels['Отчёты'];wait_for(r,app,lambda:p.value is not None)
 assert p.value['status']=='COMPLETED' and p.value['summary']['status']=='READY'
 assert p.value['state']['delivery']['package_record']['ready'];app.close();sys.exit(app.exit_code)
 '''
@@ -261,16 +258,16 @@ from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 from tests.gui_workflow_capture import wait_for
 from scripts import dev_package as a4,dev_report as a3
-r=tk.Tk();app=Console(r,initial_settings=validate(json.loads(sys.argv[1])),settings_path=Path(sys.argv[2]).parent/'absent',strict_callbacks=True);r.update()
-wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0)
+r=tk.Tk();app=Console(r,initial_settings=validate(json.loads(sys.argv[1])),settings_path=Path(sys.argv[2]).parent/'absent',strict_callbacks=True)
+wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0 and r.winfo_viewable())
 def forbidden(*a,**k):raise AssertionError('Navigation performed backend generation/verification')
 a3.generate=forbidden;a4.verify=forbidden
-app.open_workflow(sys.argv[2],'История');r.update();p=app.workflows.panels['История'];wait_for(r,app,lambda:p.value is not None)
+app.open_workflow(sys.argv[2],'История');p=app.workflows.panels['История'];wait_for(r,app,lambda:p.value is not None)
 assert p.value['status']=='BLOCKED' and p.value['summary']['status']=='READY'
 assert p.value['summary']['payload']['delivery']['packaging_state']=='NOT_BUILT'
 assert 'UNKNOWN' in p.result_fields['Критерии'].get()
 # Different sections retain independent exact selections and reveal manual tools explicitly.
-app.open_workflow(sys.argv[2],'Отчёты');r.update();q=app.workflows.panels['Отчёты'];wait_for(r,app,lambda:q.value is not None)
+app.open_workflow(sys.argv[2],'Отчёты');q=app.workflows.panels['Отчёты'];wait_for(r,app,lambda:q.value is not None)
 assert p.directory==q.directory and p is not q
 q.generation+=1;assert p.value is not None
 for name in app.mode_tabs:
@@ -292,14 +289,14 @@ from scripts.dev_console.app import Console
 from scripts.dev_console.settings import validate
 from scripts.dev_console import workflows as api
 from tests.gui_workflow_capture import wait_for
-r=tk.Tk();app=Console(r,initial_settings=validate(json.loads(sys.argv[1])),settings_path=Path(sys.argv[2]).parent/'absent',strict_callbacks=True);r.update();wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0)
+r=tk.Tk();app=Console(r,initial_settings=validate(json.loads(sys.argv[1])),settings_path=Path(sys.argv[2]).parent/'absent',strict_callbacks=True);wait_for(r,app,lambda:not app.settings_busy and app.overview_count>0 and r.winfo_viewable())
 original=api.observe
 def delayed(settings,path):time.sleep(.15);return original(settings,path)
 api.observe=delayed
-app.open_workflow(sys.argv[2]);p=app.workflows.panels['Испытания'];p.open(sys.argv[3]);r.update()
+app.open_workflow(sys.argv[2]);p=app.workflows.panels['Испытания'];p.open(sys.argv[3])
 wait_for(r,app,lambda:p.value is not None);assert p.value['directory']==sys.argv[3] and p.directory==sys.argv[3]
 assert p.value['preview']['preview']['task']['workflow_id']=='other'
-app.open_workflow(sys.argv[2],'Процессы');q=app.workflows.panels['Процессы'];r.update();wait_for(r,app,lambda:q.value is not None)
+app.open_workflow(sys.argv[2],'Процессы');q=app.workflows.panels['Процессы'];wait_for(r,app,lambda:q.value is not None)
 assert q.directory==sys.argv[2] and p.directory==sys.argv[3]
 # An older index refresh cannot overwrite the selected observation's row.
 row=next(v for v in api.index(app.settings)['rows'] if v['directory']==q.directory);row['status']='STALE'
@@ -309,3 +306,31 @@ app.close();sys.exit(app.exit_code)
 '''
     result=gui_run([sys.executable,'-B','-c',script,json.dumps(asdict(settings)),str(base),str(b)],15,'selection')
     assert result.returncode==0,result.stdout+result.stderr
+
+
+def test_full_queue_defers_only_latest_read():
+    import threading
+    from scripts.dev_console.tasks import Dispatcher
+    from scripts.dev_console.workflow_views import WorkflowViews
+    dispatcher=Dispatcher();gate=threading.Event()
+    try:
+        for i in range(4):assert dispatcher.submit('held-'+str(i),1,lambda:gate.wait(1)) is not None
+        app=SimpleNamespace(revision=1,current_section='Испытания',dispatcher=dispatcher,mode_tabs={'Испытания':SimpleNamespace(index=lambda name:0)})
+        owner=WorkflowViews.__new__(WorkflowViews);owner.app=app;owner.callbacks={}
+        panel=SimpleNamespace(section='Испытания',generation=1,token=lambda:(1,1,'exact-B'),needs_observation=False,enable=Mock(),notice=Mock(),busy=False)
+        executed=Mock(return_value='exact-B');callback=Mock()
+        panel.observe=lambda:owner.task(panel,'observe',executed,callback);owner.panels={'Испытания':panel}
+        panel.observe();assert panel.needs_observation and not executed.called
+        gate.set();deadline=time.monotonic()+1
+        while dispatcher.pending and time.monotonic()<deadline:dispatcher.drain(1);time.sleep(.005)
+        assert not dispatcher.pending
+        owner.flush_reads();assert not panel.needs_observation
+        while time.monotonic()<deadline:
+            values=dispatcher.drain(1)
+            if values:
+                for value in values:owner.deliver(value)
+                break
+            time.sleep(.005)
+        callback.assert_called_once_with('exact-B');executed.assert_called_once()
+        owner.flush_reads();assert not dispatcher.pending  # no tight polling/retry
+    finally:gate.set();dispatcher.close()

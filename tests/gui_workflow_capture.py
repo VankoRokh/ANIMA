@@ -48,8 +48,8 @@ def wait_for(root, app, predicate, seconds=8):
     started=time.monotonic();expired=[False];timer=[None]
     def tick():
         if app.closed:return
-        if predicate():root.quit();return
         if time.monotonic()-started>=seconds:expired[0]=True;root.quit();return
+        if predicate():root.quit();return
         timer[0]=root.after(20,tick)
     timer[0]=root.after(0,tick)
     root.mainloop()

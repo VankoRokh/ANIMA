@@ -17,7 +17,7 @@ SUMMARY_LABELS={'NOT_STARTED':'Испытание ещё не запущено',
 class WorkflowPanel:
     def __init__(self, owner, section, host):
         self.owner=owner;self.app=owner.app;self.section=section;self.generation=0;self.page=0;self.rows=[];self.directory=None;self.value=None
-        self.log=None;self.dispatched=False;self.refreshes=0;self.busy=False;self.selected_revision=0
+        self.log=None;self.dispatched=False;self.refreshes=0;self.busy=False;self.selected_revision=0;self.index_revision=0;self.needs_observation=False
         self.host=host;self.list_override=None
         selector=ttk.Frame(host);selector.pack(fill='x')
         self.list_button=ttk.Button(selector,text='Список заданий ▾',command=self.toggle_list);self.list_button.grid(row=0,column=0,sticky='w')
@@ -88,21 +88,23 @@ class WorkflowPanel:
         if len(raw)>limit:message+='\n[УСЕЧЕНО: увеличьте лимит отображения; запуск требует полностью доступного preview]'
         self.app.execution.set_text(widget,message)
 
+    def index_token(self):return self.app.revision,self.index_revision
+
     def token(self):return self.app.revision,self.generation,self.directory
 
     def fail(self,message,details=None):
         self.notice.set('Ошибка: '+message);self.app.error(message,details)
 
-    def search(self):self.page=0;self.refresh()
-    def turn(self,delta):self.page=max(0,self.page+delta);self.refresh()
+    def search(self):self.page=0;self.index_revision+=1;self.refresh()
+    def turn(self,delta):self.page=max(0,self.page+delta);self.index_revision+=1;self.refresh()
     def choose(self):
         path=filedialog.askdirectory(parent=self.app.root,initialdir=self.app.settings.workflows_root,title='Зарегистрированное workflow задание',mustexist=True)
         if path:self.open(path)
 
     def refresh(self):
         settings=self.app.settings;page=self.page;query=self.query.get();status=self.filter.get()
-        self.owner.task(self,'index',lambda:api.index(settings,query,status,page),self.show_index)
         if self.directory:self.observe()
+        self.owner.task(self,'index',lambda:api.index(settings,query,status,page),self.show_index)
 
     def show_index(self,value):
         self.rows=value['rows'];self.scope=value['scope'];self.table.delete(*self.table.get_children())
@@ -122,7 +124,7 @@ class WorkflowPanel:
         if choice and choice[0]!=self.directory:self.open(choice[0])
 
     def open(self,directory):
-        self.generation+=1;self.directory=str(directory);self.list_override=None;self.value=None;self.log=None;self.dispatched=False;self.refreshes=0
+        self.generation+=1;self.directory=str(directory);self.list_override=None;self.needs_observation=False;self.value=None;self.log=None;self.dispatched=False;self.refreshes=0
         for v in self.result_fields.values():v.set('Загрузка; прежний результат скрыт')
         for t in (self.preview_text,self.stage_text,self.technical):self.put(t,'Загрузка точного задания…')
         self.tabs.select(1 if self.section=='Испытания' else 0)
@@ -305,26 +307,35 @@ class WorkflowViews:
         self.app=app;self.callbacks={};self.panels={}
         self.timer=app.root.after(1500,self.watch)
     def task(self,panel,key,function,callback):
-        token=panel.token()
+        context=panel.index_token if key=='index' else panel.token
+        token=context()
         def guarded():
-            if token!=panel.token():raise ValueError('Stale selection/settings; queued operation not executed')
+            if token!=context():raise ValueError('Stale selection/settings; queued operation not executed')
             return function()
-        operation=self.app.dispatcher.submit('workflow:'+panel.section+':'+key+':'+str(panel.generation),self.app.revision,guarded)
+        operation=self.app.dispatcher.submit('workflow:'+panel.section+':'+key+':'+str(panel.index_revision if key=='index' else panel.generation),self.app.revision,guarded)
         if operation is None:
+            if key=='observe':panel.needs_observation=True
             if key=='dispatch':panel.busy=False;panel.enable()
             panel.notice.set('BUSY: bounded очередь занята; повторите явное действие позже');return
+        if key=='observe':panel.needs_observation=False
         self.callbacks[operation]=(panel,token,callback)
     def deliver(self,result):
         panel,token,callback=self.callbacks.pop(result.operation_id,(None,None,None))
-        if panel is None or token!=panel.token():return
+        if panel is None:return
+        context=panel.index_token if ':index:' in getattr(result,'key','') else panel.token
+        if token!=context():return
         if result.state=='FAILED':
             if ':dispatch:' in getattr(result,'key',''):panel.busy=False
             panel.refreshes+=1;panel.enable();panel.fail(result.error,result.details)
         else:callback(result.value)
+    def flush_reads(self):
+        name=self.app.current_section;panel=self.panels.get(name)
+        if panel and panel.needs_observation and self.app.mode_tabs[name].index('current')==0:panel.observe()
+
     def reset(self):
         self.callbacks.clear()
         for panel in self.panels.values():
-            panel.generation+=1;panel.directory=None;panel.value=None;panel.log=None;panel.busy=False;panel.rows=[];panel.table.delete(*panel.table.get_children())
+            panel.generation+=1;panel.index_revision+=1;panel.needs_observation=False;panel.directory=None;panel.value=None;panel.log=None;panel.busy=False;panel.rows=[];panel.table.delete(*panel.table.get_children())
             for variable in panel.result_fields.values():variable.set('Выберите задание в текущих settings')
             for text in (panel.preview_text,panel.stage_text,panel.technical):panel.put(text,'Прежний selection инвалидирован')
             panel.notice.set('Settings изменились; выберите задание заново');panel.enable()

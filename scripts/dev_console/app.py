@@ -421,7 +421,8 @@ class Console:
     def _pump(self):
         if self.closed:
             return
-        for result in self.dispatcher.drain(self.revision):
+        results=self.dispatcher.drain(self.revision)
+        for result in results:
             if self.closed:return
             if result.revision != self.revision:
                 continue
@@ -455,6 +456,7 @@ class Console:
                     self.details = f'Оригинальные settings сохранены: {backup}'
             elif result.key == 'overview':
                 self._render_overview(result.value)
+        if results and not self.closed:self.workflows.flush_reads()
         if not self.closed:self.after_id = self.root.after(50, self._pump)
 
     def callback_exception(self, kind, value, traceback):
