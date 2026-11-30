@@ -157,6 +157,9 @@ def compact(payload):
     lines = [payload['title'], f"Workflow: {payload['workflow_id']} · Run: {payload['run_id']}"]
     if payload['problems']:
         lines.append('ТРЕБУЕТ ВНИМАНИЯ: '+', '.join(p['code'] for p in payload['problems']))
+        for problem in payload['problems'][:5]:
+            reason=problem.get('reason')
+            if reason:lines.append('Причина: '+_text(reason)[:240]+' (полностью — в подробностях)')
     lines += [f"Назначение: {payload['purpose']}", f"Область: {payload['scope']}",
               f"Исполнение: {payload['execution']['status']} · snapshot {payload['execution_snapshot']['sha'][:12]}"]
     if payload['kind'] == 'WORKFLOW_NOTICE':lines.append('A3-сводка недоступна; метрики неизвестны. Workflow notice.')
@@ -164,9 +167,12 @@ def compact(payload):
         c=group['criterion']; counts=group['testcase_counts']
         metrics='метрики не подтверждены' if counts is None else ', '.join(f'{key}: {counts[key]}' for key in ('passed','failed','errors','skipped'))
         lines.append(f"{group['label']}: {c['normalized']} (trusted={c['trusted']}); {metrics}")
+        if group['collection_errors']:lines.append(f"Ошибки collection (отдельно от testcase counts): {group['collection_errors']}")
+        for case in group['problems'][:3]:lines.append(f"{case['status']}: {case['classname']}::{case['name']}")
+        if group['skip_reasons']:lines.append('Причины пропуска: '+group['skip_reasons'])
     duration=payload['durations']['execution_wall']
     if duration is not None:lines.append(f'Execution wall: {duration:.3f} с')
-    if payload['validation']:lines.append('A3 validation: '+payload['validation']['status'])
+    if payload['validation']:lines.append('Технический отчёт A3: зарегистрирован · validation '+payload['validation']['status'])
     delivery=payload.get('delivery')
     if delivery:
         lines.append('Доставка: '+delivery['workflow_state']+' · упаковка '+delivery['packaging_state'])
@@ -299,7 +305,11 @@ def delivery_payload(payload,state,outcomes,ref,digest):
         zip=built['data'].get('zip') if built and built['status']=='DONE' else None,package=built['data'] if built else None,
         dimensions=dimensions,verification_observation=verify['data'] if verify else None,summary_available=bool(ref))
     payload['source_binding']=dict(primary=ref,base_source_binding=payload['source_binding'],task_sha256=digest,ledger_sequence=state['last_sequence'],ledger_sha256=state['last_hash'])
-    if state['diagnostic']:payload['problems'].insert(0,dict(code='WORKFLOW_'+state['status'],reason=state['diagnostic']))
+    if state['diagnostic']:
+        payload['problems'].insert(0,dict(code='WORKFLOW_'+state['status'],reason=state['diagnostic']))
+        payload['next_actions'].append(state['diagnostic']['next_action'])
+    if verify and (verify['data'].get('cli_exit')!=0 or not verify['data'].get('readiness')):
+        payload['next_actions'].append('Изучить findings сохранённой verification; новая проверка требует отдельного действия')
     return payload
 
 

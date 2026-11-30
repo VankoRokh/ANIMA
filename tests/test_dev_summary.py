@@ -62,7 +62,7 @@ def test_negative_required_skipped_and_collection(terminal,body,code,field,statu
     c,_,_=terminal(body,code,required);p=collect(c);g=p['groups'][0]
     assert g['criterion']['normalized']==status and p['problems']
     if field:assert (g['testcase_counts'] or g['recorded_counts'])[field]==1
-    else:assert g['collection_errors']==1
+    else:assert g['collection_errors']==1 and 'Ошибки collection' in s.compact(p)
     assert 'ТРЕБУЕТ ВНИМАНИЯ' in s.compact(p)
     if field=='skipped':assert g['skip_reasons']=='Не зарегистрированы A3' and not g['criterion']['trusted']
 
