@@ -4,7 +4,7 @@
 
 ## Куда идти
 
-[Регламент разработки и инфраструктуры](development.md) — организация работ, роли, автономные испытания CLI A2–A4, scoped acceptance A5 и Development Console A6; краткие правила агентов — в корневом `AGENTS.md`. [Архитектурная основа A7.0](development.md#a7--автоматизированный-workflow-проект-a70) и [resolver A7.1](development.md#a71--audit-package-profiles) и [coordinator A7.2](development.md#a72--autonomous-workflow-coordinator) описывают автоматизацию; A7.3–A7.5 пока не реализованы.
+[Регламент разработки и инфраструктуры](development.md) — организация работ, роли, автономные испытания CLI A2–A4, scoped acceptance A5 и Development Console A6; краткие правила агентов — в корневом `AGENTS.md`. [Архитектурная основа A7.0](development.md#a7--автоматизированный-workflow-проект-a70) и [resolver A7.1](development.md#a71--audit-package-profiles) и [coordinator A7.2](development.md#a72--autonomous-workflow-coordinator) описывают автоматизацию; [deterministic summary A7.3](development.md#a73--deterministic-result-summary) реализована; A7.4–A7.5 пока не реализованы.
 
 Канонические входы: [дорожная карта](roadmap.md), [история](history/README.md), [архитектура](system/README.md), [исследования](RESEARCH/README.md), [контракт v0.1](versions/v0.1/contract.md), [приёмка v0.1](versions/v0.1/acceptance.md), [ресурсы R-08](versions/v0.1/resources.md), [эксплуатация](operations.md), [рабочее пространство](workspace.md), [верификация](verification.md) и [правила ведения](documentation.md). Старые пути `ROADMAP/`, `STAGES/` и `RELEASES/` пока сохранены для исторических ссылок.
 

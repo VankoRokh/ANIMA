@@ -2899,7 +2899,8 @@ PASS. Static/documentation проверки повторяются после и
 Один logical run, один A7.1 profile, один package ID. Coordinator связывает существующие
 A2 → automatic/обычный A3 → A7.1 resolver → A4 prepare/build → A4 verify.
 Нет собственного executor, normalizer, Registry, builder или verifier.
-A7.3 summary, A7.4 GUI integration, A7.5/A6.5 и cancel не реализованы.
+Workflow v1 не включает summary; versioned A7.3 описан ниже. A7.4 GUI integration,
+A7.5/A6.5 и cancel не реализованы.
 
 Задание и scope готовит Codex; владелец inspect и одним явным start подтверждает
 всю объявленную цепочку и доступ. После approval стандартный цикл не требует
@@ -3093,8 +3094,8 @@ Raw A4 output, CLI exit, target hash, used grants и observation UTC сохра�
 в stage result и stdout/stderr files. Authenticity UNVERIFIED не изменяется.
 
 A7.3 получает task/run identity, execution snapshot, A3 refs, per-stage outcomes,
-readiness/verification и next-action diagnostics без нового исполнения. Summary
-renderer отсутствует; count metrics берутся только будущим renderer из exact A3.
+readiness/verification и next-action diagnostics без нового исполнения. В контракте v1 summary
+renderer отсутствует; A7.3 renderer читает counts только из exact A3.
 При невозможности reporting/packaging остаются records, error и допустимое следующее
 действие. Методика и результаты — [scoped validation A7.2](TESTING/Workflow_A7_2.md).
 
@@ -3123,7 +3124,7 @@ records и должен реализовать отдельную детерми
 результаты и не смешивая execution/criterion/verification/adoption/audit.
 
 
-Открытое решение для A7.3: summary должна появляться после A3 до упаковки и
+Историческая граница A7.2, реализованная versioned расширением A7.3 ниже: summary должна появляться после A3 до упаковки и
 оставаться доступной при её отказе. Новый renderer/stage/operation требует явного
 versioned расширения task/approval/tool identity и совместимого чтения старого v1;
 нельзя запускать дополнительную операцию под прежней approval или менять старые
@@ -3133,3 +3134,161 @@ tests и формат owner notice при отсутствии A3. Это гра
 
 Documentation tests перед итоговым commit: 27 PASS / 7,02 s. Project/static/docs
 checks и AST новых modules — PASS. После commit обязательные checks повторяются.
+
+## A7.3 — Deterministic Result Summary
+
+### Назначение и compatibility
+
+[dev_summary.py](../scripts/dev_summary.py) предоставляет локальное deterministic
+представление зарегистрированных outcomes, без LLM, evaluator, нового normalizer
+или source/ZIP verification. Summary независима от A4 и не добавляется в primary
+run или обязательные package materials. A7.4 GUI, A7.5/A6.5 и cancellation не входят
+в реализацию. Действующие A2–A4 и A7.1 schemas/semantics не меняются.
+
+Новые задания используют `anima.dev-workflow/2`, approval `/2`, event/state/stage/
+completion `/2`. V2 сохраняет A7.2 safety policy и добавляет:
+
+- `summary`: renderer `1`, labels — явные `{run_id, step_id, label}`, только exact
+  run и шаг immutable plan; без label отображается исходный step ID;
+- конечные wall limits `summary=30`, `delivery=30` seconds (до approval доступны
+  .001–86400); прежние validation/execution/stage limits не меняются;
+- tool sources включают `dev_summary.py`; новая source identity не продолжает
+  старое задание молча;
+- approval operations включают `summary`/`delivery`; stage `summary` расположен
+  строго после reporting, до resolver/prepare/build/verify;
+- completion содержит ссылки на primary summary и delivery revision; ошибка
+  summary сохраняется отдельно и не превращается в изменение execution outcome.
+
+V1 имеет прежние fields/operations/шесть stages. Load/status/inspect читают v1
+без миграции. Summary operation под approval v1 запрещена. Прежние task/approval/
+ledger/completion/package bytes не переписываются. Продолжение старой задачи новым
+кодом отвергается при несовпадении tool identity; read-only чтение допустимо.
+
+### Schema и renderer contract
+
+`anima.dev-summary/1` — один structured DTO для canonical JSON, Markdown, compact
+CLI и будущего A7.4 API. Renderer version `1` и hash renderer source фиксированы.
+Одинаковые inputs и renderer дают одинаковые UTF-8 canonical JSON и Markdown.
+JSON использует существующий A3 serializer (sorted keys, indent=2, LF); Markdown
+имеет стабильный порядок ссылок/технических descriptors. Generation UTC отсутствует
+в canonical payload. Observation UTC хранится в отдельной envelope; UTC сохранённой
+verification остаётся исходной metadata observation, а не временем новой проверки.
+
+Основные поля DTO:
+
+| Поля | Содержание |
+| --- | --- |
+| schema, renderer, kind | Version/hash; A3_SUMMARY или WORKFLOW_NOTICE |
+| title, purpose, scope, workflow_id, run_id | Название, назначение, scope и exact identity |
+| execution_snapshot, execution, execution_steps | Исходный snapshot, A3 execution и отдельно step counts |
+| groups | Label/step ID, producer, original/normalized/trusted criterion, testcase counts, collection errors, durations, required tests, проблемные cases, source/log/artifact refs |
+| testcase_counts | Только единственная группа с trusted A3 metrics; multi-group total не вычисляется |
+| durations | execution_wall и workflow_through_reporting отдельно; step/testcase durations в groups |
+| validation, report | A3 validation и exact normalization/source/receipt/COMPLETE binding |
+| problems, limitations, next_actions | Существенные отрицательные outcomes сначала; допустимые действия без automatic retry |
+| source_binding, links | Task/profile/plan/ledger/stage hashes, exact локальные ссылки |
+| adoption_decision, independent_audit_verdict | Исходные A3 descriptors, не вычисляются renderer |
+| delivery (revision) | Отдельная сохранённая packaging/verification observation |
+
+Counts берутся из normalized A3, не из stdout или execution step counts.
+Untrusted recorded counts доступны в structured details, но не выводятся как
+подтверждённые метрики. Unknown остаётся null, не 0. Группы не суммируются даже при
+разных testcase identities; совпадающие identities явно отмечаются как overlapping.
+Нет общего процента по разнородным данным. Collection errors не прибавляются к
+количеству testcase errors. Original и normalized criteria, trusted, execution,
+validation и verification не объединяются в PASS. Generic UNKNOWN сохраняется.
+A3 не регистрирует произвольный текст JUnit skip/failure messages: renderer не
+выдумывает причины и ссылается на исходный JUnit/log. В primary summary включены
+первые 100 проблемных cases группы с явным числом опущенных; полные данные — в A3.
+
+`workflow_through_reporting` — известный интервал ledger от первой state execution
+до reporting outcome, не полное время workflow/owner ожидания. Execution wall берётся
+из receipt; step duration, suite durations и sum_cases не подменяют друг друга.
+Полные SHA/paths/hashes находятся в JSON/details; основное представление русское,
+компактное. При отрицательном результате проблемы предшествуют результатам.
+
+### Source checks и permissions
+
+`collect(workflow, grants)` валидирует immutable task/profile, approval и workflow
+ledger; требует exact run grant до чтения primary plan или A3. Нет latest discovery,
+HEAD substitution, generation/recovery, полного primary inventory или обращения к
+внешним путям из receipt. Проверяются saved stage hashes, plan/run/snapshot,
+normalization 1/2, exact report directory, source manifest fingerprint,
+receipt/COMPLETE hashes и A4 `report_bytes` для derived checks. Receipt execution,
+criteria/validation сопоставляются с reporting outcome; terminal hash — с execution
+outcome. Это проверка существующих bindings, не новая primary source verification.
+
+Missing/corrupt/contradictory report даёт WORKFLOW_NOTICE с execution/reporting
+ diagnostics и неизвестными метриками. Повреждённый task/approval/ledger приводит к
+явному отказу без подтверждённого результата. Summary не обходит ограничения A3/A4
+на normalization/recovery destination.
+
+### Publication, delivery и recovery
+
+V2 worker сохраняет `summaries/primary-input.json` до publication; этот immutable
+input snapshot обеспечивает идентичные bytes при восстановлении. Primary bundle:
+`summaries/primary/{summary.json,summary.md,sources.json,COMPLETE.json}`.
+Completion перечисляет непустой exact набор файлов с bytes/SHA-256 и renderer.
+Идемпотентное повторение проверяет прежние bytes; partial bundle не очищается и не
+переписывается. Ошибка renderer сохраняется как ERROR stage с причиной; упаковка
+разрешённых технических материалов может продолжаться, отсутствие summary остаётся
+явным в delivery/completion и не объявляется полной доставкой всех deliverables.
+
+После packaging либо любого пойманного WAITING/BLOCKED публикуется immutable
+`summaries/delivery/<payload_sha256>/` bundle. Он ссылается на primary summary,
+содержит отдельные package stages, readiness, ZIP identity и raw stored verification.
+Integrity/Completeness/Provenance/Authenticity и CLI outcome показываются отдельно.
+Failed/PARTIAL verification не теряется. Derived `delivery-index.json` указывает
+последнюю revision; envelopes — `summary-observations/`, ошибки delivery publication
+— `summary-errors/`. Предыдущие revisions не заменяются. При смерти coordinator
+primary остаётся доступна до любого дальнейшего packaging; после publication crash
+явный continue переиспользует primary и прежние A2/package identities. Partial summary
+не восстанавливается молча. Stored verification не является текущей проверкой ZIP.
+
+### CLI и API
+
+```bash
+.venv/bin/python -B -m scripts.dev_workflow summary WORKFLOW_DIRECTORY
+.venv/bin/python -B -m scripts.dev_workflow summary WORKFLOW_DIRECTORY --json
+```
+
+View — только чтение, без новых grants/recovery/generation/verify. Отсутствие summary
+или нарушение integrity даёт явную диагностику. Inspect/start/summary — три действия
+стандартного owner handoff. `status` остаётся техническим DTO.
+
+Для отдельно инициированной ретроспективной summary v1:
+
+```bash
+.venv/bin/python -B -m scripts.dev_summary retrospective WORKFLOW_DIRECTORY \
+  --allow-run EXACT_RUN_DIRECTORY --output NEW_DERIVED_DIRECTORY
+.venv/bin/python -B -m scripts.dev_summary show SUMMARY_BUNDLE_DIRECTORY
+```
+
+Output вне исторического workflow, primary run, packages и Git checkout; разрешённый
+новый root — например `~/ANIMA-Evidence/workflows/retrospective-A7.3/`. Retrospective
+не запускает A2, A3 или A4 и не меняет старые approvals. API для A7.4:
+`collect`, `compact`, `markdown`, `view`, `read_bundle`; managing coordinator stages
+остаётся обязанностью A7.2, GUI не получает новый evaluator/verifier.
+
+### Подтверждённое owner испытание A7.2
+
+Владелец самостоятельно выполнил `a7-2-owner-6855084-15b0d4`, run
+`wf-a7-2-owner-6855084-15b0d4`, execution snapshot
+`685508455d140329d8a65b5528f517e135fb0df7`. Решение владельца — ACCEPTED_SCOPED
+для проверенного функционального цикла, не независимый аудит.
+
+Read-only сверка прочитала exact normalization 2 receipt с source fingerprint
+`bbd0e539f1f87e55031467c24a06f8dd436031c0efc55632f6e00bd15d0f5d3e`:
+27 passed, 0 failed/errors/skipped; execution wall 7.793576096999459 s,
+step wall 7.756880038999952 s, JUnit suite 7.400 s, sum_cases 7.328 s.
+Criterion documentation: original UNKNOWN, normalized PASS, trusted=true.
+Workflow COMPLETED, шесть DONE stages, resolver READY, index MATCHED, ошибок нет.
+ZIP 121771 bytes, SHA-256
+`23c016c90bcb2c51164615c2211ba82d5a09870d88c853a80ad2d531ccf18615`.
+Сохранённая observation: Integrity MATCHED, Completeness COMPLETE, Provenance
+CONSISTENT, Authenticity UNVERIFIED; A3 primary/derived MATCHED;
+overall TECHNICAL_CHECKS_ONLY. ZIP hash проверен read-only отдельно; новая A4 source
+verification не выполнялась. Исторические bytes и исходный NOT_RUN handoff остаются
+историческими, позднее исполнение регистрируется этой отдельной записью.
+
+Методика и фактические результаты: [проверки A7.3](TESTING/Result_Summary_A7_3.md).
