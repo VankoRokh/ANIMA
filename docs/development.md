@@ -3097,3 +3097,39 @@ readiness/verification и next-action diagnostics без нового испол
 renderer отсутствует; count metrics берутся только будущим renderer из exact A3.
 При невозможности reporting/packaging остаются records, error и допустимое следующее
 действие. Методика и результаты — [scoped validation A7.2](TESTING/Workflow_A7_2.md).
+
+
+### A7.2 — результаты и handoff
+
+Implementation после strict scope fix — `a639d977c96ad7600022b5907a3381e3ec414673`
+(initial implementation `10bb1fa0f15804b4c89b89ab8faefc2a55cd9ced`). На нём:
+49 contract/integration PASS и 11 fault-boundary PASS, без skipped/failures/errors.
+Релевантная A2/A5-R1/A3/A4/A7.1 regression на initial implementation — 186 PASS.
+Scope fix не менял backend; это разные явно привязанные исполнения.
+
+Persistent documentation/negative/attach/crash→continue workflows завершили цепочку
+с A3 receipts и A4 ZIP. Test FAIL сохранён при execution COMPLETED. Реальный SIGKILL
+coordinator после START не остановил workload. Partial package и permission refusal
+сохранены отрицательными результатами. Post-fix attach проверен без повторного pytest.
+Primary preservation MATCHED; source execution snapshots не подменены final Git SHA.
+Все точные IDs/hashes, RED/GREEN, 60 case snapshots и ограничения зарегистрированы
+в [методике/результатах A7.2](TESTING/Workflow_A7_2.md). Полная ANIMA regression,
+fresh inference/Godot/endurance NOT_RUN. Independent audit не проводился.
+
+Новый owner workflow готовится после final commit без его запуска Codex; точные
+inspect/start/status команды находятся в той же странице и в локальном handoff.
+Он остаётся NOT_RUN до владельца. Следующий A7.3 получает устойчивые technical
+records и должен реализовать отдельную детерминированную сводку, не пересчитывая
+результаты и не смешивая execution/criterion/verification/adoption/audit.
+
+
+Открытое решение для A7.3: summary должна появляться после A3 до упаковки и
+оставаться доступной при её отказе. Новый renderer/stage/operation требует явного
+versioned расширения task/approval/tool identity и совместимого чтения старого v1;
+нельзя запускать дополнительную операцию под прежней approval или менять старые
+completion bytes. Требуется согласовать labels/groups без суммирования overlapping
+tests и формат owner notice при отсутствии A3. Это граница следующего задания,
+а не реализованная summary или разрешение начать A7.3.
+
+Documentation tests перед итоговым commit: 27 PASS / 7,02 s. Project/static/docs
+checks и AST новых modules — PASS. После commit обязательные checks повторяются.
