@@ -46,6 +46,10 @@ FAIL/BLOCKED/WAITING backend может быть ожидаемым PASS кон�
   когда wait limit ошибочно охватывал preflight. Validation/preflight получили
   отдельный limit, wait limit .001 s и marker deadline не менялись; GREEN в
   wait-boundary-green.xml. Смерть/отсутствие workload не выводится из timeout.
+- Strict repository scope: repository-scope-red.xml подтвердил приём лишних
+  broad repository grants, не использовавшихся для чтения. Теперь repository grants
+  совпадают только с выбранным repo; repository-scope-green.xml — GREEN, без
+  изменения A2–A4/A7.1 или расширения источников.
 - Промежуточная проверка diagnostic wording сохранена отдельно в
   supervisor-observation.json, не считается отдельным backend defect.
 

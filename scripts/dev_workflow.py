@@ -143,7 +143,7 @@ def _check_access(task, profile, grants):
     profiles.check_access({k:task['access'][k] for k in ('runs','files')},{k:grants[k] for k in ('runs','files')})
     profiles.array(grants['repositories']);profiles.unique(grants['repositories'])
     for value in grants['repositories']: profiles.absolute(value)
-    r.require(set(task['access']['repositories']) <= set(grants['repositories']), 'Repository access required')
+    r.require(set(task['access']['repositories']) == set(grants['repositories']), 'Repository grants must match the exact selected repository')
 
 
 def approval_record(base, task, profile, digest, ledger_required=True):

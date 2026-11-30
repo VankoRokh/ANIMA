@@ -535,3 +535,12 @@ def test_validation_guard_has_finite_limit(workflow,monkeypatch):
     monkeypatch.setattr(w,'context',lambda base:time.sleep(1))
     with pytest.raises(ValueError,match='VALIDATION_TIMEOUT'):w.run(base)
     assert not marker.exists() and list((base/'refusals').glob('*.json'))
+
+
+@pytest.mark.parametrize('broad',['/',str(Path.home()/'ANIMA-Evidence')])
+def test_unused_broad_repository_grant_is_rejected(workflow,broad):
+    task,profile,run,marker=workflow;base=prepared(workflow,False)
+    grants=copy.deepcopy(task['access']);grants['repositories'].append(broad)
+    with pytest.raises(ValueError,match='exact selected repository'):
+        w.approve(base,a3.sha(a3.canonical(task)),grants)
+    assert not (base/'approval.json').exists() and not marker.exists()

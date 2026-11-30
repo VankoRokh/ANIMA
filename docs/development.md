@@ -2921,7 +2921,7 @@ Task schema `anima.dev-workflow/1`, строго обязательные пол
 | `plan` | Полный read-only preview A2 plan; canonical hash обязан совпасть с inputs.run.plan_sha256. Actual plan читается только после доступа и повторно сверяется |
 | `tool` | Absolute Python path, version и binary SHA-256; hashes coordinator/storage/A7.1/A2/A3/A4/run_core_acceptance. Изменение — отказ, а не использование новых semantics под старой approval |
 | `outputs` | Exact workflow_root, packages_root, reservations_root; конечные directories вычисляются только из утверждённых IDs |
-| `access` | Exact arrays runs/files/repositories; соответствуют A7.1 selectors, plan inputs/preconditions и repo. Python/его stdlib и известные tool modules — trusted tool boundary, не произвольные private materials |
+| `access` | Exact arrays runs/files/repositories; соответствуют A7.1 selectors, plan inputs/preconditions и repo. Repository grants должны точно совпасть с выбранным repo; лишние repository roots отвергаются до approval. Python/его stdlib и известные tool modules — trusted tool boundary, не произвольные private materials |
 | `limits` | Validation, execution wait и reporting/resolver/prepare/build/verify wall limits |
 | `recovery` | execution_retry=false, reconciliation=owner-only, report_partial=owner-only, package_partial=preserve; явные boolean report_generation/diagnostic_packaging |
 
