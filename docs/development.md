@@ -19,7 +19,8 @@ C1/C2 документированы; владелец согласовал [C3/
 Пилот24/24 выполнен; [C5 завершён в scoped исследовательской области](RESEARCH/e2-6-r95-c5-final-analysis-v02.md).
 A3 C5 остаётся INCONSISTENT / DIAGNOSTIC, первичная целостность проверена отдельно.
 [C6 — архитектурный синтез](RESEARCH/e2-6-r95-c6-architecture-v02.md) завершён как проектирование;
-[план D](RESEARCH/e2-6-r95-d-plan-v02.md) предложен, D/E/F NOT_STARTED.
+[план D](RESEARCH/e2-6-r95-d-plan-v02.md) разрешён владельцем: [C-min реализован](RESEARCH/e2-6-r95-d-cmin-v02.md) в read-only lab.
+Полная регрессия нового executable snapshot NOT_RUN / owner acceptance PENDING; E/F NOT_STARTED.
 Реализация и дальнейшие опыты требуют отдельного согласования владельца.
 Fresh inference, Godot experiments, реализация дальнейших этапов и новый независимый аудит не начаты.
 

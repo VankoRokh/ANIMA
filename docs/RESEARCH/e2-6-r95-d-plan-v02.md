@@ -1,6 +1,15 @@
 # D — предлагаемый план проверки гибридного когнитивного процесса
 
-**PROPOSED / NOT_STARTED.** Основа: [C6](e2-6-r95-c6-architecture-v02.md),
+**Текущий статус:** владелец разрешил D и C-min на основе4617bd3;
+[реализация и статус испытаний](e2-6-r95-d-cmin-v02.md). O1–O3 согласованы:
+read-only lab, максимум1 attempt после uncertainty stop, checked result без
+нового semantic call. Принципы E согласованы, numerical thresholds ещё нет.
+D full regression NOT_RUN / owner acceptance PENDING; E/F NOT_STARTED.
+
+Первоначальный проект C6 ниже сохранён как основание. Его PROPOSED/NOT_STARTED
+и предложения относятся к дате проектирования, а не к текущей реализации.
+
+Основа: [C6](e2-6-r95-c6-architecture-v02.md),
 C1–C5 и код на9c72f94. Это результат архитектурного проектирования C6,
 не разрешение реализации D, новых inference или запуска E/F.
 Обозначения D0–D4 ниже — подэтапы R9.5, не исторические Stage D0/D1 проекта.

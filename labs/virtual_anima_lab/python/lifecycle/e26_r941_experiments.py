@@ -416,6 +416,8 @@ def _stable(value, path=()):
               ("cognitive_result", "execution", "resource_budget", "elapsed_ms"),
               ("claim_projection", "call", "latency_ms"),
               ("claim_projection_call", "latency_ms")}
+    for prefix in (("cmin",), ("controller_continuation",), ("cognitive_result","controller_continuation")):
+        timing.update({prefix+("continuation_elapsed_ms",), prefix+("budget_before","elapsed_ms"), prefix+("budget_after","elapsed_ms",)})
     if isinstance(value, dict):
         return {k:_stable(v, path + (k,)) for k,v in value.items() if path + (k,) not in timing}
     if isinstance(value, list):
@@ -425,7 +427,8 @@ def _stable(value, path=()):
 
 def recorded_trajectory(fixture, raw, *, output, task, requirement, max_steps,
                         adapter_flags=None, coordinator_flags=None, resource_limits=None,
-                        project_result_claims=False, host_profile=False, claim_phase=None, policy_profile="baseline"):
+                        project_result_claims=False, host_profile=False, claim_phase=None, policy_profile="baseline",
+                        task_is_active=None):
     frozen.verify_case(fixture, raw)
     root = _new_output(output)
     frozen.write_json(root / "original-fixture.json", fixture)
@@ -453,7 +456,8 @@ def recorded_trajectory(fixture, raw, *, output, task, requirement, max_steps,
         report = coordinator.run_turn(adapter, turn_id=turn,
             memory_enabled=(fixture["trace"][0]["context_snapshot"]["memory_enabled"] if fixture["trace"] else True),
             completion_requirement=requirement, resource_limits=resource_limits or ResourceLimits(max_calls=max_steps),
-            project_result_claims=project_result_claims)
+            project_result_claims=project_result_claims,
+            **({"task_is_active":task_is_active} if (coordinator_flags or {}).get("cmin") else {}))
         if host_profile:
             report["host_temporal_projection"] = project_temporal_claims(coordinator, requirement, report)
             report["claim_projection"] = {"status":"NOT_REQUESTED_HOST_PROFILE","call":None}

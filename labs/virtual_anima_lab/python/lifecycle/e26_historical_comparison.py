@@ -68,24 +68,25 @@ def aggregate_result(fixture, coordinator, memory, report, calls, requirement,
     compact_fields = identity | {"model_calls", "total_model_calls", "turn_status", "cognitive_result",
                                  "information_completion", "model_claims"}
     baseline = archived.get("variant") == "baseline" and set(archived) == baseline_fields
+    cmin = archived.get("variant") == "cmin/0.1" and set(archived) == baseline_fields
     compact = archived.get("variant") == "temporal_completion" and set(archived) == compact_fields
     case = next((c for c in CASES if c["id"] == fixture["case"]), None)
-    if case is None or (claim_phase != (None if baseline else "claim_projection")):
+    if case is None or (claim_phase != (None if baseline or cmin else "claim_projection")):
         raise ValueError("unsupported historical aggregate profile")
     expected_requirement = information_requirement(case, temporal_completion=not baseline)
     if requirement != expected_requirement:
         raise ValueError("historical requirement mismatch")
     trace = coordinator.decision_records(report["turn_id"])
-    if baseline or compact:
+    if baseline or compact or cmin:
         if archived["cognitive_result"].get("schema") != hybrid["schema"]:
             raise ValueError("unsupported historical Hybrid schema")
         # Explicit producer layouts, never an arbitrary projection onto archived keys.
         # Every declared field is independently regenerated; the full Hybrid remains compared.
         result = dict(seed=fixture["world_seed"], case=case["id"], task=case["task"],
-                      variant="baseline" if baseline else "temporal_completion",
+                      variant="cmin/0.1" if cmin else "baseline" if baseline else "temporal_completion",
                       memory_enabled=case["enabled"], cognitive_result=hybrid,
                       information_completion=evaluate_completion(requirement, report, trace))
-        if baseline:
+        if baseline or cmin:
             result.update(assess(case, report, trace, calls))
         else:
             projection = report.get("claim_projection", {}).get("call")

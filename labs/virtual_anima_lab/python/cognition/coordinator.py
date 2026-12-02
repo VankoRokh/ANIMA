@@ -166,11 +166,16 @@ class E25LabCognitiveCoordinator:
     """Only read-only lab cognition; no independent Core identity or executor."""
 
     def __init__(self, memory: E24WorkingMemory, *, max_steps: int = 4, ranked=False,
-                 error_feedback=False, latest_observation=False, policy_profile="baseline"):
+                 error_feedback=False, latest_observation=False, policy_profile="baseline", cmin=False):
         if type(latest_observation) is not bool:
             raise TypeError("latest_observation must be boolean")
         if policy_profile not in ("baseline","r942/0.1","r942/0.2","r943/0.1","r945/0.1"):
             raise ValueError("unknown cognitive control profile")
+        if type(cmin) is not bool or (cmin and policy_profile != "baseline"):
+            raise ValueError("C-min is an isolated opt-in over baseline only")
+        if cmin and (type(max_steps) is not int or not 1 <= max_steps <= 4 or error_feedback):
+            raise ValueError("C-min requires <=4 model steps and no error-feedback retries")
+        self._cmin = cmin
         self._policy_profile = policy_profile
         self._latest_observation = latest_observation
         if type(memory) is not E24WorkingMemory:
@@ -228,10 +233,75 @@ class E25LabCognitiveCoordinator:
                 db.rollback()
                 raise
 
+    def _verified_read(self, proposal, *, step, context, base, focus_refs,
+                       memory_enabled, sources, controlled, checked_prior, diagnostics=None):
+        """The same service/source-verification boundary for both origins."""
+        turn_id = proposal["turn_id"]
+        kind = proposal["operation_kind"]
+        verification_candidates = 0
+        try:
+            result = _read_only_result(
+                self._memory, kind=kind, args=proposal["arguments"],
+                memory_enabled=memory_enabled,
+                **({"retrieval_profile":"r943/0.1"} if self._policy_profile in ("r943/0.1","r945/0.1") else {}),
+                **({"ranked": True} if self._ranked else {}),
+                **({"latest_sample_id": context["latest_sample_id"]}
+                   if kind == "inspect_latest_observation" else {}),
+            )
+            if diagnostics is not None:
+                raw_result = _json(result)
+                diagnostics.update(authority="DIAGNOSTIC_NOT_EVIDENCE",
+                    result_sha256=_sha(raw_result), result_bytes=len(raw_result.encode("utf-8")),
+                    result=json.loads(raw_result) if len(raw_result.encode("utf-8")) <= MAX_RESULT_BYTES else None)
+            sources.check_result(kind, proposal["arguments"], result)
+            output = {
+                "schema": "anima.lab.cognitive_outcome/0.1",
+                "status": "COMPLETED", "reason_code": "VERIFIED_SERVICE_READ",
+                "step_index": step, "proposal_id": proposal["proposal_id"],
+                "operation_kind": kind, "result": result,
+            }
+            if self._policy_profile == "r945/0.1" and kind == "retrieve_memory":
+                from .retrieval_representation import journal_metadata
+                output["retrieval_metadata"] = journal_metadata(proposal["arguments"],result)
+            if len(_json(output).encode("utf-8")) > MAX_RESULT_BYTES:
+                raise E25CognitionError("OUTCOME_BUDGET_EXCEEDED")
+            if controlled and kind in ("lookup_raw_evidence","inspect_latest_observation"):
+                from .claim_verification import ObservationClaim, ObservationClaimVerifier, _verify_captured_claim
+                from .source_binding import admitted_source_rows
+                prospective={"turn_id":turn_id,"step_index":step,"context_snapshot":context,
+                             "proposal":proposal,"admission":"ADMITTED","outcome":output}
+                prior=checked_prior
+                # Current journal row is intentionally pending until source
+                # verification succeeds; read only finalized prior rows.
+                verifier=ObservationClaimVerifier(self)
+                for row in admitted_source_rows(prospective):
+                    entity=next(iter(row["entities_observed"]),"control.empty_sample")
+                    claim=ObservationClaim(entity,"observed_in_sample",bool(row["entities_observed"]),row["event_id"],row["sample_id"])
+                    verification_candidates += 1
+                    verdict=_verify_captured_claim(turn_id,claim,prior+[prospective],verifier._load_view)
+                    if verdict["status"]!="VERIFIED":
+                        raise E25CognitionError("CONTROL_SOURCE_INTEGRITY_REJECTED")
+            verified_context = self._memory.context_for_cognition(
+                focus_refs=focus_refs, memory_enabled=memory_enabled,
+            )
+            if _sha(_json(verified_context)) != _sha(base):
+                raise E25CognitionError("STALE_CONTEXT")
+        except (E24MemoryError, E25CognitionError, ValueError, TypeError, KeyError) as error:
+            if diagnostics is not None:
+                diagnostics.update(error_type=type(error).__name__, reason=str(error)[:128])
+            output = {
+                "schema": "anima.lab.cognitive_outcome/0.1",
+                "status": "REJECTED", "reason_code": "SERVICE_REJECTED",
+                "step_index": step, "proposal_id": proposal["proposal_id"],
+                "operation_kind": kind,
+            }
+        return output, verification_candidates
+
     def run_turn(self, adapter: Any, *, turn_id: str,
                  memory_enabled: bool = True,
                  focus_refs: tuple[str, ...] = (),
-                 completion_requirement=None, resource_limits=None, project_result_claims=False) -> dict:
+                 completion_requirement=None, resource_limits=None, project_result_claims=False,
+                 task_is_active=None) -> dict:
         if type(project_result_claims) is not bool or (project_result_claims and (resource_limits is None or completion_requirement is None)):
             raise ValueError('claim projection requires a shared resource budget and completion contract')
         if type(turn_id) is not str or _TURN_ID.fullmatch(turn_id) is None:
@@ -245,6 +315,19 @@ class E25LabCognitiveCoordinator:
             from .native_lab import NativeLabAdapter
             if type(completion_requirement) is not CompletionRequirement or type(adapter) is not NativeLabAdapter:
                 raise TypeError("continuation requires trusted requirement and native adapter")
+        if self._cmin:
+            if (completion_requirement is None or resource_limits is None
+                    or project_result_claims or not callable(task_is_active)
+                    or not adapter.uncertainty_stop or adapter.error_feedback or adapter.model_claims):
+                raise ValueError("C-min requires explicit stop contract, activity guard, requirement/budget; no projection")
+            from .resource_budget import ResourceLimits
+            if type(resource_limits) is not ResourceLimits or any(
+                    getattr(resource_limits, field) > getattr(ResourceLimits(), field)
+                    for field in ("max_calls", "max_reported_input_tokens", "max_reported_output_tokens", "max_elapsed_ms")):
+                raise ValueError("C-min cannot increase existing resource limits")
+        elif task_is_active is not None:
+            raise ValueError("activity guard is only supported by explicit C-min")
+        cmin_result = None
         controlled = self._policy_profile != "baseline"
         if controlled and (completion_requirement is None or resource_limits is None):
             raise ValueError("controlled profile requires completion contract and ResourceBudget")
@@ -359,6 +442,15 @@ class E25LabCognitiveCoordinator:
             if raw is None:
                 # A stop is independent of the status of the previous call.
                 model_stopped = True
+                if self._cmin:
+                    from .cmin import continue_once
+                    cmin_result = continue_once(
+                        self, adapter, turn_id=turn_id, context=context, base=base,
+                        frozen=frozen, focus_refs=focus_refs, memory_enabled=memory_enabled,
+                        requirement=completion_requirement, budget=budget, sources=sources,
+                        outcomes=outcomes, task_is_active=task_is_active,
+                        remaining_calls=self._max_steps - calls_used)
+                    break
                 if completion_requirement is not None:
                     intermediate = {'turn_id':turn_id,'context_snapshot_id':ctx_id,
                                     'status':'STOPPED','outcomes':outcomes}
@@ -489,60 +581,16 @@ class E25LabCognitiveCoordinator:
                 self._finalize(turn_id, step, output)
                 outcomes.append(output)
                 break
-            try:
-                result = _read_only_result(
-                    self._memory, kind=kind, args=proposal["arguments"],
-                    memory_enabled=memory_enabled,
-                    **({"retrieval_profile":"r943/0.1"} if self._policy_profile in ("r943/0.1","r945/0.1") else {}),
-                    **({"ranked": True} if self._ranked else {}),
-                    **({"latest_sample_id": context["latest_sample_id"]}
-                       if kind == "inspect_latest_observation" else {}),
-                )
-                sources.check_result(kind, proposal["arguments"], result)
-                output = {
-                    "schema": "anima.lab.cognitive_outcome/0.1",
-                    "status": "COMPLETED", "reason_code": "VERIFIED_SERVICE_READ",
-                    "step_index": step, "proposal_id": proposal["proposal_id"],
-                    "operation_kind": kind, "result": result,
-                }
-                if self._policy_profile == "r945/0.1" and kind == "retrieve_memory":
-                    from .retrieval_representation import journal_metadata
-                    output["retrieval_metadata"] = journal_metadata(proposal["arguments"],result)
-                if len(_json(output).encode("utf-8")) > MAX_RESULT_BYTES:
-                    raise E25CognitionError("OUTCOME_BUDGET_EXCEEDED")
-                if controlled and kind in ("lookup_raw_evidence","inspect_latest_observation"):
-                    from .claim_verification import ObservationClaim, ObservationClaimVerifier, _verify_captured_claim
-                    from .source_binding import admitted_source_rows
-                    prospective={"turn_id":turn_id,"step_index":step,"context_snapshot":context,
-                                 "proposal":proposal,"admission":"ADMITTED","outcome":output}
-                    prior=checked_prior
-                    # Current journal row is intentionally pending until source
-                    # verification succeeds; read only finalized prior rows.
-                    verifier=ObservationClaimVerifier(self)
-                    for row in admitted_source_rows(prospective):
-                        entity=next(iter(row["entities_observed"]),"control.empty_sample")
-                        claim=ObservationClaim(entity,"observed_in_sample",bool(row["entities_observed"]),row["event_id"],row["sample_id"])
-                        policy_verification_candidates += 1
-                        verdict=_verify_captured_claim(turn_id,claim,prior+[prospective],verifier._load_view)
-                        if verdict["status"]!="VERIFIED":
-                            raise E25CognitionError("CONTROL_SOURCE_INTEGRITY_REJECTED")
-                verified_context = self._memory.context_for_cognition(
-                    focus_refs=focus_refs, memory_enabled=memory_enabled,
-                )
-                if _sha(_json(verified_context)) != _sha(base):
-                    raise E25CognitionError("STALE_CONTEXT")
-            except (E24MemoryError, E25CognitionError, ValueError, TypeError, KeyError):
-                output = {
-                    "schema": "anima.lab.cognitive_outcome/0.1",
-                    "status": "REJECTED", "reason_code": "SERVICE_REJECTED",
-                    "step_index": step, "proposal_id": proposal["proposal_id"],
-                    "operation_kind": kind,
-                }
+            output, verified_count = self._verified_read(
+                proposal, step=step, context=context, base=base, focus_refs=focus_refs,
+                memory_enabled=memory_enabled, sources=sources,
+                controlled=controlled, checked_prior=checked_prior)
+            policy_verification_candidates += verified_count
             self._finalize(turn_id, step, output)
             outcomes.append(output)
             if output["status"] != "COMPLETED":
                 break
-            sources.record_completed(kind, result)
+            sources.record_completed(kind, output["result"])
             if controlled:
                 current=control_policy.state(completion_requirement,context,self.decision_records(turn_id),profile=self._policy_profile)
                 control_reason=control_policy.termination(completion_requirement,current)
@@ -574,6 +622,8 @@ class E25LabCognitiveCoordinator:
             **({"model_calls_used":calls_used,"continuation_decisions":continuation_decisions}
                if completion_requirement is not None else {}),
         }
+        if cmin_result is not None:
+            report["cmin"] = cmin_result
         if project_result_claims:
             from .claim_projection import project_claims
             records = self.decision_records(turn_id)

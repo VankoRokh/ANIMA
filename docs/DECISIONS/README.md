@@ -324,3 +324,47 @@ FAST/DEEP должны реализовывать `PlannerAdapter` и что Goa
 для которой она нужна: адаптивное reasoning над изменяющимися внутренними, внешними
 и смысловыми данными, тогда как рутинные операции остаются детерминированными
 сервисами ANIMA. Порядок реализации — [Stage 5](../ROADMAP/README.md#stage-5).
+
+## ADR-010
+
+**Accepted scoped / experimental D**, 3 декабря 2026 года, решение владельца
+о C-min. [C6](../RESEARCH/e2-6-r95-c6-architecture-v02.md),
+[реализация и приёмка D](../RESEARCH/e2-6-r95-d-cmin-v02.md).
+
+Контекст: C4/C5 показывают разрыв между распознанным недостатком и предложением
+допустимого чтения. Ни generic feedback, ни больший output cap не обоснованы
+как универсальное исправление. Эффективность гибрида остаётся гипотезой.
+
+Выбор: локальное opt-in расширение E25LabCognitiveCoordinator поверх baseline,
+один controller-origin read после явно типизированного UNCERTAIN text stop,
+trusted requirement и однозначного exposed source path. При отказе сохраняется
+model stop; новых LLM calls, автоматических retry и semantic projection нет.
+C-min не меняет Core, Knowledge, world effects, FAST/DEEP или модельные настройки.
+
+Существующий NativeLabAdapter не имел машинного uncertainty discriminator.
+Новый opt-in stop envelope отделяет UNCERTAIN / FINAL / SAFETY / CANCELLED;
+обычная проза и malformed envelope не запускают continuation. Это declaration
+модели, не proof её внутреннего состояния. Formal missing requirement и host
+activity/source/resource checks всё равно обязательны. D1 ограничен этим
+явным stop contract и структурированными before/after views; новая generic
+prompt policy и отдельная A-ветвь не внедряются в C-min.
+
+Происхождение: versioned cmin marker привязан к request/response, task text,
+requirement, Context и journal. Реальная дополнительная попытка проходит общий
+verified-read boundary и durable pre-dispatch admission. Abstention не создаёт
+фиктивного tool step; её решение сохраняется в report/export. Model native
+chain не подделывается. Hash controller decision исключает лишь названные clock
+диагностики; outer artifact manifest сохраняет хеш всех bytes. Числа, лимиты,
+причины, operation и source identity не исключаются из сравнения.
+
+Цена: explicit typed stop меняет input protocol нового экспериментального
+варианта, требует exporter/verifier/replay support; latency/input различия с
+историческим baseline — confound. Trusted caller связывает requirement с task
+и предоставляет activity guard; canonical persistent lifecycle не добавлен.
+Никаких гарантий OS isolation, атомарной отмены или backend authenticity.
+Ограничение одним read относится к прототипу, не ко всей будущей ANIMA.
+
+Последствия: D реализуется и проверяется отдельно, owner acceptance ждёт полной
+регрессии. E quality/cost thresholds **PROPOSED**, запуск E/F не разрешён.
+R945c FAIL, запрет stable r945 и C5 A3 DIAGNOSTIC сохраняются. Это архитектурное
+решение владельца, а не независимый аудит или production adoption.

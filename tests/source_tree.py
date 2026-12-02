@@ -57,6 +57,8 @@ _VAL_DOC_SOURCES = frozenset({
     Path("labs/virtual_anima_lab/python/core_port.py"),
     Path("labs/virtual_anima_lab/python/lifecycle/e26_reproducibility.py"),
     Path("labs/virtual_anima_lab/python/cognition/coordinator.py"),
+    Path("labs/virtual_anima_lab/python/cognition/cmin.py"),
+    Path("labs/virtual_anima_lab/python/lifecycle/e26_result_verification.py"),
     Path("labs/virtual_anima_lab/python/cognition/contracts.py"),
     Path("labs/virtual_anima_lab/python/cognition/source_binding.py"),
     Path("labs/virtual_anima_lab/python/cognition/retrieval_policy.py"),

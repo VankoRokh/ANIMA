@@ -257,9 +257,9 @@ def _verify_journal_scope(fixture, rows):
     trace = fixture["trace"]
     if not valid_turn_status(turn):
         raise ValueError("invalid cognitive turn status")
-    if not trace:
+    if not trace and turn.get("cmin") is None:
         return
-    context = trace[0]["context_snapshot"]
+    context = trace[0]["context_snapshot"] if trace else turn["cmin"]["context_snapshot"]
     context_id = context["context_snapshot_id"]
     base = {key: value for key, value in context.items() if key != "context_snapshot_id"}
     if (context_id != "ctx_" + digest(canonical(base))
@@ -383,7 +383,8 @@ def _verify_native_chain(fixture, scenario=None, *, required=False):
                 or result.get("total_model_calls", len(calls)) != len(calls)):
             raise ValueError("case result call count/status mismatch")
 
-    matched = set()
+    from ..cognition.cmin import verify_continuation
+    matched = verify_continuation(turn, trace, research)
     last_step = -1
     terminal_unadmitted = False
     seen_wire_ids = set()

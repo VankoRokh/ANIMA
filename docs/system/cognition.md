@@ -41,6 +41,10 @@ DEEP не гарантированно лучше FAST, а успешный benc
 
 [C6](../RESEARCH/e2-6-r95-c6-architecture-v02.md) описывает текущие границы
 canonical и лабораторного E2.6 маршрутов, варианты A/B/C и гипотезу C-min.
-Это проектирование: новый selector/controller-origin read, versioned journal
-и изменения iteration policy **не реализованы**. [План D](../RESEARCH/e2-6-r95-d-plan-v02.md)
-требует отдельного согласования; действующие Core/FAST/DEEP contracts не меняются.
+[C-min реализован opt-in в лабораторном E2.6 маршруте](../RESEARCH/e2-6-r95-d-cmin-v02.md):
+не более одной controller-origin attempt после explicit UNCERTAIN stop,
+existing source verification и checked result без дополнительного LLM call.
+Core/production ProposalValidator/FAST/DEEP contracts не меняются.
+Baseline остаётся доступен без флага; full regression/owner acceptance нового
+snapshot PENDING. [Проект E](../RESEARCH/e2-6-r95-e-protocol-draft-v02.md)
+не запущен, численные пороги требуют согласования.

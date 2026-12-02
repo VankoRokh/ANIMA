@@ -100,3 +100,6 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 
 [C6 — архитектурный синтез, варианты A/B/C и минимальный гибрид](e2-6-r95-c6-architecture-v02.md).
 [Предлагаемый план D, решения владельца и критерии E](e2-6-r95-d-plan-v02.md): PROPOSED, D/E/F NOT_STARTED.
+
+[D — C-min: реализация, контракты и owner validation](e2-6-r95-d-cmin-v02.md).
+[E — проект сравнения и численные пороги на согласование](e2-6-r95-e-protocol-draft-v02.md): NOT_RUN.

@@ -38,7 +38,7 @@ def verify_exported_result(fixture, raw_fixture, *, scenario=None, variant=None,
             or aggregate["memory_enabled"] is not case["enabled"]
             or aggregate["task"] != case["task"]):
         raise ValueError("cognitive result case identity mismatch")
-    requirement = information_requirement(case, temporal_completion=profile == "temporal_completion")
+    requirement = information_requirement(case, temporal_completion=profile in ("temporal_completion", "cmin/0.1"))
     phase = ("research" if profile == "claims" else
              "claim_projection" if profile in (
                  "claims_separated", "temporal_sources", "temporal_completion") else None)

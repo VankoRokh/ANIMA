@@ -96,11 +96,16 @@ class NativeLabAdapter:
     def __init__(self, *, base_url, model, trace_path, task, transport=None, registry=None,
                  first_tool_required=False, canonical_sets=False, temporal=False,
                  compact_temporal=False, error_feedback=False, model_claims=False,
-                 latest_observation=False):
+                 latest_observation=False, uncertainty_stop=False):
         if type(latest_observation) is not bool or (latest_observation and not compact_temporal):
             raise ValueError("latest observation requires compact temporal projection")
         if type(model_claims) is not bool or (model_claims and not compact_temporal):
             raise ValueError('model claims require compact temporal projection')
+        if type(uncertainty_stop) is not bool:
+            raise TypeError("uncertainty_stop must be boolean")
+        if uncertainty_stop and model_claims:
+            raise ValueError("stop envelope and model-claims envelope are mutually exclusive")
+        self.uncertainty_stop = uncertainty_stop
         self._host_result_profile = "baseline"
         self.model_claims = model_claims
         if type(error_feedback) is not bool:
@@ -169,6 +174,9 @@ class NativeLabAdapter:
                     else:
                         entity["last_seen_sample_id"] = original["last_seen_sample"]
             system_prompt = SYSTEM
+            if self.uncertainty_stop:
+                from .cmin import STOP_INSTRUCTION
+                system_prompt += STOP_INSTRUCTION
             if self.model_claims:
                 from .model_claims import CLAIM_INSTRUCTION
                 system_prompt += CLAIM_INSTRUCTION
@@ -289,6 +297,8 @@ class NativeLabAdapter:
                               turn_id=turn_id, step_index=step_index,
                               model_call_index=len(self.calls),
                               context_snapshot_id=binding[1])
+                if self.uncertainty_stop:
+                    record["uncertainty_stop"] = True
                 self.calls.append(record)
                 with self.trace_path.open("a", encoding="utf-8") as stream:
                     stream.write(canonical(record) + "\n")

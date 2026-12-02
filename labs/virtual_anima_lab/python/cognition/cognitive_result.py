@@ -52,6 +52,8 @@ def build_cognitive_result(coordinator, report, *, requirement=None,
     if requirement is not None and type(requirement) is not CompletionRequirement:
         raise TypeError("trusted completion requirement required")
     records = _bound_records(coordinator, report)
+    from .cmin import verify_continuation
+    verify_continuation(report, records, research_calls, requirement=requirement)
     return _project_result(
         report, records, requirement=requirement, research_calls=research_calls,
         claim_phase=claim_phase, verify=ObservationClaimVerifier(coordinator).verify,
@@ -62,6 +64,8 @@ def build_cognitive_result(coordinator, report, *, requirement=None,
 def _project_result(report, records, *, requirement, research_calls, claim_phase,
                     verify, evaluate_claims):
     """Internal shared projection over already checked sources and records."""
+    if report.get("cmin") is not None and claim_phase is not None:
+        raise ValueError("C-min preserves original prose; no post-read model-claim promotion")
     operations = []
     searches = []
     sources = {}
@@ -196,7 +200,10 @@ def _project_result(report, records, *, requirement, research_calls, claim_phase
         "presentation": presentation,
     }
 
-    if report.get('control',{}).get('profile') == 'r945/0.1':
+    if report.get("cmin") is not None:
+        result["controller_continuation"] = deepcopy(report["cmin"])
+        result["presentation"]["model_text_phase"] = "BEFORE_CONTROLLER_CONTINUATION"
+    if report.get("cmin") is not None or report.get('control',{}).get('profile') == 'r945/0.1':
         from .verified_presentation import project_verified_presentation
         result['consumer_view'] = project_verified_presentation(result)
     return result
