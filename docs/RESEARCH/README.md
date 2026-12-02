@@ -95,3 +95,5 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 [C3/C4 — способности, prefixes, ошибки и вопросы C5](e2-6-r95-c3-capabilities-v02.md).
 
 [C5 — протокол малого controlled pilot и owner-команда](e2-6-r95-c5-pilot-v02.md).
+
+[C5 — итоговый анализ24 ответов и рекомендации для будущего C6](e2-6-r95-c5-final-analysis-v02.md).

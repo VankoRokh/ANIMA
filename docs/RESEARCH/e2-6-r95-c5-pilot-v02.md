@@ -4,7 +4,9 @@
 Владелец разрешил C5 с первоначальным лимитом100 новых LLM calls.
 [Предложения](e2-6-r95-c5-proposals-v02.md) сопоставлены с
 [C3](e2-6-r95-c3-capabilities-v02.md) и [C4](e2-6-r95-c4-failures-v02.md).
-**Текущий статус: pilot-01 FAILED_PRESTART (0 calls); pilot-02 BLOCKED_PRE_INFERENCE (0 calls); pilot-03 PREPARED / NOT_RUN.**
+**Окончательный статус: C5 завершён в области24-call pilot; [итоговый анализ](e2-6-r95-c5-final-analysis-v02.md).**
+
+Исторические статусы подготовки/recovery: pilot-01 FAILED_PRESTART (0 calls); pilot-02 BLOCKED_PRE_INFERENCE (0 calls); pilot-03 PREPARED / NOT_RUN.**
 Первоначальная подготовка описана ниже; актуальная recovery-команда — в конце. Это протокол пилота и
 подготовительный отчёт; результатов вмешательства и scientific verdict ещё нет.
 Полная регрессия NOT_RUN: исполняемый код ANIMA и профили не менялись.
