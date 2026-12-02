@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import random
 import statistics
+import sys
 from . import e26_reproducibility as f
 
 METRICS=('common_completeness','redundant_acquisition_rows','post_sufficiency_research_calls','model_calls')
@@ -28,7 +29,9 @@ def cluster_differences(rows,metric):
 
 
 def analyze(manifest_path,run,output):
-    plan=f.read_json(manifest_path);run=Path(run);rows=[f.read_json(p) for p in sorted(run.glob('*-pair.json'))]
+    from .e26_evaluation_validation import validate
+    rows, validation = validate(manifest_path, run)
+    plan=f.read_json(manifest_path);run=Path(run)
     summary=f.read_json(run/'summary.json');inputs=f.read_json(run/'run-inputs.json')
     if f.file_digest(manifest_path)!=inputs['manifest_sha256']:raise ValueError('manifest changed')
     expected={(e['id'],i) for e in plan['entries'] for i in range(20)}
@@ -81,11 +84,32 @@ def analyze(manifest_path,run,output):
         'causal_generalization_gate':'INCONCLUSIVE','gate_reason':'cache/template/backend defaults UNKNOWN; only 14 template-seed clusters, nested Control/Host; numeric threshold gates reported separately, no generalized causal claim',
         'latency':'EXPLORATORY_CACHE_AND_SLOT_STATE_UNKNOWN','accepted_final_and_presentation':'SEPARATE_FROM_COMPLETENESS; no model STOP fabricated',
         'secondary_detail':'all per-trajectory metrics.json and observable.json include original/common verdicts, source/fact coverage, continuation, calls, verifier I/O and latency; no automatic whole-answer semantic quality score'}
+    independent=validation['independent_completeness']
+    calculated=result['strata']['ALL_COMPATIBILITY']['intervals']['common_completeness']
+    if any(abs(x-y)>1e-12 for x,y in zip(independent['ci95'],calculated['ci95'])) or abs(independent['delta']-calculated['mean_delta_B_minus_A'])>1e-12:
+        raise ValueError('R95-03: independent statistical recount mismatch')
+    if any(f.file_digest(path)!=sha for path,sha in validation['source_sha256'].items()):
+        raise ValueError('R95-03: inputs changed during analysis')
+    result['data_validation']=validation
     f.write_json(output,result);return result
 
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('manifest',type=Path);parser.add_argument('run',type=Path);parser.add_argument('--output',type=Path,required=True)
-    a=parser.parse_args();analyze(a.manifest,a.run,a.output)
+    args=parser.parse_args()
+    try:
+        result=analyze(args.manifest,args.run,args.output)
+    except (ValueError, OSError, KeyError, TypeError) as error:
+        diagnostics=Path(str(args.output)+'.error.json')
+        f.write_json(diagnostics, dict(data_validation='BLOCKED', scientific_verdict='NOT_ESTABLISHED',
+                                     error_type=type(error).__name__, reason=str(error)))
+        print('Этап: оценка — BLOCKED. Научный вердикт не установлен. '
+              'Действия: передать диагностический файл для анализа: '+str(diagnostics), file=sys.stderr)
+        raise SystemExit(2)
+    check=result['data_validation']
+    print('Этап: проверка данных — '+check['status']+f"; пары {check['pairs']}, траектории {check['trajectories']}.")
+    print('Научный результат: completeness gate — '+result['strata']['ALL_COMPATIBILITY']['completeness_non_regression'])
+    print('Независимость: отдельный численный пересчёт; source verifier общий, независимый аудит не выполнен.')
+    print('Действия: изучить отрицательные результаты; adoption не разрешён этим отчётом. Подробности: '+str(args.output))
 
 if __name__=='__main__':main()

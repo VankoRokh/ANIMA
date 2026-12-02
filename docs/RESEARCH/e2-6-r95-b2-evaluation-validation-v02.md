@@ -1,0 +1,111 @@
+# B2 — проверяемость экспериментальной оценки R95-03
+
+## Граница и исходные источники
+
+Разрешённый владельцем этап от 2 декабря 2026 года; ветка
+`work/v02-e26-r95-b2` от финализированного B1 `b9fac47`.
+Изучены регламент, Verification, R944/R945c, независимый R9.5 отчёт и `recount.py`
+из оригинального reproduction ZIP вне Git. Минимум §8 независимого отчёта
+требует fail-closed identity/order/strata/source-derived verdict и независимого
+пересчёта. Runtime, когнитивные профили, frozen требования, prompts и бюджеты
+не изменяются. Development Console заморожена, этапы C–F не начаты.
+
+## Дефект и источники истины
+
+[Evaluator](../../labs/virtual_anima_lab/python/lifecycle/e26_r944_analysis.py)
+доверял completeness, cluster и availability из pair JSON, а счётчики читал
+отдельно из trajectories. Допускал неполное множество зарегистрированных пар
+с отдельными gates, включая median calls. Pair JSON является производной копией,
+а не независимым доказательством качества или полноты выборки.
+
+| Показатель | Проверяемый источник |
+| --- | --- |
+| Scenario, profile, cluster, stratum, AB/BA, N | Execution manifest; R945c сравнивается с утверждённым immutable plan/hash; case requirements со штатным frozen корпусом |
+| Completeness / common verdict | Frozen Raw + source/native journal verification; повторное evaluate_completion из turn/journal; отдельный подсчёт requirement units |
+| Model calls, terminal metadata, usage | calls.jsonl + отдельный claim-projection call + соответствующие wire exchanges |
+| Redundant acquisition rows | Повторяющиеся scoped source identities из admitted journal rows |
+| Post-sufficiency typed research calls | Common completion на каждом call prefix; учитываются только последующие typed research proposals |
+| Accepted final | Терминальный turn status; не является Task success |
+| Secondary Hybrid / consumer inputs | Existing exported-result reconstruction и равенство result.json экспортированному Cognitive Result |
+| CI / cluster denominator | Context means, вложенные Control/Host, 14 template-seed clusters; отдельная агрегация/bootstrap/quantile implementation |
+| Planned / completed / received | Manifest, exact pair/trajectory/initial-state sets, summary и реальные wire exchanges |
+
+[Обязательный validator](../../labs/virtual_anima_lab/python/lifecycle/e26_evaluation_validation.py)
+вызывается до вычисления gates в общем R944 evaluator; R945c supplement использует
+этот же вход. Противоречие/отсутствие данных останавливает оценку до публикации
+научного JSON. Анализ не восстанавливает отсутствующие исторические результаты.
+Отчёт включает SHA-256 проверенных первичных файлов; изменение этих bytes
+между валидацией и публикацией блокирует результат.
+Технический статус VALID_IN_CHECKED_SCOPE, научные gates и независимость проверки
+разделены. Численное согласование проверяется с допуском 1e-12, frozen границы
+научных gates не меняются. Boolean не заменяет числовую метрику.
+
+## Проверки и исторический пересчёт
+
+Новые [позитивные и негативные controls](../../tests/test_e26_evaluation_validation.py)
+проверяют подмену completeness, common verdict вместе с ratio, profile, cluster,
+availability, pair identity, AB/BA, missing/duplicate pairs, неверный знаменатель,
+pair/metrics contradiction, incomplete run, missing journal и необоснованный
+verdict при отказе validator. Синтетические 560 пар используются только для
+metadata boundary; настоящая trajectory validation проверяется отдельно.
+Существующие R944/R945c controls сохраняются.
+
+Новые Evidence: `~/ANIMA-Evidence/v0.2/E2.6/B2/`, исключительно новые файлы.
+`targeted-03.log`: **46 passed / 5,30 с**; с documentation tests
+`targeted-04.log`: **73 passed / 12,93 с**. Дополнительные primary/wire/timing/unit
+controls: `targeted-06.log`, **28 passed / 5,97 с**; обязательность R945c
+Hybrid при удалении aggregate: `targeted-07.log`, **29 passed / 6,95 с**.
+Static checks (`git diff --check`, update_docs, check.sh) прошли; после commit
+повторяются на чистом финальном SHA. Ранние отрицательные записи сохранены:
+`targeted-02.log` содержит ошибку fixture stratum (общий mock requirement вместо
+реальных case requirements); исправлена fixture, production критерий не ослаблен.
+
+Исторический источник:
+`~/ANIMA-Evidence/v0.2/E2.6/R9.4/r945c-c4f4eb0/`;
+manifest `preparation/execution/execution-manifest.json`, данные `fresh/`.
+Новые отчёты `historical-analysis-03.json`, усиленный `historical-analysis-04.json`
+и финальный `historical-analysis-05.json` с primary hashes сохраняются отдельно.
+Дополнительно проверены exported Hybrid,
+result binding, frozen requirements и initial-state sets. Ранние ошибки
+`historical-analysis-01.log` / `02.log` сохранены: exporter включает projection
+в all calls, а RESEARCH_TERMINATED требует сохранения terminal control fields.
+Исправлен validator, исторические bytes не менялись.
+
+| Итог R945c | Значение |
+| --- | --- |
+| Проверенные пары / траектории / received requests | 560 / 1120 / 3060 |
+| Baseline completeness | 0,8214285714285714 |
+| Candidate completeness | 0,5892857142857143 |
+| Delta B−A | −0,23214285714285715 |
+| 95% CI, отдельный расчёт | [−0,4285714285714285; −0,05357142857142856] |
+| Completeness gate | FAIL_OBSERVED_REGRESSION |
+| Joint reduction gate | INCONCLUSIVE |
+| Stable adoption r945/0.1 | Не рекомендован; прежний отрицательный вывод воспроизведён |
+
+Различия порядка 1e-16 между двумя CI обусловлены численной агрегацией и
+интерполяцией; они не меняют отрицательную верхнюю границу. Ожидаемые значения
+не зашиты в validator. Оригинальный `recount.py` из R9.5 ZIP также отдельно
+исполнен без изменения алгоритма: `r95-reference-recount.json` содержит тот же
+CI/means и SHA-256 исходного скрипта. Это исполнение методики аудитора разработчиком,
+не новый независимый verdict. Новый научный experimental run не выполнялся.
+
+## Доказательная сила и оставшаяся работа
+
+Отдельный подсчёт unit coverage и bootstrap не вызывает `_coverage`,
+`cluster_differences` или `interval` основного evaluator. Это независимая
+численная реализация внутри developer validation, не новый независимый аудит.
+Source/native/result reconstruction переиспользует общий штатный verifier.
+Происхождение согласованно подделанного архива, backend attestation, prose truth,
+внешний мир и generalized causal benefit не доказаны. I/O instrumentation и
+first-divergence diagnostics сохраняются как recorded secondary diagnostics,
+не как независимые аппаратные измерения.
+
+**R95-03: FIX_IMPLEMENTED, historical validation PASS в указанной области;
+окончательное owner acceptance PENDING.** Полная регрессия **NOT_RUN**:
+по правилу 8 AGENTS и регламенту она передаётся самостоятельному локальному
+процессу. До её результата B2 не объявляется полностью испытанным/принятым.
+Точная одна команда и immutable run plan сохраняются после финального commit
+в `~/ANIMA-Evidence/v0.2/E2.6/B2/owner-validation.py` и `owner-handoff.json`.
+CLI выводит русское резюме, подробные logs/JUnit/A3 receipt пишет автоматически.
+Нужен запуск подготовленного процесса, затем анализ его результата в B2;
+следующий этап не разрешён этим handoff.

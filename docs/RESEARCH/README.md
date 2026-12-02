@@ -64,6 +64,9 @@ version-aware comparator и завершённая owner validation на `4a4657
 Original 28/28, Recovery 28/28, Scientific PASS; R95-02 закрыт в области B1.
 Все семь этапов workflow DONE; независимый аудит не выполнялся.
 
+[B2 / R95-03: достоверность оценки](e2-6-r95-b2-evaluation-validation-v02.md):
+fail-closed validator и исторический пересчёт; полная регрессия NOT_RUN, owner acceptance PENDING.
+
 [Историческая таблица направлений](legacy-index.md#отдельные-направления).
 
 ## Иерархия
