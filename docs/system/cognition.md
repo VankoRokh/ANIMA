@@ -36,3 +36,11 @@
 DEEP не гарантированно лучше FAST, а успешный benchmark не удостоверяет истинность модельного утверждения. Открытый semantic residual Stage 7 не даёт права автоматически обновлять Knowledge. Оценка качества модели и воспроизводимость её конфигурации отделены от Core.
 
 **Код:** [ir.py](../../anima/ir.py), [resolution](../../anima/resolution), [pipeline.py](../../anima/cognition/pipeline.py), [coordinator.py](../../anima/cognition/coordinator.py), [routing.py](../../anima/cognition/routing.py), [projection.py](../../anima/cognition/projection.py), [fast_llm.py](../../anima/cognition/fast_llm.py), [deep_llm.py](../../anima/cognition/deep_llm.py). **Проверки:** [test_resolution.py](../../tests/test_resolution.py), [test_cognitive_routing.py](../../tests/test_cognitive_routing.py), [TV-0043](../TESTING/Results/TV-0043.md), [TV-0045](../TESTING/Results/TV-0045.md), [TV-0051](../TESTING/Results/TV-0051.md).
+
+## Исследовательское продолжение R9.5
+
+[C6](../RESEARCH/e2-6-r95-c6-architecture-v02.md) описывает текущие границы
+canonical и лабораторного E2.6 маршрутов, варианты A/B/C и гипотезу C-min.
+Это проектирование: новый selector/controller-origin read, versioned journal
+и изменения iteration policy **не реализованы**. [План D](../RESEARCH/e2-6-r95-d-plan-v02.md)
+требует отдельного согласования; действующие Core/FAST/DEEP contracts не меняются.
