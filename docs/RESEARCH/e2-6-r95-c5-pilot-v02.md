@@ -4,7 +4,8 @@
 Владелец разрешил C5 с первоначальным лимитом100 новых LLM calls.
 [Предложения](e2-6-r95-c5-proposals-v02.md) сопоставлены с
 [C3](e2-6-r95-c3-capabilities-v02.md) и [C4](e2-6-r95-c4-failures-v02.md).
-**Статус: PREPARED / NOT_RUN, новых model calls0.** Это протокол пилота и
+**Текущий статус: pilot-01 FAILED_PRESTART (0 calls); pilot-02 PREPARED / NOT_RUN.**
+Первоначальная подготовка описана ниже; актуальная recovery-команда — в конце. Это протокол пилота и
 подготовительный отчёт; результатов вмешательства и scientific verdict ещё нет.
 Полная регрессия NOT_RUN: исполняемый код ANIMA и профили не менялись.
 
@@ -121,7 +122,7 @@ Task-local pilot/prepare/owner scripts находятся вне исполня�
 особенно thinking) передаётся самостоятельному локальному процессу. Команда:
 
 ```bash
-/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-01/owner.py
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-02/owner.py
 ```
 
 Существующий A2 запускает task-local consumer; A3 сохраняет technical receipt.
@@ -142,3 +143,62 @@ assessment и server log — в новом run/artifacts/pilot. Единые sum
 Рекомендации C6/D можно сформировать только после результатов; сейчас это
 NOT_STARTED. R945c completeness FAIL, DO NOT ADOPT r945/0.1, отсутствие нового
 independent audit и заморозка Development Console сохраняются.
+
+
+## Recovery после первого owner-запуска
+
+Испытанный docs snapshot `ac8fa6212ce03915964e75cc68f73be991d7c9d8`.
+Исходные `C5/pilot-01/owner-result.json`, A2/A3 и `steps/pilot.stderr`
+из `runs/c5-ac8fa6212ce0/c5-pilot01-ac8fa6212ce0/` проверены.
+Step завершился exit1 за0,305 с; stdout пуст. Единственная ошибка до server launch:
+FileExistsError при `out.mkdir(exist_ok=False)`.
+
+A2 заранее создаёт parent directory для каждого expected artifact
+(`scripts/dev_runner.py`, подготовка artifact paths). Поэтому пустой
+`artifacts/pilot/` уже существовал; task-local consumer ошибочно считал это
+повторным использованием результатов. Ошибка находилась до try/server Popen,
+проверки GPU и readiness. Сообщение A2 Missing mandatory artifact — следствие,
+не первопричина. Это дефект композиции task-local script/A2, не CUDA или LLM.
+Исполняемый код ANIMA/A2 не меняется.
+
+**Фактические LLM dispatches0, responses0, rendered prompts0, usage отсутствует.**
+Каталог artifacts/pilot пуст; launch.json, hardware.log, server.log и wire
+records не создавались. Таким образом server не запускался и readiness не
+достигался, а не «запускался незаметно». Текущий process inventory не содержит
+llama-server. Останавливать прежний server нечего; рабочая конфигурация ANIMA
+не затрагивалась. Binary/argv остаются закреплёнными предыдущим протоколом,
+нет оснований менять их из-за FileExistsError.
+
+Научные итоги из отсутствующих responses не восстанавливаются. Отдельный
+`C5/pilot-02/diagnosis.json` фиксирует установленный prestart failure; он не
+подставляется в отсутствующие artifacts исходного запуска. Все прежние файлы
+сохранены, SHA-256 manifest — `pilot-02/previous-evidence-sha256.json`.
+
+Исправление только новой копии task-local pilot.py:
+
+- допускается новый либо заранее созданный A2 **пустой** directory;
+- непустой directory и symlink отвергаются без перезаписи;
+- startup exceptions после инициализации продолжают давать summary.json/report.md;
+- файл server log закрывается и при spawn failure; для созданного child сохраняется
+  server-stop.json с exit code и confirmed_stopped. Внешние/чужие servers не трогаются;
+- запуск/остановка остаются автоматическими внутри одной owner-команды и process
+  group A2; ручной запуск llama-server не нужен, GUI-window не предполагается.
+
+Целевые проверки вне ANIMA: **6 passed /0,66 с** (реальная synthetic A2 execution с теми
+же двумя expected artifact paths; new/precreated/nonempty/symlink; mocked spawn,
+readiness exit/timeout и cleanup). Новых LLM calls в controls нет. Documentation tests: **27 passed /7,06 с**;
+static checks PASS с повтором после commit. Матрица,
+seeds, prompts, caps, thinking, rubric и planned denominator24 не изменены.
+Поскольку прежних calls0, partial resume не применим: подготавливается новый
+immutable plan/run, а не повтор прежнего run и не selective rerun.
+
+Актуальная команда (после привязки к финальному docs SHA):
+
+```bash
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-02/owner.py
+```
+
+Новый owner-result и A3 сохраняются в новых каталогах; startup/readiness/exit
+диагностика анализируется Codex после завершения. По правилу8 AGENTS длительный
+пилот не запускается в ожидающем сеансе. **Recovery run NOT_RUN, C5 hypotheses
+NOT_TESTED.** R945c FAIL, запрет stable adoption r945 и границы C6/D сохранены.
