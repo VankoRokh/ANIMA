@@ -4,7 +4,7 @@
 Владелец разрешил C5 с первоначальным лимитом100 новых LLM calls.
 [Предложения](e2-6-r95-c5-proposals-v02.md) сопоставлены с
 [C3](e2-6-r95-c3-capabilities-v02.md) и [C4](e2-6-r95-c4-failures-v02.md).
-**Текущий статус: pilot-01 FAILED_PRESTART (0 calls); pilot-02 PREPARED / NOT_RUN.**
+**Текущий статус: pilot-01 FAILED_PRESTART (0 calls); pilot-02 BLOCKED_PRE_INFERENCE (0 calls); pilot-03 PREPARED / NOT_RUN.**
 Первоначальная подготовка описана ниже; актуальная recovery-команда — в конце. Это протокол пилота и
 подготовительный отчёт; результатов вмешательства и scientific verdict ещё нет.
 Полная регрессия NOT_RUN: исполняемый код ANIMA и профили не менялись.
@@ -122,7 +122,7 @@ Task-local pilot/prepare/owner scripts находятся вне исполня�
 особенно thinking) передаётся самостоятельному локальному процессу. Команда:
 
 ```bash
-/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-02/owner.py
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-03/owner.py
 ```
 
 Существующий A2 запускает task-local consumer; A3 сохраняет technical receipt.
@@ -195,10 +195,82 @@ immutable plan/run, а не повтор прежнего run и не selective 
 Актуальная команда (после привязки к финальному docs SHA):
 
 ```bash
-/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-02/owner.py
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-03/owner.py
 ```
 
 Новый owner-result и A3 сохраняются в новых каталогах; startup/readiness/exit
 диагностика анализируется Codex после завершения. По правилу8 AGENTS длительный
 пилот не запускается в ожидающем сеансе. **Recovery run NOT_RUN, C5 hypotheses
 NOT_TESTED.** R945c FAIL, запрет stable adoption r945 и границы C6/D сохранены.
+
+
+## Recovery 02 — подтверждение фактического GPU offload
+
+На `cbc2d2f` временный CUDA-server **был запущен**: PID54384,
+startup/model loaded/listening и /props/models сохранены. Readiness и template
+прошли; сервер штатно завершился exit0, server-stop.json confirmed_stopped=true.
+0/24 responses, dispatch_intents=[], никаких model calls не было.
+Исходный loader log не содержит числа GPU layers, поэтому для этого запуска
+число offloaded layers **NOT_RECORDED**, а не0 и не99.
+
+Два дефекта task-local подтверждения:
+
+1. В llama.cpp a91917994 `common_log_get_verbosity(GGML_LOG_LEVEL_INFO)` соответствует
+   TRACE threshold4. При default verbosity3 server INFO печатаются, а loader
+   LLAMA_LOG_INFO, включая offloaded layers, скрыты. Отсутствие строки не означает
+   отсутствие offload.
+2. В raw regex были два backslash перед d: он искал literal backslash вместо
+   цифр. Даже появившаяся строка37/37 не была бы распознана.
+
+Новая копия pilot-03 задаёт **--log-verbosity4** и использует корректный digit
+pattern. Критерий сохранён: есть actual loader observation, actual=total>0.
+Нельзя принять argv-only, частичный/нулевой offload или отсутствие observation.
+6 parser controls проверяют эти случаи; проверки не отключены, CPU fallback нет.
+ANIMA и её постоянная конфигурация не менялись, старые Evidence сохранены.
+
+### Единый реальный preflight без генерации
+
+В `C5/pilot-03/live-preflight/` сохранён один новый короткий цикл:
+автоматический Popen CUDA binary → readiness → /props, /v1/models → template hash
+и loader observation → /apply-template и /tokenize для всех24 запросов →
+неизменность props → автоматическая остановка. Весь цикл выполнен до передачи
+новой команды владельцу, научные запросы не dispatch.
+
+| Проверка | Результат |
+| --- | --- |
+| CUDA model load/readiness | PASS, own temporary server |
+| Actual GPU layers | **37/37**, `offload.json`, loader log `offloaded 37/37 layers to GPU` |
+| Context / slots |4096 /1 по props |
+| Model/binary/template | Pinned hashes совпали; template57f1fd00… |
+| Rendered prompts / token headroom |24/24, non-thinking/thinking suffix guards и input+cap<=4096 |
+| Runtime configuration | Полные argv и props сохранены, before/after совпали |
+| Stop | PID54809 exit0, confirmed_stopped=true, process inventory после цикла пуст |
+| Model generations |**0**, PREFLIGHT_READY_NO_INFERENCE |
+
+VRAM exhaustion, CPU fallback и ошибка CUDA backend в этом preflight не
+наблюдаются; фактический full offload подтверждён. Запрошенное99 не используется
+как число наблюдённых слоёв. По source/log именно diagnostic visibility/parser
+объясняют прежний отказ, а не доказанный недостаток VRAM. Старый hidden observation
+не восстанавливается новым измерением задним числом.
+
+/props default generation params по-прежнему показывают reasoning_format=none,
+тогда как CLI задаёт deepseek для chat parser. Эти поля не объявляются равными:
+фактический rendered thinking prefix подтверждён, а extraction generated reasoning
+до появления response ещё не испытана. Это ограничение preflight, не повод
+менять scientific requests. Вызовы health/props/apply-template/tokenize не являются
+LLM inference. Смежные lifecycle controls:6 passed /0,54 с;6 offload controls PASS.
+Documentation tests:27 passed /6,88 с; static checks PASS с повтором на финальном
+docs SHA. AST/parser checks PASS.
+
+Прежний24-call request array, seeds, caps, feedback, useful-action rubric и
+модель сохранены. Побайтовая копия прошедшего preflight driver в pilot-03/runner
+получает новый execution-plan после docs commit; исходный preflight plan не
+перезаписывается. Новая owner-команда автоматически повторяет preflight checks,
+запускает24-call pilot и останавливает server:
+
+```bash
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/C5/pilot-03/owner.py
+```
+
+Научный пилот всё ещё **NOT_RUN**, суммарно фактических новых model calls0.
+C6/D не начаты; R945c FAIL и запрет stable adoption r945 сохраняются.
