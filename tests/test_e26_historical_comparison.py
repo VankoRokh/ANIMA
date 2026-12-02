@@ -153,3 +153,61 @@ def test_timing_exclusion_does_not_remove_nested_semantics():
     for key in ("raw_response", "request", "evidence", "outcomes", "unknown"):
         payload = {key:{"latency_ms":42, "elapsed_ms":43, "termination_status":"UNKNOWN"}}
         assert h._stable(payload) == payload
+
+
+@pytest.fixture(params=['baseline', 'compact'])
+def modern_aggregate(request, tmp_path, monkeypatch):
+    from tests import test_e26_r942_policy as r942, test_e26_r945_profile as r945
+    from labs.virtual_anima_lab.python.lifecycle.e26b_cognitive_suite import assess
+    helper = r942 if request.param == 'baseline' else r945
+    mem = helper.memory(tmp_path/'source', monkeypatch)
+    case = next(c for c in CASES if c['id'] == 'C01')
+    req = helper.OBS
+    replies = [helper.lookup(helper.crate_event(mem), 'raw')]
+    coord, report, trace, adapter, _ = helper.execute(tmp_path, mem, replies, task=case['task'])
+    phase = None if request.param == 'baseline' else 'claim_projection'
+    hybrid = build_cognitive_result(coord, report, requirement=req, research_calls=adapter.calls, claim_phase=phase)
+    aggregate = dict(case='C01', seed=7, task=case['task'], memory_enabled=True,
+                     variant='baseline' if phase is None else 'temporal_completion',
+                     cognitive_result=hybrid, information_completion=hybrid['information']['completion'])
+    if phase is None:
+        aggregate.update(assess(case, report, trace, adapter.calls))
+    else:
+        aggregate.update(model_calls=len(adapter.calls), total_model_calls=len(adapter.calls),
+                         turn_status=report['status'], model_claims=hybrid['evidence']['model_claims']['evaluation'])
+    out = tmp_path/'bundle'; out.mkdir(); raw = f.export_raw(mem, out, 7)
+    f.export_case(out, 7, 'C01', report, trace, adapter.calls, raw, result=aggregate)
+    fixture = f.read_json(out/'case-7-C01.json')
+    def run(destination):
+        return h.recorded_trajectory(fixture, raw, output=destination, task=case['task'], requirement=req,
+            max_steps=4, adapter_flags=dict(temporal=True, compact_temporal=True, latest_observation=True, canonical_sets=True),
+            coordinator_flags=dict(ranked=True, latest_observation=True), claim_phase=phase,
+            policy_profile='r942/0.1' if phase is None else 'r945/0.1')
+    return fixture, raw, run
+
+
+def test_explicit_modern_layout_replay_is_readonly(modern_aggregate, tmp_path):
+    fixture, raw, run = modern_aggregate
+    before = deepcopy((fixture, raw))
+    result = run(tmp_path/'modern')
+    assert result['status'] == 'MATCHED' and result['journal_equal'] and result['matched_requests'] == 1
+    assert result['comparison']['historical_format'] == 'HYBRID_AGGREGATE/0.1'
+    assert (fixture, raw) == before
+
+
+@pytest.mark.parametrize('mutation', ['model_calls', 'identity', 'unknown', 'missing', 'hybrid', 'boolean', 'units'])
+def test_explicit_modern_layout_never_accepts_forged_fields(modern_aggregate, tmp_path, mutation):
+    fixture, _, run = modern_aggregate
+    aggregate = fixture['result']
+    if mutation == 'model_calls':aggregate['model_calls'] += 1
+    elif mutation == 'identity':aggregate['seed'] = 8
+    elif mutation == 'unknown':aggregate['unregistered_field'] = True
+    elif mutation == 'missing':aggregate.pop('model_calls')
+    elif mutation == 'hybrid':aggregate['cognitive_result']['presentation']['whole_answer_verified'] = True
+    elif mutation == 'boolean':aggregate['model_calls'] = True
+    else:aggregate['information_completion']['information_requirement_satisfied'] = False
+    try:
+        result = run(tmp_path/'forged')
+    except ValueError:
+        return  # Source/export verifier may reject corruption before any replay comparison.
+    assert result['status'] == 'DIVERGED' and not result['result_equal']

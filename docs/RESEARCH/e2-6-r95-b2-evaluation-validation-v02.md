@@ -188,3 +188,84 @@ Documentation tests: **27 passed / 6,74 с**, `documentation.log`.
 сохраняются автоматически в новых каталогах; терминал показывает причины и
 действие при недоступности данных. После результата требуется анализ B2;
 этап C и независимый аудит не начинаются. Полная приёмка не заявляется заранее.
+
+
+## Finalization 02 — завершённая регрессия с тремя FAIL
+
+Испытанный SHA `d8975cfa481306aad70d075cd4bfb20fbcc9bcff`; полный run
+`~/ANIMA-Evidence/runs/b2-finalization-d8975cfa4813/b2-full-retry-d8975cfa4813/`.
+Проверены JUnit, stdout/stderr, terminal/step outcome и сохранённый A3 bundle
+по receipt/report/COMPLETE hashes. Execution **COMPLETED**, pytest exit **1**,
+265,706 с; A3 **CONSISTENT**, authoritative_final=true, criterion FAIL.
+Всего 3757: **3716 passed, 3 failed, 0 errors, 38 skipped**.
+Это завершённый отрицательный результат тестов, не новый сбой runner или A3.
+Acceptance REQUIRES_REVIEW обоснован.
+
+### Три провала: причина, серьёзность, исправление
+
+Все три — **P2 / Medium**: нарушена совместимость offline replay существующих
+экспортированных результатов; изменение runtime или новый научный регресс этим
+не установлены. Неизменённые исходные тесты повторно прошли в целевом наборе.
+
+| Тест | Первопричина | Исправление / проверка |
+| --- | --- | --- |
+| `tests.test_e26_r942_policy::test_export_and_recorded_replay_system_termination` | B1 comparator принимал только claim_projection/temporal_completion aggregate. Штатный baseline assessed aggregate с полным Hybrid и claim_phase=None отвергался как UNSUPPORTED_RESULT_CONTRACT; request/journal были точными | Явный baseline assessed layout: все поля assess, identity, information completion и весь Hybrid вычисляются заново. PASS |
+| `tests.test_e26_r945_profile::test_D_new_profile_export_reconstruction_and_exact_replay` | Компактный execution aggregate R945 сравнивался с полным R7 aggregate: comparator добавлял незаписанные поля полного R7 layout, получал COGNITIVE_RESULT_MISMATCH при совпадении реально записанных полей | Явный компактный temporal_completion Hybrid layout с фиксированным набором полей; проверяются counters, terminal status, completion, model claims и весь Hybrid. PASS |
+| `tests.test_e26_r945_profile::test_r945_existing_safety_contracts[test_export_and_recorded_replay_system_termination]` | Тот же baseline-layout дефект первого теста, повторённый safety-contract parametrization под r945/0.1 | То же исправление baseline layout; исходная parametrization и assertion MATCHED сохранены. PASS |
+
+Дефект внесён B1 commit `4a465720fda3230ff5721fd20a1df786ced19aa0` при усилении
+[исторического comparator](../../labs/virtual_anima_lab/python/lifecycle/e26_historical_comparison.py).
+B2 numeric validator и последующее исправление `/proc` эти lab paths не меняли.
+Дополнительная проверка происхождения: изолированный tracked-source export
+родителя B1 (`e212d3e370cb919346a6b9a7950339f8591c7a96`) — **3 passed / 1,06 с**;
+текущий исходный snapshot до исправления — **3 failed**. Это три коротких
+контроля из исторического исходного дерева, не полная валидация старого SHA.
+Логи `pre-b1-controls.log` и `current-red.log` сохранены вне Git.
+
+Новые ветви выбираются по точному составу полей известных producer layouts и
+variant; произвольная проекция на ключи архива не применяется. Unknown/missing
+поля, неподдержанные schema/profile, искажённые значения и boolean вместо number
+не получают fallback PASS. Legacy full aggregate, terminal metadata checks,
+точность requests/journals и исключения только известного diagnostic timing
+сохранены. Исходные проваленные тесты не менялись. Новые positive/negative controls
+добавлены в [тот же профильный файл](../../tests/test_e26_historical_comparison.py).
+
+### Обоснованность всех 38 SKIP
+
+JUnit содержит только desktop-проверки: 31 × `desktop unavailable`,
+6 × `Desktop unavailable`, 1 × `Tk display unavailable`. Checked A2 plan/environment
+содержит PATH/PYTHONDONTWRITEBYTECODE/PYTHONUNBUFFERED, без DISPLAY.
+Просмотрены соответствующие guards в audit_refinement, execution, interactions,
+native, packaging, popup_gesture, reporting, visual и workflows tests. Первые
+37 требуют DISPLAY до GUI-действий; execution отдельно регистрирует отсутствие
+Tk display по результату своего child. Причины соответствуют реально отсутствующему
+предусловию. Статусы не менялись; desktop coverage **NOT_VALIDATED**. Эти пропуски
+не доказывают GUI acceptance и не возобновляют замороженную Development Console.
+Полный список по test IDs и причинам — `junit-diagnosis.json` нового Evidence root.
+
+### Проверки, Evidence и следующий локальный запуск
+
+Новые Evidence: `~/ANIMA-Evidence/v0.2/E2.6/B2/finalization-02/`.
+Первый исправленный набор: **92 passed / 7,21 с**, `targeted-01.log`.
+После добавления mutation controls: **179 passed / 16,26 с**, `targeted-02.log`:
+B1 comparator, R942/R945 profiles, recorded harness, B2 validation и R944/R945c.
+Все три исходных провала входят в этот набор и прошли. Documentation tests:
+**27 passed / 6,63 с**, `documentation.log`; static checks прошли и повторяются
+на чистом финальном SHA после commit. Старые Evidence сохраняются;
+их SHA-256 проверяются отдельно. Исторический научный R945c completeness FAIL,
+CI и отрицательная stable adoption recommendation не пересматриваются:
+численный evaluator/runtime не менялись, новый inference не запускался.
+
+**B2 owner acceptance PENDING; R95-03 FIX_IMPLEMENTED.** Завершённый suite на
+`d8975cf` остаётся FAIL; результат targeted controls не переносится на новый
+полный suite. Повторная полная регрессия на новом SHA **NOT_RUN**. По правилу 8
+AGENTS новый immutable A2 plan и task-local wrapper подготовлены в новом root.
+Одна команда для владельца, сохраняющая stdout/stderr/JUnit/A3 и русскую сводку:
+
+```bash
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/B2/finalization-02/owner-validation.py
+```
+
+Команда Finalization 01 остаётся исторической; не повторять прежний run.
+После нового результата требуется финальный анализ B2. Этап C и независимый
+аудит не начаты и не объявлены пройденными.

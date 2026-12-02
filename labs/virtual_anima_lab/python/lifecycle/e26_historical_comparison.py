@@ -58,13 +58,40 @@ def aggregate_result(fixture, coordinator, memory, report, calls, requirement,
     Full world/Core fingerprints were not recorded: these two historical
     assertions are compared to the replay's explicitly narrower invariant.
     """
+    archived = fixture["result"]
+    identity = {"case", "seed", "task", "variant", "memory_enabled"}
+    assessed_fields = {"operation_gate_pass", "strict_operation_gate_pass", "feedback_deliveries",
+        "recovered_objective", "transport_successes", "strict_wire_valid_outputs", "valid_model_outputs",
+        "normalized_calls", "model_calls", "turn_status", "verified_entities", "completed_search_queries",
+        "repeated_proposals", "final_text", "semantic_review", "latency_ms", "input_tokens", "output_tokens"}
+    baseline_fields = identity | assessed_fields | {"cognitive_result", "information_completion"}
+    compact_fields = identity | {"model_calls", "total_model_calls", "turn_status", "cognitive_result",
+                                 "information_completion", "model_claims"}
+    baseline = archived.get("variant") == "baseline" and set(archived) == baseline_fields
+    compact = archived.get("variant") == "temporal_completion" and set(archived) == compact_fields
     case = next((c for c in CASES if c["id"] == fixture["case"]), None)
-    if case is None or claim_phase != "claim_projection":
+    if case is None or (claim_phase != (None if baseline else "claim_projection")):
         raise ValueError("unsupported historical aggregate profile")
-    expected_requirement = information_requirement(case, temporal_completion=True)
+    expected_requirement = information_requirement(case, temporal_completion=not baseline)
     if requirement != expected_requirement:
         raise ValueError("historical requirement mismatch")
     trace = coordinator.decision_records(report["turn_id"])
+    if baseline or compact:
+        if archived["cognitive_result"].get("schema") != hybrid["schema"]:
+            raise ValueError("unsupported historical Hybrid schema")
+        # Explicit producer layouts, never an arbitrary projection onto archived keys.
+        # Every declared field is independently regenerated; the full Hybrid remains compared.
+        result = dict(seed=fixture["world_seed"], case=case["id"], task=case["task"],
+                      variant="baseline" if baseline else "temporal_completion",
+                      memory_enabled=case["enabled"], cognitive_result=hybrid,
+                      information_completion=evaluate_completion(requirement, report, trace))
+        if baseline:
+            result.update(assess(case, report, trace, calls))
+        else:
+            projection = report.get("claim_projection", {}).get("call")
+            result.update(model_calls=len(calls), total_model_calls=len(calls)+int(projection is not None),
+                          turn_status=report["status"], model_claims=hybrid["evidence"]["model_claims"]["evaluation"])
+        return result
     result = dict(seed=fixture["world_seed"], case=case["id"], task=case["task"],
                   variant="temporal_completion", memory_enabled=case["enabled"],
                   world_unchanged=read_only_unchanged, canonical_baseline_unchanged=read_only_unchanged,
