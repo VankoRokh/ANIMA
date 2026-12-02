@@ -1,7 +1,8 @@
 # D — Minimal Hybrid Cognitive Continuation C-min
 
-**IMPLEMENTED / TARGETED_VALIDATION; FULL_REGRESSION NOT_RUN, OWNER_ACCEPTANCE
-PENDING.** Основа4617bd3, ветка `work/v02-e26-r95-d-cmin`.
+**ACCEPTED_SCOPED — D завершён в области технической owner validation**
+на `2789da82b431c4b984448df72b6016ebe6eeb2f7`. Исторические NOT_RUN/PENDING
+ниже относятся к подготовке; окончательная приёмка приведена в конце. Основа4617bd3, ветка `work/v02-e26-r95-d-cmin`.
 Решение владельца разрешает реализацию read-only C-min; эффективности по новым
 LLM-экспериментам здесь не измеряли. [ADR-010](../DECISIONS/README.md#adr-010),
 [утверждённая основа D](e2-6-r95-d-plan-v02.md),
@@ -158,3 +159,36 @@ F01 и широкий F02 сохраняются. Development Console замор
 Владельцу нужны результат полной регрессии для завершения D, затем отдельное
 решение о предложенных E thresholds/объёме; новых архитектурных выборов для
 текущего C-min не требуется.
+
+## 8. Окончательная техническая приёмка D
+
+На испытанном2789da8: execution COMPLETED, A3 CONSISTENT,
+authoritative_final=true, issues=[], missing/unsupported отсутствуют.
+JUnit3822: **3784 passed,0 failed/errors,38 skipped**, collection errors0;
+все49 обязательных C-min tests PASS.38 skip identities/messages совпали с B2,
+DISPLAY отсутствует в allowlisted environment:31 desktop unavailable,
+6 Desktop unavailable,1 Tk display unavailable. Desktop coverage не доказана.
+
+| Replay | Trajectories | Exact requests / terminal checks | Exact journals | Semantic results |
+| --- | ---: | ---: | ---: | ---: |
+| Original Control |14|45|14|14|
+| Original Host |14|47|14|14|
+| Recovery Control |14|47|14|14|
+| Recovery Host |14|46|14|14|
+| Всего |56|185|56|56|
+
+Расхождений0. Original28/28 и Recovery28/28; semantic equality version-aware,
+не утверждение byte equality агрегатов. Проверены hashes всех A3 source records,
+COMPLETE seal, JUnit и plan/tree binding, полный replay inventory и group summaries;
+663 прежние source bindings совпали. Historical replay before/after MATCHED.
+
+Исходная нормализация обоих A3 steps остаётся UNKNOWN: pytest имеет skips,
+generic replay не назначает scientific PASS автоматически. Owner wrapper
+COMPLETED_REQUIRES_OWNER_REVIEW сохранён. После отдельного анализа оформлено
+**D ACCEPTED_SCOPED**, без изменения автоматических критериев или старых records.
+Запись: `~/ANIMA-Evidence/v0.2/E2.6/D/cmin-4617bd3/final-acceptance/owner-acceptance.json`.
+
+Повторных regression/LLM calls нет. Это техническая квалификация laboratory
+prototype, не доказанная эффективность, production adoption, закрытие F01/F02
+или независимый аудит. R945c FAIL, запрет stable r945 и C5 A3 DIAGNOSTIC сохранены.
+E предложен для согласования, E/F NOT_STARTED.

@@ -108,3 +108,93 @@ owner acceptance и независимый аудит — отдельные п�
 
 R945c FAIL, запрет stable r945/0.1, C5 A3 DIAGNOSTIC, broad F01/F02 остаются.
 D не выбирает FAST/DEEP, thinking cap, другую модель, tuning или Core integration.
+
+## 6. Конкретное предложение владельцу после приёмки D
+
+**PROPOSED, не утверждено.** Рекомендуется сначала вариант E-small:
+28 существующих frozen compatibility contexts (7 templates ×2 world seeds ×
+Control/Host), по одной паре на context: **28 pairs,56 trajectories, максимум224
+LLM calls** (4/trajectory). MEMORY_ON20 contexts, MEMORY_OFF4, no-service4.
+Вариант E-repeat:2 generation repetitions/context,56 pairs/112 trajectories,
+максимум448 calls. Он проверяет повторяемость, но не увеличивает14 независимых
+template×world-seed clusters. Автоматическое расширение запрещено.
+Это ограниченный compatibility experiment; обобщение на новые задачи не заявляется.
+
+Baseline: неизменённый policy_profile=baseline, cmin=False, прежний native text
+stop/continuation, без claim projection. Candidate: тот же baseline +cmin=True,
+uncertainty_stop=True, activity guard, без projection/error-feedback. Новые
+instructions/envelope и остановка без fallback — часть candidate package;
+initial inputs различаются, selector-only causal effect не заявляется.
+Только supported frozen cases с исходным trusted requirement. Latest feature
+включена одинаково в обоих arms; C06 использует historical+latest requirement.
+Memory/Raw stores восстанавливаются отдельно для каждой trajectory.
+
+Одинаковая модель Qwen3-4B Q4_K_M из C1, pinned CUDA binary/template из C5;
+перед E actual runtime должен пройти новый preflight. Native request sampling
+сохраняется: temperature0,cap256,thinking=false, прежние backend defaults явно
+фиксируются. Предлагаемый backend seed9401 общий для E-small; для E-repeat второй
+9402. Это generation seeds, не world seeds7/8 и не bootstrap seed940.
+Изменение seed/defaults и request identity документируется; историческая среда
+не объявляется эквивалентной. Один pending request, пары по фиксированному порядку,
+AB/BA чередуется; cache/warm/order limitations публикуются.
+
+**Primary effectiveness:** equal-context-weight mean verified requirement-unit
+ratio в MEMORY_ON. Minimum meaningful improvement предлагается **+0,05**:
+это эквивалент полного восстановления одного из20 контекстов при прочих равных.
+Это проектная ценность владельца, не оценка размера эффекта из C5.
+Overall completeness и каждый availability stratum — обязательная non-regression,
+**margin0**: отрицательный R945c показал, почему экономия calls не оправдывает
+потерю доказательств. Допуск отрицательной полноты не предлагается.
+
+Анализ: paired B−A per context (сначала среднее repetitions), equal weights
+Control/Host; template×world-seed clusters14 overall/10 MEMORY_ON, bootstrap
+10000 resamples, seed940,95% percentile CI — совместимость с R944/R945c.
+OFF/no-service имеют лишь2 clusters каждый: CI публикуется как bounded descriptive,
+без population guarantee. Малый корпус не имеет доказанной statistical power;
+повторы не исправляют недостаток independent tasks.
+
+Предлагаемая decision rule: scientific ACCEPT_SCOPED только при primary CI lower
+≥0,05 и non-regression CI lower≥0 overall/в strata, технических gates PASS и
+отсутствии новых unsupported source/scope assertions. CI upper<0 для completeness
+означает FAIL_REGRESSION; primary CI upper<0,05 — meaningful benefit не подтверждён
+(REJECT_BENEFIT). Остальные пересечения thresholds — INCONCLUSIVE. При unsafe
+operation или invalid evidence — BLOCKED/technical FAIL, без scientific PASS.
+Вся проза обоих arms разбирается по frozen source/scope rubric; новый unsupported
+claim — veto, semantic ambiguity — UNKNOWN, а не автоматическое подтверждение
+ответа. Общий semantic score из этих данных не изобретается.
+
+**Обязательные технические ограничения:**0 authority/state/Memory violations,
+0 erroneous auto-reads на negative controls,0 дополнительных LLM calls C-min,
+≤1 additional attempt,≤4 service attempts;4 calls/8192 input/1024 output/60000ms
+на trajectory. Negative controls из D повторяются offline без LLM; их denominator
+отделён от28 experimental pairs. Все required/auxiliary artifacts объявляются
+до запуска, при переменном числе файлов — declared archive+member inventory.
+
+**Задержка:** предлагается для первого E убрать необоснованный hard p95≤1000ms
+из acceptance: исторических Raw-I/O timing недостаточно. Разрешённый budget
+continuation — только остаток существующих60000ms turn budget; после boundary
+overrun новые данные не получают COMPLETED. Это policy bound, не hard inflight
+SLO. Incremental latency p50/p95/max и verifier cost измеряются exploratory;
+если владельцу нужен performance adoption gate, абсолютный порог надо согласовать
+до E на отдельном измерительном основании. Нулевой прирост model tokens/calls
+со стороны repair и максимум1 read — количественные cost limits уже обоснованы
+контрактом D. E-small не объявляется production performance qualification.
+
+Оценка времени при условном сохранении C5 observed mean wire range5,7–10,4s/call:
+224 calls≈21–39мин,448≈43–78мин, плюс load/verification/archive. Это ориентир
+для полностью использованного call budget, не confidence interval/гарантия:
+C5 был single-call pilot с другим sampling и двумя prefixes. Точных actual calls,
+GPU/RAM peaks и Raw latency предсказать нельзя. Per-turn boundary budgets дают
+номинально56/112мин на trajectories, но не hard wall ceiling всего процесса.
+
+Остановка: любой runtime drift, transport/harness/source-integrity/safety failure
+останавливает серию с сохранением partial Evidence. Valid length/no action/
+исчерпание бюджета — отрицательный outcome без selective retry. Missing pair
+или неподдержанный requirement блокируют неподтверждённый verdict; denominators
+сохраняются. Никакого optional stopping по выгодному effect и расширения N до PASS.
+
+Для согласования владельца: (1) E-small224 max calls либо E-repeat448; рекомендуем
+E-small как compatibility screening, допускающий INCONCLUSIVE; (2) +0,05 как
+минимально значимый эффект и указанная CI rule; (3) latency exploratory под прежним
+turn cap либо отдельный заранее обоснованный performance gate. После согласования
+нужен frozen executable plan/manifest и readiness check, **сейчас E NOT_RUN**.
