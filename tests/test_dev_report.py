@@ -255,3 +255,22 @@ def test_invalid_time_is_diagnostic(setup):
     mutate(base,'terminal.json',lambda o:o.update(end_utc='not-a-time'))
     _,obj=read(base)
     assert 'INVALID_OR_MISSING_UTC' in [i['code'] for i in obj['validation']['issues']]
+
+
+def test_owner_summary_missing_counts_explains_process_and_artifact():
+    receipt = dict(execution=dict(status='FAILED', state=dict(reason='[Errno 3] No such process')),
+                   validation=dict(status='INCOMPLETE', authoritative_final=False, issues=[]),
+                   missing=['artifacts/full-regression.xml'],
+                   steps=[dict(id='full-regression', normalized=dict(counts=None, status='UNKNOWN', trusted=False,
+                               reason='No completed process result'))])
+    text = report.owner_summary(receipt)
+    assert 'число тестов недоступно' in text and 'No such process' in text
+    assert 'artifacts/full-regression.xml' in text and 'None' not in text
+
+
+def test_owner_summary_does_not_confirm_partial_counts():
+    receipt = dict(execution=dict(status='FAILED', state=None), validation=dict(status='INCOMPLETE', authoritative_final=False),
+                   missing=[], steps=[dict(id='one', normalized=dict(trusted=True,
+                       counts=dict(passed=3, failed=1, errors=0, skipped=0)))])
+    text = report.owner_summary(receipt)
+    assert 'не подтверждённые итоговым отчётом' in text and 'failed=1' in text

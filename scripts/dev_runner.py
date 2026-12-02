@@ -238,7 +238,9 @@ def proc(pid):
         fields = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
         return {'pid': int(pid), 'pgid': int(fields[2]), 'session': int(fields[3]),
                 'start': int(fields[19]), 'zombie': fields[0] == 'Z'}
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
+        # A /proc entry may disappear after enumeration, including during stat read.
+        # Other I/O/permission errors must still fail closed.
         return None
 
 

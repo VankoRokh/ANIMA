@@ -269,3 +269,45 @@ def test_escaped_group_not_signalled(setup):
 def test_argv_braces_are_literal(setup):
     result = r.execute(prepared(setup, 'print({"literal": 1})'))
     assert result['status'] == 'COMPLETED'
+
+
+@pytest.mark.parametrize('error', [FileNotFoundError(2, 'gone'), ProcessLookupError(3, 'gone')])
+def test_proc_disappearing_stat_is_absent(monkeypatch, error):
+    original = Path.read_text
+    def disappearing(path, *args, **kwargs):
+        if str(path) == '/proc/99999999/stat':
+            raise error
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, 'read_text', disappearing)
+    assert r.proc(99999999) is None
+
+
+def test_unrelated_process_exit_does_not_abort_workload(setup, monkeypatch):
+    original_entries = Path.iterdir
+    original_read = Path.read_text
+    def entries(path):
+        if path == Path('/proc'):
+            return iter([Path('/proc/99999999'), *original_entries(path)])
+        return original_entries(path)
+    def disappearing(path, *args, **kwargs):
+        if str(path) == '/proc/99999999/stat':
+            raise ProcessLookupError(3, 'No such process')
+        return original_read(path, *args, **kwargs)
+    monkeypatch.setattr(Path, 'iterdir', entries)
+    monkeypatch.setattr(Path, 'read_text', disappearing)
+    result = r.execute(prepared(setup, 'import time; time.sleep(.05); print("completed")'))
+    assert result['status'] == 'COMPLETED'
+    assert result['outcomes'][0]['exit_code'] == 0
+    assert (Path(setup[2])/'synthetic/steps/one.stdout').read_text().strip() == 'completed'
+
+
+@pytest.mark.parametrize('error', [PermissionError(13, 'denied'), OSError(5, 'I/O failure')])
+def test_proc_read_errors_are_not_confirmed_absence(monkeypatch, error):
+    original = Path.read_text
+    def broken(path, *args, **kwargs):
+        if str(path) == '/proc/99999999/stat':
+            raise error
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, 'read_text', broken)
+    with pytest.raises(type(error)):
+        r.proc(99999999)

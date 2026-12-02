@@ -101,11 +101,90 @@ first-divergence diagnostics сохраняются как recorded secondary di
 не как независимые аппаратные измерения.
 
 **R95-03: FIX_IMPLEMENTED, historical validation PASS в указанной области;
-окончательное owner acceptance PENDING.** Полная регрессия **NOT_RUN**:
-по правилу 8 AGENTS и регламенту она передаётся самостоятельному локальному
-процессу. До её результата B2 не объявляется полностью испытанным/принятым.
-Точная одна команда и immutable run plan сохраняются после финального commit
-в `~/ANIMA-Evidence/v0.2/E2.6/B2/owner-validation.py` и `owner-handoff.json`.
-CLI выводит русское резюме, подробные logs/JUnit/A3 receipt пишет автоматически.
-Нужен запуск подготовленного процесса, затем анализ его результата в B2;
-следующий этап не разрешён этим handoff.
+окончательное owner acceptance PENDING.** Первоначальная подготовка полной
+регрессии имела статус **NOT_RUN**; владелец выполнил запуск, прерванный
+инфраструктурной ошибкой. Разбор и новый handoff — ниже. До её результата B2 не объявляется полностью испытанным/принятым.
+Первоначальные wrapper/plan сохранены как исторические inputs в
+`~/ANIMA-Evidence/v0.2/E2.6/B2/owner-validation.py` и `owner-handoff.json`.
+Не использовать их повторно: актуальная команда повторного запуска указана ниже.
+Следующий этап не разрешён этим handoff.
+
+
+## Разбор пользовательского запуска B2
+
+Проверяемый SHA `f5476d06af781ffd0b54d71edda2b70f4fb46010`;
+исходные `owner-result.json`, `owner-validation.py`, A2/A3 и journals сохранены
+без изменения. Каталог запуска:
+`~/ANIMA-Evidence/runs/b2-f5476d06af78/b2-full-f5476d06af78/`.
+Новые диагностические Evidence: `~/ANIMA-Evidence/v0.2/E2.6/B2/finalization-01/`.
+
+### Установленные причины и классификация
+
+1. **Дефект инфраструктуры исполнения.** `steps/full-regression.result.json`
+   и `terminal.json` содержат FAILED / INFRASTRUCTURE_ERROR,
+   `[Errno 3] No such process`, duration 89,669 с для step, exit_code=null.
+   В [runner](../../scripts/dev_runner.py) монитор сканирует все процессы через
+   `members()` → `proc()` → чтение `/proc/<pid>/stat`. При исчезновении процесса
+   чтение может дать не только ENOENT, но и ESRCH / ProcessLookupError.
+   Обрабатывался только FileNotFoundError. Остальное попадало в общий обработчик
+   инфраструктурной ошибки с остановкой workload. Детерминированная инъекция ESRCH
+   в stat чужого исчезающего процесса воспроизвела отказ; до исправления
+   `runner-red.log`: 2 failed, 3 passed. После исправления workload завершается.
+   Исходный record не сохранял traceback и исчезнувший PID; конкретный процесс
+   исторического ESRCH не установлен. Исправлен воспроизводимый путь отказа,
+   согласующийся с сохранёнными наблюдениями. Ошибки permission/I/O по-прежнему
+   распространяются, проверки session/PID reuse и остановки группы не ослаблены.
+2. **Отдельный дефект теста в headless окружении.** В stdout до прерывания
+   уже был один `F`. Сопоставление с collect-only на том же исходном tree указывает
+   на `test_text_and_table_interactions`; в точном allowlisted окружении он
+   отдельно воспроизвёл CalledProcessError. При отсутствии DISPLAY `pytest.skip`
+   вызывался внутри обычного дочернего Python, где превращался в exit 1, затем
+   в FAIL родительского теста. Skip перенесён перед запуском child. Assertions
+   GUI-теста не изменялись. Новый контроль запрещает запуск child без DISPLAY.
+   `headless-original.log`: 1 failed; `headless-fixed.log`: 3 passed, 1 skipped.
+   Это не развитие Development Console и не доказательство desktop coverage.
+3. **A3 корректно обозначил недостаток Evidence.** В `artifacts/` нет JUnit,
+   stdout обрывается около 23%, итоговой строки pytest нет, подтверждённого exit
+   нет. A3 `missing=['artifacts/full-regression.xml']`, normalized UNKNOWN /
+   trusted=false / `No completed process result`; testcase counts недоступны.
+   `issues=[]` относится к противоречиям и не отменяет `missing`.
+   Хэши сохранённого receipt/report/COMPLETE проверены без регенерации.
+4. **Дефект пользовательского вывода wrapper.** Печать `str(counts)` скрывала
+   причины за `None`. В [A3](../../scripts/dev_report.py) добавлено чистое
+   текстовое представление `owner_summary`: execution reason, недоступность
+   числа тестов, недостающие artifacts; частичные counts не становятся
+   подтверждёнными итогами. Новый task-local wrapper использует это представление
+   и сохраняет `count_status`, execution/criterion reasons, missing в JSON.
+   Старый wrapper остаётся историческим input исходного immutable plan.
+
+Это не доказательство runtime-регрессии ANIMA. В неполном suite могли оставаться
+и другие проблемы: полноценного положительного или отрицательного общего verdict
+из имеющихся данных восстановить нельзя. Текущая проверка сохранённой workload
+identity — LOST; повторный запуск прежнего run не производится.
+
+### Проверки, статус и повторная приёмка
+
+`targeted-01.log`: **83 passed / 9,55 с** — runner lifecycle, process ownership,
+A3 и тестовые взаимодействия. Отдельный headless контроль: **3 passed, 1 skipped**.
+Documentation tests: **27 passed / 6,74 с**, `documentation.log`.
+После обработки отсутствующего state повторены formatter controls: **2 passed**,
+`owner-summary-final.log`. Markdown/static checks прошли; повторяются на финальном SHA.
+Старые SHA-256 исходного run сохранены в `original-run-sha256.json`; финальная
+проверка подтверждает их неизменность. Runtime и научный evaluator не менялись,
+исторический R945c completeness FAIL и отрицательная adoption recommendation
+сохраняются с исходной областью доказательств, без переноса PASS на новый SHA.
+
+**B2 owner acceptance PENDING; R95-03 FIX_IMPLEMENTED.** Предыдущая полная
+регрессия FAILED/INCOMPLETE; новая полная регрессия **NOT_RUN**.
+Необходим новый полный запуск на финальном snapshot, без фильтров или исключения
+тестовых файлов. По правилу 8 AGENTS подготовлены новый A2 plan/run и одна команда
+владельца (после commit привязаны к полному SHA):
+
+```bash
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/v0.2/E2.6/B2/finalization-01/owner-validation.py
+```
+
+Новый `owner-handoff.json`, stdout/stderr/JUnit, A3 receipt и `owner-result.json`
+сохраняются автоматически в новых каталогах; терминал показывает причины и
+действие при недоступности данных. После результата требуется анализ B2;
+этап C и независимый аудит не начинаются. Полная приёмка не заявляется заранее.

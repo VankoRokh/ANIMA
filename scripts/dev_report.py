@@ -547,6 +547,33 @@ def generate(directory, check=False, version=None, recover_partial=False):
         return destination, obj
 
 
+def owner_summary(receipt):
+    """Read-only terminal explanation of registered A3 data, including missing counts."""
+    execution = receipt['execution']
+    validation = receipt['validation']
+    lines = ['Этап: испытания — '+execution['status']+
+             '; проверка отчёта — '+validation['status']+'.']
+    reason = (execution.get('state') or {}).get('reason')
+    if reason:
+        lines.append('Причина исполнения: '+str(reason))
+    for step in receipt['steps']:
+        normalized = step['normalized']
+        counts = normalized.get('counts')
+        confirmed = (validation['authoritative_final'] and validation['status'] == 'CONSISTENT'
+                     and normalized.get('trusted') is True)
+        if counts is None:
+            lines.append(step['id']+': число тестов недоступно; '+str(normalized.get('reason') or 'нет подтверждённых данных')+'.')
+        else:
+            prefix = 'Подтверждённые' if confirmed else 'Зарегистрированные, не подтверждённые итоговым отчётом'
+            lines.append(prefix+' результаты '+step['id']+': '+', '.join(
+                key+'='+str(counts[key]) for key in ('passed','failed','errors','skipped'))+'.')
+    if receipt.get('missing'):
+        lines.append('Отсутствуют обязательные материалы: '+', '.join(receipt['missing']))
+    if receipt.get('issues') or validation.get('issues'):
+        lines.append('Проблемы согласованности: '+str(receipt.get('issues') or validation['issues']))
+    return '\n'.join(lines)
+
+
 def automatic(base):
     """Called after A2 lock release; reporting failure must not change execution."""
     try:

@@ -12,13 +12,13 @@ def test_search_modes_and_combination():
 
 
 def test_text_and_table_interactions():
+    if not os.environ.get('DISPLAY'):pytest.skip('desktop unavailable')
     if not os.environ.get('ANIMA_UI_TEST_CHILD'):
         import subprocess,sys
         subprocess.run([sys.executable,'-B','-c','from tests.test_dev_console_interactions import test_text_and_table_interactions; test_text_and_table_interactions()'],env=dict(os.environ,ANIMA_UI_TEST_CHILD='1'),check=True,timeout=8)
         return
     import tkinter as tk
     from tkinter import ttk
-    if not os.environ.get('DISPLAY'):pytest.skip('desktop unavailable')
     root=tk.Tk()
     try:
         entry=ttk.Entry(root);entry.insert(0,'editable');entry.pack()
@@ -53,3 +53,12 @@ def test_selected_recovery_is_rejected_before_generation(monkeypatch):
     with pytest.raises(api.e.ServiceError,match='target identity'):
         api.report_operation(None,'run','recover','2','reports/selected-partial')
     generate.assert_not_called()
+
+
+def test_headless_interaction_skip_happens_before_child_launch(monkeypatch):
+    import subprocess
+    monkeypatch.delenv('DISPLAY', raising=False)
+    monkeypatch.delenv('ANIMA_UI_TEST_CHILD', raising=False)
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: pytest.fail('headless test launched child'))
+    with pytest.raises(pytest.skip.Exception, match='desktop unavailable'):
+        test_text_and_table_interactions()
