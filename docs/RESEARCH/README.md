@@ -93,3 +93,5 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 [C1/C2 — модель, runtime и реестр Evidence](e2-6-r95-c-characterization-v02.md).
 
 [C3/C4 — способности, prefixes, ошибки и вопросы C5](e2-6-r95-c3-capabilities-v02.md).
+
+[C5 — протокол малого controlled pilot и owner-команда](e2-6-r95-c5-pilot-v02.md).
