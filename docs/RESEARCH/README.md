@@ -65,8 +65,8 @@ Original 28/28, Recovery 28/28, Scientific PASS; R95-02 закрыт в обла
 Все семь этапов workflow DONE; независимый аудит не выполнялся.
 
 [B2 / R95-03: достоверность оценки](e2-6-r95-b2-evaluation-validation-v02.md):
-fail-closed validator и исторический пересчёт; полная регрессия завершена с тремя
-comparator FAIL, исправлены два preexisting Hybrid layouts; новая регрессия NOT_RUN, приёмка PENDING.
+ACCEPTED_SCOPED на `82f3fa8`: 3735 passed, 0 failed/errors, 38 обоснованных
+desktop skips; R95-03 CLOSED_OWNER_VALIDATED. C требует отдельного согласования.
 
 [Историческая таблица направлений](legacy-index.md#отдельные-направления).
 

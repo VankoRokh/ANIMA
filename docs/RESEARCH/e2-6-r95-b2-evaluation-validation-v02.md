@@ -1,5 +1,9 @@
 # B2 — проверяемость экспериментальной оценки R95-03
 
+**Текущий итог: B2 ACCEPTED_SCOPED; R95-03 CLOSED_OWNER_VALIDATED** на
+`82f3fa8473d81954ff2f1b31cea055747aeb687c`. Исторические PENDING/NOT_RUN ниже
+относятся к подготовительным записям; окончательное решение — в конце страницы.
+
 ## Граница и исходные источники
 
 Разрешённый владельцем этап от 2 декабря 2026 года; ветка
@@ -269,3 +273,76 @@ AGENTS новый immutable A2 plan и task-local wrapper подготовлен
 Команда Finalization 01 остаётся исторической; не повторять прежний run.
 После нового результата требуется финальный анализ B2. Этап C и независимый
 аудит не начаты и не объявлены пройденными.
+
+
+## Окончательная пользовательская приёмка B2
+
+Испытанный snapshot: SHA `82f3fa8473d81954ff2f1b31cea055747aeb687c`,
+tree `a2fe1206dda0471df85edf753735dae9168c078c`.
+Run `~/ANIMA-Evidence/runs/b2-final02-82f3fa8473d8/b2-full-final02-82f3fa8473d8/`;
+исходный owner report — `~/ANIMA-Evidence/v0.2/E2.6/B2/finalization-02/owner-result.json`.
+Проверены immutable plan/hash, snapshot в handoff/A3/plan, чистые checkout
+before/after, terminal и step outcomes, JUnit и все source descriptors A3,
+receipt/report/COMPLETE hashes. Execution COMPLETED, pytest exit 0,
+A3 CONSISTENT / authoritative_final=true, missing/unsupported отсутствуют.
+
+| Результат полного suite | Число |
+| --- | ---: |
+| Passed | 3735 |
+| Failed / Errors | 0 / 0 |
+| Skipped | 38 |
+| Всего | 3773 |
+
+Все 38 skip IDs и причины точно совпали с предыдущим рассмотренным запуском:
+31 `desktop unavailable`, 6 `Desktop unavailable`, 1 `Tk display unavailable`.
+В A2 environment нет DISPLAY. Необоснованных пропусков в этой области не найдено;
+статусы не менялись, desktop coverage остаётся NOT_VALIDATED.
+
+### Почему сохранён REQUIRES_REVIEW
+
+Штатная A3 normalization назначает UNKNOWN при любом skipped testcase, даже
+при exit 0 и отсутствии failures/errors. В этом запуске normalized UNKNOWN,
+trusted=true; task-local wrapper требует normalized PASS и поэтому корректно
+сохранил REQUIRES_REVIEW. Это не ошибка counts, исполнения или целостности.
+Автоматический gate и ручная scoped приёмка имеют разные области полномочий.
+Исходные UNKNOWN/REQUIRES_REVIEW не переписаны; критерий A3 не ослаблен.
+
+После проверки причин skips и всех B2 criteria принято отдельное решение:
+**B2 ACCEPTED_SCOPED; R95-03 CLOSED_OWNER_VALIDATED** в области fail-closed
+experimental evaluation, проверенного исторического пересчёта, отдельной
+численной реализации и headless полной регрессии. Positive/negative controls,
+primary bindings, frozen denominators и отрицательный научный результат
+зарегистрированы выше. Три регрессионных дефекта B1 устранены и подтверждены
+PASS уже в полной регрессии на этом SHA:
+
+- `test_export_and_recorded_replay_system_termination` — r942 baseline layout;
+- `test_D_new_profile_export_reconstruction_and_exact_replay` — compact r945 layout;
+- `test_r945_existing_safety_contracts[test_export_and_recorded_replay_system_termination]` — baseline safety под r945.
+
+Новая итоговая запись: `~/ANIMA-Evidence/v0.2/E2.6/B2/final-acceptance/owner-acceptance.json`.
+Она связывает решение с SHA/tree, plan/JUnit/A3 hashes, полным списком skips,
+тремя исправленными тестами и проверками сохранности. Исторические run manifests,
+scientific files и все не-self-referential checksum entries предыдущих receipts
+совпали. Два task-local `finalization-01/final-receipt.json` и
+`finalization-02/final-receipt.json` имеют ошибочную запись собственного hash:
+она равна SHA-256 пустого файла, поскольку вычислялась при первоначальном
+создании receipt до записи payload. Это ограничение старого self-seal;
+первичные A2/A3/JUnit bindings проверены отдельно и согласованы. Старые receipt
+не исправлялись, их текущие hashes и исключения зарегистрированы явно.
+
+### Ограничения и готовность к C
+
+Исторический R945c сохраняет A=0,821429, B=0,589286,
+CI [−0,428571; −0,053571], completeness FAIL; stable adoption r945/0.1
+не рекомендован. Общий source/native/result verifier не является независимой
+реализацией всего trust stack. Независимая арифметика и исполнение audit recount
+разработчиком не являются новым независимым аудитом. Происхождение архивов/backend,
+prose truth, generalization и desktop не получили нового подтверждения.
+Другие findings R9.5, broad F01/F02 и closure E2.6 не закрываются этим решением.
+
+B2 завершён; материал достаточен для согласования отдельной цели и критериев C.
+**C NOT_STARTED**: реализация требует отдельной согласованной границы; это
+решение не разрешает переход автоматически. Development Console заморожена,
+независимый аудит не объявлен пройденным. В финализации изменена только документация;
+исполняемый код не менялся, успешная полная регрессия не повторялась и её PASS
+не переносится автоматически с испытанного SHA на последующий docs-only commit.
