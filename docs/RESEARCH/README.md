@@ -108,3 +108,5 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 
 [E3 — окончательный анализ E: FAIL_REGRESSION](e2-6-r95-e3-results-v02.md),
 [28 пар](e2-6-r95-e3-pairs-v02.md), [56 семантических разборов](e2-6-r95-e3-semantic-register-v02.md).
+
+[R9.5 F — заморозка направления и подготовка независимого аудита](../AUDITS/E2.6/R9.5/F/README.md): аудит NOT_STARTED.
