@@ -103,3 +103,5 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 
 [D — C-min: реализация, контракты и owner validation](e2-6-r95-d-cmin-v02.md).
 [E — проект сравнения и численные пороги на согласование](e2-6-r95-e-protocol-draft-v02.md): NOT_RUN.
+
+[E — утверждённый протокол и подготовка экспериментальной проверки C-min](e2-6-r95-e-preparation-v02.md): PREPARED / NOT_RUN.
