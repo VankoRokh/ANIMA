@@ -105,3 +105,6 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 [E — проект сравнения и численные пороги на согласование](e2-6-r95-e-protocol-draft-v02.md): NOT_RUN.
 
 [E — утверждённый протокол и подготовка экспериментальной проверки C-min](e2-6-r95-e-preparation-v02.md): PREPARED / NOT_RUN.
+
+[E3 — окончательный анализ E: FAIL_REGRESSION](e2-6-r95-e3-results-v02.md),
+[28 пар](e2-6-r95-e3-pairs-v02.md), [56 семантических разборов](e2-6-r95-e3-semantic-register-v02.md).
