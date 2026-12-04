@@ -77,7 +77,7 @@ Guard уже получает **все** Raw records после полного L
 
 Observer v2 сохраняет semantic readback для **каждого** будущего размера, а не только count. Технические Memory UUID нормализуются по creation Event ID, Relation IDs по row_id; wall ledger started_at/finished_at отдельно классифицированы. Source timestamps/decision/candidate choices/content/links сохраняются. Дополнительный readback вне ingestion timing, decision append — внутри общего observer обоих вариантов.
 
-Закрытый storage дополнительно наблюдается после выхода каждого Raw worker одинаковым storage_receipt_v2.py: реальные allocated bytes/SHA всех regular files (Raw/Memory, index если появится), с SHA binding к plan/raw artifact и source snapshot. Четыре128 preflight instances подтвердили доступность метода, native primary не менялись. Sidecars сохраняет owner-execution-v3/; они вне A3 inventory самого run и имеют собственный checksum в outer receipt. Это отдельный внешний read/hash после worker, вне его ingestion/CPU timing, не физический I/O wear.
+Закрытый storage дополнительно наблюдается после выхода каждого Raw worker одинаковым storage_receipt_v2.py: реальные allocated bytes/SHA всех regular files (Raw/Memory, index если появится), с SHA binding к plan/raw artifact и source snapshot. Четыре128 preflight instances подтвердили доступность метода, native primary не менялись. Sidecars сохраняет owner-execution-v4/; они вне A3 inventory самого run и имеют собственный checksum в outer receipt. Это отдельный внешний read/hash после worker, вне его ingestion/CPU timing, не физический I/O wear.
 
 Case SELF CPU/peak берутся после readback/сравнительных recoveries, до serialization artifact; CPU excludes imports/output dump. A2 duration включает их. Primary logical read metric отделён от3 repeat-recovery loads и auxiliary final Raw SHA/export; logical_all_case_raw_read_bytes учитывает и их. Никакие полные чтения не спрятаны за новым именем.
 
@@ -87,7 +87,7 @@ Observer/import set отличается от старого F1.1 probe (нап�
 
 Подготовлены36 одношаговых native A2 runs:128/512/2048 ×1/8 streams ×3 fresh repeats **для baseline и candidate**. В каждой группе порядок B1,C1,C2,B2,B3,C3, отдельные process/data directories; явные SHA23cc/bc885,seed131, общий observer/probe inputs hash. Никаких общих рабочих экземпляров. Все исходные F1.1 primary результаты неизменны.
 
-Планы `f12-raw-{b|c}-{N}-{streams}-r{1|2|3}-20261204T165143Z-v2` и `f12-full-c-20261204T165143Z` зарегистрированы отдельно. Один fixed task recipe run-series-v3.py переиспользует только existing dev_runner.execute/dev_report.check и последовательно исполняет37 plans. Это не постоянная инфраструктура/универсальный runner, не новый scheduler. Проверенный --check подтвердил все37 snapshots/inputs/paths/parents без запуска. Source/plan hashes и порядок — owner-series-v2.json.
+Планы `f12-raw-{b|c}-{N}-{streams}-r{1|2|3}-20261204T165143Z-v2` и `f12-full-c-20261204T165143Z` зарегистрированы отдельно. Один fixed task recipe run-series-v4.py переиспользует только existing dev_runner.execute/dev_report.check и последовательно исполняет37 plans. Это не постоянная инфраструктура/универсальный runner, не новый scheduler. Проверенный --check подтвердил все37 snapshots/inputs/paths/parents без запуска. Source/plan hashes и порядок — owner-series-v2.json.
 
 Первоначальные36 v1 matrix plans сохранены PREPARED, **superseded до запуска**: v2 добавляет полный semantic readback/auxiliary byte accounting. Они не исполняются owner командой; старый full-regression plan переиспользован неизменным. Source probes/планы прежних preflight сохранены. Ничто не перезаписано.
 
@@ -100,10 +100,10 @@ Full regression — на точном bc885b8, whole pytest, JUnit и -rs. Colle
 **Одна команда** в собственном терминале (при необходимости tmux):
 
 ~~~bash
-/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.2/20261204T165143Z/run-series-v3.py --run
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.2/20261204T165143Z/run-series-v4.py --run
 ~~~
 
-Recipe использует pinned source import path, не зависит отcwd. Запускается один раз; все37 должны быть PREPARED. При safety/blocked source check оставляет remaining NOT_RUN и evidence, не уменьшает матрицу молча. Нет автоматических retries/resume/cleanup. После terminal нельзя переисполнять старые run IDs. Logs/artifacts/A3 сохраняет native A2, последовательные receipts/summary — owner-execution-v3/ в F1.2 Evidence. COMPLETED/exit0 не F1.2 PASS: нужна отдельная регистрация всех результатов/AC.
+Recipe использует pinned source import path, не зависит отcwd. Запускается один раз; все37 должны быть PREPARED. При safety stop, любом non-COMPLETED native terminal (включая INTERRUPTED) или report integrity issue оставляет remaining NOT_RUN и evidence, не уменьшает матрицу молча. Нет автоматических retries/resume/cleanup. После terminal нельзя переисполнять старые run IDs. Logs/artifacts/A3 сохраняет native A2, последовательные receipts/summary — owner-execution-v4/ в F1.2 Evidence. COMPLETED/exit0 не F1.2 PASS: нужна отдельная регистрация всех результатов/AC.
 
 ## 7. Предварительная матрица AC-01…AC-11
 
