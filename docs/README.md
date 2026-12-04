@@ -1,4 +1,4 @@
-**Текущее состояние на 04.12.2026:** [F/M/A/C](roadmap.md); [F0 окончательно принят владельцем в headless-области](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). Подготовлены [диагностика F1.0](RESEARCH/ANIMA-F1-Readiness-Report-RU.md), [предлагаемый протокол](TESTING/ANIMA-F1-Verification-Plan-RU.md) и [предлагаемый план реализации](ROADMAP/ANIMA-F1-Implementation-Plan-RU.md). Реализация F1.1–F1.6 не начата, предложения требуют рассмотрения. [Исследовательское наследие](RESEARCH/f0-foundation-sources-2026-12-04.md) сохранено; Console заморожена, новая версия не назначена.
+**Текущее состояние на 04.12.2026:** [F/M/A/C](roadmap.md), [принятый F0](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). [F1.0](RESEARCH/ANIMA-F1-Readiness-Report-RU.md) подготовил предложения; [F1.1 baseline](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) регистрирует короткие размерные результаты и NOT_RUN полной Raw серии с командой самостоятельного запуска. Runtime/контракты неизменны, F1.2 не начат. Console заморожена, новая версия не назначена.
 
 # Документация ANIMA
 

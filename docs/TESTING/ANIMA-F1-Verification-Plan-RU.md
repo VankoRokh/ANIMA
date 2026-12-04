@@ -100,3 +100,18 @@ Baseline/candidate: одни данные/seed/profile/host/env/версии, fr
 6. Сохранить любые отрицательные/прерванные runs, исходный F0 и F1.0 diagnostics отдельно; сравнение/решение владельца — после первичных результатов. Runtime/test fixes требуют отдельной разрешённой задачи, full regression — когда обоснована implementation diff.
 
 Нынешняя запись F1.0: только короткие проверки из диагностического отчёта и документационные проверки итогового tree. Все 2h/24h, системные OOM/starvation, live power-loss, GUI/Tk, реальные LLM и перенос worker **NOT_RUN**. Утверждение этого протокола не заменяет отдельного решения о реализации F1.
+
+
+## 8. Уточнения по измерениям F1.1 от04.12.2026
+
+[Baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) на23ccf241a490874b7a5d68c650b9610e881784b9 содержит12 Sleep/9 diagnostics/9 index/3 уточнённых B repeats. Raw только4 pilots; полная18-case серия PREPARED/NOT_RUN. Это частичное выполнение измерительной части, не прохождение всей девятисценарной методики. Численные SLO §5 не утверждаются и R-08 не меняется.
+
+- Raw full-load logical bytes и prefix-hash lengths доступны observers, но не равны physical disk-read I/O; учитывать caller/phase и overhead inspect/stat.
+- EventRetrieval warm point reads/unchanged sync не вызвали full prefix hashing; append/reopen вызвали hash растущего prefix. Не убирать источник/locator/digest guards и не объявлять маршруты эквивалентными по скорости.
+- Sleep измеряется с фактическим UTF-8 checkpoint JSON length из SQLite и отдельным allocated DB size; /proc self write_bytes относится к kernel storage accounting процесса/journals, не точному per-file wear/flush. При256 chunks history6372624B при output256chars; нужны intermediate/history metrics, final cap не ограничивает рабочее состояние.
+- Частые pause per chunk добавляют resume/list traversal/SQLite boundary costs; отделять их от чистого processor cost. Полное output/provenance сравнивать с uninterrupted reference; record фазовый peak RSS до reference.
+- Diagnostic API probe1trace+1timing/operation не равен B report. В B после64 reports trace195/timings65; count-cap не даёт byte-cap при arbitrary message length. Snapshot cost зависит от retained window.
+- STOP_REQUESTED в release только выставляет флаг; latency handle(stop) не shutdown. Отдельно измерять context-exit/sleep/lock release и reopen/wake; same-process reopen не cold OS restart.
+- p99 при20 point samples часто max;3 fresh repeats публиковать поимённо с median/min/max.1s idle/последовательный подготовленный список16 requests не заменяют5min idle или независимый timed producer.
+
+Предложения будущей оптимизации (30% Raw gain,75% Sleep history reduction/≤4× growth64→256, diagnostic window512) изложены с ограничениями/обоснованием в baseline report и требуют отдельного утверждения. Ни один из этих критериев пока не выполнен/не является новым действующим контрактом.
