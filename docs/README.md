@@ -1,4 +1,4 @@
-**Текущее состояние на 04.12.2026:** [F/M/A/C и утверждённое направление](roadmap.md), [отчёт F0](TESTING/ANIMA-F0-Completion-Report-RU.md), [источники и исследовательское наследие](RESEARCH/f0-foundation-sources-2026-12-04.md). Development Console заморожена. Новый релиз не назначен; F0_BLOCKED: оба полных запуска завершены с одинаковыми FAIL/ERROR, A3 не сформирован; готовность не подтверждена (подробности в отчёте).
+**Текущее состояние на 04.12.2026:** [F/M/A/C и утверждённое направление](roadmap.md), [отчёт F0](TESTING/ANIMA-F0-Completion-Report-RU.md), [источники и исследовательское наследие](RESEARCH/f0-foundation-sources-2026-12-04.md). Development Console заморожена. Новый релиз не назначен; F0_BLOCKED до проверки новых полных результатов. В F0-R корректное размещение scratch подтверждено preflight 20/20 на обоих snapshots и штатным A3; новые полные runs PREPARED/NOT_RUN (подробности и одна команда в отчёте).
 
 # Документация ANIMA
 
