@@ -1,4 +1,4 @@
-**Текущее состояние на 04.12.2026:** [F/M/A/C и утверждённое направление](roadmap.md), [отчёт F0](TESTING/ANIMA-F0-Completion-Report-RU.md), [источники и исследовательское наследие](RESEARCH/f0-foundation-sources-2026-12-04.md). F0_READY_FOR_OWNER_REVIEW: обе исправленные полные headless регрессии по 3784 PASS/0 FAIL/0 ERROR/38 обоснованных SKIP; A3 CONSISTENT/authoritative. Console заморожена, новая версия не назначена, приёмка владельцем ожидается.
+**Текущее состояние на 04.12.2026:** [F/M/A/C](roadmap.md); [F0 окончательно принят владельцем в headless-области](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). Подготовлены [диагностика F1.0](RESEARCH/ANIMA-F1-Readiness-Report-RU.md), [предлагаемый протокол](TESTING/ANIMA-F1-Verification-Plan-RU.md) и [предлагаемый план реализации](ROADMAP/ANIMA-F1-Implementation-Plan-RU.md). Реализация F1.1–F1.6 не начата, предложения требуют рассмотрения. [Исследовательское наследие](RESEARCH/f0-foundation-sources-2026-12-04.md) сохранено; Console заморожена, новая версия не назначена.
 
 # Документация ANIMA
 

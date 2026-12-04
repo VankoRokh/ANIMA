@@ -1,0 +1,108 @@
+# ANIMA — F1: предлагаемый план реализации
+
+**Дата:** 04.12.2026. **Статус:** PROPOSED, для рассмотрения владельцем. Подготовка F1.0 завершена на исходном `a9057af371a2174685ae337817ca863951f37c3e`; runtime, tests, configs и контракты не менялись. Это не утверждённая архитектура и не разрешение реализации F1.1–F1.6. Имена пакетов ниже — предложения внутри F1, не объявление выполненных подэтапов.
+
+Основания: [диагностический отчёт](../RESEARCH/ANIMA-F1-Readiness-Report-RU.md), [предлагаемый протокол](../TESTING/ANIMA-F1-Verification-Plan-RU.md), [канонический roadmap](../roadmap.md), [принятый F0](../TESTING/ANIMA-F0-Completion-Report-RU.md). Утверждённая концепция и выбранный baseline не пересматриваются. Конкретные исправления допускаются только отдельным заданием после рассмотрения этих документов.
+
+## 1. Порядок и основания приоритетов
+
+| Приоритет | Пакет предложения | Основание / ожидаемое решение |
+| --- | --- | --- |
+| P0 | Идентифицируемый исполняемый профиль и измерения | Сейчас B не является автономным service loop, S не подключён к B. До оптимизации надо определить обязательные функции, ack границу и observer; короткие базовые измерения уже доступны |
+| P1 | Устранение горячих полных чтений Raw с сохранением guards | GAP-13: статические callers и median2 full loads/event в tiny profiler. Сначала сравнение cold/warm и размеров, затем минимальный путь через существующие locator/index APIs |
+| P1 | Ограничение промежуточных Sleep данных | GAP-12: полный fragment prefix в checkpoints и история всех prefixes при постоянном output. Подтверждено4/16/64 chunks; нужна совместимость checkpoint/resume, а не новая семантическая память |
+| P1 | Ограничение диагностической истории | GAP-11: trace/timings списки, рост51→195 и17→65 при16→64 reports. Минимальное retention/snapshot решение после определения нужных наблюдений |
+| P2 | Кооперативное обслуживание и наблюдаемая перегрузка | GAP-11/H01/H13: нет Standby/service schedule/общего budget. Выбрать минимальную композицию и per-boundary quotas по измерениям; универсальный Resource Governor пока не обоснован |
+| P2 | Восстановление и staged duration gates | Существующие guards/recovery сохранить; проверить acknowledged invariants, process crash, затем2h и24h. Новых аварий в короткой выборке не найдено; не обещать power-loss/worker transfer |
+
+Численный выигрыш/целевой capacity не обещаются. P1 пакеты не требуют немедленного массового рефакторинга: сначала достаточный baseline из протокола, затем один ограниченный diff с сравнением на тех же данных. Параллельные изменения затруднят причинную оценку. Полное закрытие GAP не заявляется малым probe.
+
+## 2. Пакет: профиль и минимальная измерительная подготовка
+
+**Проблема и доказательство.** Release B вызывает wake, последовательно обслуживает stdin и sleep при завершении; build_core не подключает SleepRuntimeIntegration или обязательный LLM. A2 поддерживает process lifecycle и generic/JUnit, но не timed open-loop workload и aggregate caps. SELF RSS не покрывает совокупные процессы. Поэтому нельзя сразу назвать существующий endpoint непрерывно функционирующей системой и запустить достоверный суточный mixed gate.
+
+**Компоненты.** Существующие release/session fixture, Sleep integration fixture, `scripts.run_core_endurance_gate`, Memory/Sleep benchmarks, A2/A3, внешние `/proc`/time инструменты. Runtime на первом измерительном шаге не менять.
+
+**Минимальное предложение.** Утвердить раздельные B/S/T profiles, обязательный минимум, моменты ack/stop/recovery; добавить только недостающие workload/measurement options к пригодному существующему исполнителю или небольшой адаптер его API. Нужны versioned fixed schedule, seed/corpus hash, offered/acked ledger, monotonic times и owned PID/PGID observer. До кода инфраструктуры представить его ограниченный diff/scope владельцу. Не превращать конечный T gate в скрытый универсальный workflow engine.
+
+**Альтернативы.** Сначала только имеющиеся конечные diagnostics — достаточно для Raw/Sleep baseline, недостаточно для2h/24h. Наблюдение ручным ps не даёт полноты ledger и воспроизводимости. Новый scheduler/daemon/test framework избыточен.
+
+**Риски и зависимости.** Observer overhead/coordinated omission, неправильная attribution дочерних процессов, источник нагрузки сам становится bottleneck; unsupported CPU/RAM ceilings нельзя маскировать. Нужны frozen profile/пороги и short safety preflight. Изолированные data/scratch вне Evidence, один writer, никакого рабочего пользовательского root.
+
+**Проверка.** Точное расписание/счётчики совпадают с external oracle; stop/timeout сохраняют частичные результаты; foreign PID не затрагивается; A2 SHA binding и A3 source inventory CONSISTENT, generic UNKNOWN сохранён. Повтор3 short runs одинакового corpus; затем отдельное разрешение длинного gate. Этот пакет не реализован в F1.0.
+
+## 3. Пакет: Raw hot path и холодное восстановление
+
+**Проблема и доказательство.** GAP-13: EventLog.load_events создаёт полный список+seen IDs; coordinator `_require_raw_event`/recover, MemoryProcessor._best_candidate, dispatcher guard и TextSourceReader обращаются к полной истории. Candidate limits не ограничивают материализацию Raw. Наблюдались64/256 loader calls при32/128 events. EventRetrieval уже имеет locators/digests/incremental sync, но prefix hash при append/reopen также имеет растущую цену.
+
+**Компоненты.** EventLog, EventProcessingCoordinator, MemoryProcessor, CoreDispatcher, EventRetrieval/ProvenanceResolver; позднее TextSourceReader. Менять callers по одному, начиная с измеренного per-event пути.
+
+**Минимальное предложение.** Измерить bytes/callers на128/512/2048 history, разделить cold initial validation и повторные point reads. Переиспользовать существующие index/locator API для bounded evidence lookup там, где обеспечивается прежняя source identity и актуальность. Полную recovery validation при необходимости читать streaming/batches; исключить ненужные повторные полные dict только при доказанной эквивалентности. Не считать cache без invalidation или одной проверки размера достаточным guard.
+
+**Альтернативы.** Сохранить полную проверку, уменьшив частоту только с явным контрактом; streaming full scan уменьшает RAM, не total time. Новое второе canonical хранилище Raw/массовая миграция не требуются. Отключить conflict/digest guards недопустимо.
+
+**Риски и зависимости.** Torn tail, replacement/truncate, ID conflict, stale index, concurrent source change и integrity checks после restart. Если оптимизация меняет контракт доверия/ownership/index format, требуется отдельный ADR/миграционный план и решение до кода. Raw остаётся источником evidence; не превращать индекс в источник истинности без основания.
+
+**Проверка.** Existing event processing/retrieval/provenance/Core negative tests + тот же readback после rollback/restart; отказ на source_changed/torn tail/finalized owner mismatch; output/Memory/provenance совпадают baseline. Counts full loads/bytes, peak RSS и cold/warm latency сравнить paired repeats. Снижение одного счётчика без integrity parity не PASS; целевой процент оптимизации пока не определён из-за малого baseline.
+
+## 4. Пакет: ограниченные промежуточные Sleep данные
+
+**Проблема и доказательство.** GAP-12: `_process_chunk` копирует/накапливает все fragments; `_finalize` только потом dedup/sort/caps. SleepStore сохраняет каждый полный checkpoint. Probe при output256 chars/2 items: latest JSON816→12390 B, сумма checkpoint chars2127→404286,4→64 chunks. Ограничен итог, не рабочее состояние; большое OOM/реальная disk exhaustion не воспроизводились.
+
+**Компоненты.** TextConsolidationProcessor, checkpoint payload/store, executor/recovery и observability. Это техническая реализация действующей консолидации, не новая политика смысла, забывания или acquisition M1.
+
+**Минимальное предложение.** После размерного baseline подготовить bounded representation intermediate state с прежним deterministic output/order/dedup/provenance. Сначала доказать, какая часть state нужна для эквивалентного finalize; затем выбрать вариант. Возможны ссылка на incremental staging в существующей SQLite с bounded processing или доказанно эквивалентный streaming selection. Историю checkpoints сокращать/компактировать только после определения recovery/audit обязательств, versioned format и миграционного решения владельца. Raw и первичные Evidence не удалять.
+
+**Альтернативы.** Более мелкие chunks ограничивают один вызов, но не весь prefix/history; это самостоятельное решение GAP-12 не даёт. Наивный truncate/top-K может изменить dedup/order/provenance — без доказательства эквивалентности отклонить. Хранить всё в RAM при большем лимите не решает неограниченный рост. Новый semantic compressor/архивный движок вне scope.
+
+**Риски и зависимости.** Воспроизводимость resume, старые checkpoint payloads, orphan staging, atomic commit/result/effect binding, key identity, interrupted migration, semantic drift. Любое изменение формата/контракта сначала ADR/migration/approval. Выбор архитектуры не сделан этим планом.
+
+**Проверка.** Чанки4/16/64/256 с физическим Raw, разные chunk sizes, duplicates/order/caps, interrupted/resumed==uninterrupted output+provenance; source hashes неизменны, keyed effect однократен. Показать размер рабочего state/checkpoint/history и cumulative writes по измерению. Окончательный slope/retention bound задавать после выбора и доказательства структуры; нынешние small probes недостаточны для порога. Resume не должен повторять committed chunks.
+
+## 5. Пакет: диагностическая история
+
+**Проблема и доказательство.** GAP-11: DiagnosticTrace._entries и DiagnosticMetrics._timings без автоматического retention bound (явный clear() есть, B его автоматически не вызывает); snapshots копируют всё; в B рост пропорционален числу calls. Это подтверждённый механизм удержания записей, ещё не воспроизведённый OOM/memory leak.
+
+**Компоненты.** DiagnosticTrace, DiagnosticMetrics, их snapshot consumers и tests. Постоянные Raw/Memory/ledger и Evidence не затрагивать.
+
+**Минимальное предложение.** Согласовать хранение total counters плюс ограниченную последнюю diagnostic window; выдавать retention limit/evicted count/coverage в snapshot. Подбирать размер окна после observer baseline, без скрытой смены defaults. При необходимости внешний экспорт закрытых snapshots через существующий runner. Разделить bounded оперативные diagnostics и первичные результаты gate.
+
+**Альтернативы.** Отключение всей диагностики уменьшает память ценой ненаблюдаемости; безусловная запись каждого record в новый журнал переносит проблему на диск. Универсальная logging subsystem пока не нужна.
+
+**Риски и зависимости.** Потребители ожидают полный список/порядок, точность quantiles и trace причинности; изменение observable contract требует согласования и tests. Summary успешных calls не должен скрывать failures. Определить, какие счётчики монотонны и что означает eviction.
+
+**Проверка.** Long operation count при fixed window не увеличивает resident diagnostic count; totals/evictions/coverage корректны, потребители не ломаются. Контрактные negative cases и paired RSS/time measurements; никаких ретроспективных удалений Evidence. Доказательство bounded diagnostics не означает bounded всего Runtime.
+
+## 6. Пакет: обслуживание, состояния и перегрузка
+
+**Проблема и доказательство.** GAP-11/H01/H13: нет Standby как runtime state и обязательного periodic service loop; Sleep opt-in/job activation явная, durable Core outbox обслуживается при entries. EventBus без cap, Runtime дренирует до пустоты; Sleep budgets действуют на safe points, не hard resource limits. Реальная starvation под mixed load пока не подтверждена.
+
+**Компоненты.** Сборка Runtime/Core/Sleep, lifecycle entry points, dispatcher/producer admission, existing per-call/per-job budgets. Полномочия, источники и семантические контракты памяти не расширять.
+
+**Минимальное предложение.** После исходных измерений определить meaning Active/Standby/Sleep, обязательные функции и переходы; предпочесть кооперативную композицию существующих entry points с ограниченным объёмом за turn. Явно определить выбор/реактивацию Sleep jobs и recovery priority. Если burst показывает накопление, предложить bound/admission response на существующей границе producer/queue с наблюдаемыми offered/accepted/rejected/pending; не вводить silent drop. Нужен отдельный контракт/решение владельца до изменения Runtime, поэтому сейчас только предложение.
+
+**Альтернативы.** Оставить B как синхронный endpoint и определить его ограниченный service profile; не выдавать это за автономный Active/Standby. Несколько процессов/threads и единый Resource Governor возможны только при новых измерениях/обосновании: сейчас они добавляют ownership/race риски. Транспортный pipe backpressure сам по себе не global resource policy.
+
+**Риски и зависимости.** Reentrancy/races, порядок событий, starvation, новая семантика stop/wake, compatibility sessions, busy-loop, cooperative chunk дольше deadline. Сначала P0/Raw/Sleep measurements и approved lifecycle contracts. OS ceilings — отдельная проверка delegated ownership, не изменение desktop cgroup и не ложная возможность A2.
+
+**Проверка.** Fixed mixed workload из протокола, deterministic transition tests, bounded backlog на заявленном profile и безопасный measurable отказ сверх admission bound; минимальные функции/no-LLM сохраняются. Safe-point≤500ms и другие пороги пока предложения. Не закрывать GAP-11 одним cap коллекции без aggregate измерений.
+
+## 7. Пакет: восстановление и допуск к длительности
+
+**Проблема и доказательство.** Существуют atomic Memory claims/rollback, state reconciliation, finalized guards, checkpoint recovery и cooperative flock. F0 SIGKILL и F1 short reopen дают узкие положительные результаты. Нет доказанной общей JSONL/SQLite/state atomicity/power-loss устойчивости/автоматического restart scheduler. Нового функционального дефекта в выполненных14 tests не найдено.
+
+**Компоненты.** Существующие release/recovery/Sleep fault tests, snapshot utility, A2/A3, readback. Без обнаруженного дефекта preventive переписывание Identity/store не обосновано.
+
+**Минимальное предложение.** Дополнить измерительную матрицу точными ack/fault boundaries, end-to-end readback и duration gates. Если выявится нарушение, локализовать его отдельным minimal reproduction и представить исправление в новом scope; не включать заранее произвольные изменения durability. Использовать остановленные snapshot copies/manifest verification.
+
+**Альтернативы.** SIGKILL достаточно для process crash, не для power-loss; destructive disk tests здесь не нужны. Общая транзакционная миграция всех хранилищ без дефекта/обоснования чрезмерна. Reconnect/distribution не вводить в F1 вместо local recovery.
+
+**Риски и зависимости.** Unacked request неопределён, client retry может создать новое событие; fake failure injection отличается от настоящего kill. Требуются P0 observer и согласованные invariants; raw partial/error не превращать в PASS. Сначала short baseline/candidate, затем2h, затем24h самостоятельными процессами с новыми IDs.
+
+**Проверка.** Exact ack IDs/identity/ledger/effect keys, readback/source integrity, recovery latency и corruption fail-closed; все skips обоснованы, полный отрицательный результат сохранён. Финальное F1 решение по заявленному profile и фактическим измерениям, не только количеству тестов. H01/H13 остаются ограничены проверенной областью, H12/transfer/сознание не доказываются.
+
+## 8. Решения до следующего задания
+
+Владельцу предлагается рассмотреть профиль обязательных функций и предварительные пороги протокола, затем разрешить ограниченную измерительную подготовку P0 и размерные baseline. Выбор способа bounded checkpoints/retention, lifecycle contract и Raw guard оптимизаций сделать после этих данных и до соответствующего кода. Никакая предложенная подсистема, формат, количественный SLO или новый default не считается уже принятым.
+
+Оценка готовности: **готово к рассмотрению F1.0 и исходным коротким измерениям**, полная timed mixed верификация требует обозначенной подготовки. F0 принят владельцем в headless scope, отрицательные R945c/E и desktop/Tk ограничения сохранены. Development Console, Pi, обучение весов, самостоятельные инструменты, A/M/C направления и реализация F1.1–F1.6 не начаты. После фиксации/передачи этой документации работа останавливается.
