@@ -1,6 +1,6 @@
 # Проверки и наблюдаемость
 
-**F1.1:** [baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md): короткие размерные серии и точный handoff полной Raw матрицы (PREPARED/NOT_RUN). Изменений реализации и2h/24h испытаний нет.
+**F1.1:** [baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md): полная18-case Raw матрица и короткие размерные серии зарегистрированы, A3 целостен. Итоговые medians/spread/история/предложения готовы к рассмотрению. Повторных испытаний, изменений реализации и2h/24h нет.
 
 **F1.0:** [предлагаемый протокол F1](ANIMA-F1-Verification-Plan-RU.md) и [выполненная короткая диагностика](../RESEARCH/ANIMA-F1-Readiness-Report-RU.md). Пороги не утверждены; двухчасовые и суточные проверки NOT_RUN. Принятые результаты [F0](ANIMA-F0-Completion-Report-RU.md) сохраняют собственные SHA и ограничения.
 

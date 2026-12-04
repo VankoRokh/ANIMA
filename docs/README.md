@@ -1,4 +1,4 @@
-**Текущее состояние на 04.12.2026:** [F/M/A/C](roadmap.md), [принятый F0](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). [F1.0](RESEARCH/ANIMA-F1-Readiness-Report-RU.md) подготовил предложения; [F1.1 baseline](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) регистрирует короткие размерные результаты и NOT_RUN полной Raw серии с командой самостоятельного запуска. Runtime/контракты неизменны, F1.2 не начат. Console заморожена, новая версия не назначена.
+**Текущее состояние на 04.12.2026:** [F/M/A/C](roadmap.md), [принятый F0](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). [F1.1 baseline](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) завершён к рассмотрению:18 Raw случаев exit0,0 timeout/error, A3 CONSISTENT/authoritative; short matrices сохранены. История H5.3–H5.5/Event Retrieval учтена, F1.2 предложен Raw-first без изменения гарантий. Runtime/контракты неизменны; F1.2 не начат. Console заморожена.
 
 # Документация ANIMA
 

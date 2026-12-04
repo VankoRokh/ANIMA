@@ -1,4 +1,4 @@
-**Состояние на 04.12.2026:** E2.6 R9.5 завершён/заморожен; D — scoped owner validation, E/E3 — FAIL_REGRESSION, Stage F — по переданным отчётам. [F0](../TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем) принят в headless-области. После [F1.0](ANIMA-F1-Readiness-Report-RU.md) подготовлен [F1.1 baseline](ANIMA-F1.1-Baseline-Report-RU.md): S/diagnostics/index/B short matrices завершены, полная Raw серия PREPARED/NOT_RUN. GAP-11–13 OPEN; оптимизация/F1.2 не начаты. [Источники и наследие](f0-foundation-sources-2026-12-04.md) сохранены.
+**Состояние на 04.12.2026:** E2.6 R9.5 заморожен; D — scoped owner validation, E/E3 — FAIL_REGRESSION, Stage F — по переданным отчётам. [F0](../TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем) принят headless. [F1.1 baseline](ANIMA-F1.1-Baseline-Report-RU.md) зарегистрирован полностью:18 Raw +short matrices, исторический H5/Event Retrieval контекст, GAP-11–13 OPEN. Рекомендация F1.2 — Raw hot path первым при сохранении guards; реализация не начата. [Наследие](f0-foundation-sources-2026-12-04.md) сохранено.
 
 # Исследования ANIMA
 

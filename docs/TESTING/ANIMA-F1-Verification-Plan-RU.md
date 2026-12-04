@@ -104,7 +104,7 @@ Baseline/candidate: одни данные/seed/profile/host/env/версии, fr
 
 ## 8. Уточнения по измерениям F1.1 от04.12.2026
 
-[Baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) на23ccf241a490874b7a5d68c650b9610e881784b9 содержит12 Sleep/9 diagnostics/9 index/3 уточнённых B repeats. Raw только4 pilots; полная18-case серия PREPARED/NOT_RUN. Это частичное выполнение измерительной части, не прохождение всей девятисценарной методики. Численные SLO §5 не утверждаются и R-08 не меняется.
+[Baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) на23ccf241a490874b7a5d68c650b9610e881784b9 содержит12 Sleep/9 diagnostics/9 index/3 уточнённых B repeats. На момент первой передачи Raw был4 pilots/PREPARED; итоговая18-case серия теперь зарегистрирована на том же23ccf24 (см.§9 ниже). Это частичное выполнение измерительной части, не прохождение всей девятисценарной методики. Численные SLO §5 не утверждаются и R-08 не меняется.
 
 - Raw full-load logical bytes и prefix-hash lengths доступны observers, но не равны physical disk-read I/O; учитывать caller/phase и overhead inspect/stat.
 - EventRetrieval warm point reads/unchanged sync не вызвали full prefix hashing; append/reopen вызвали hash растущего prefix. Не убирать источник/locator/digest guards и не объявлять маршруты эквивалентными по скорости.
@@ -115,3 +115,14 @@ Baseline/candidate: одни данные/seed/profile/host/env/версии, fr
 - p99 при20 point samples часто max;3 fresh repeats публиковать поимённо с median/min/max.1s idle/последовательный подготовленный список16 requests не заменяют5min idle или независимый timed producer.
 
 Предложения будущей оптимизации (30% Raw gain,75% Sleep history reduction/≤4× growth64→256, diagnostic window512) изложены с ограничениями/обоснованием в baseline report и требуют отдельного утверждения. Ни один из этих критериев пока не выполнен/не является новым действующим контрактом.
+
+
+## 9. Итоговая регистрация F1.1 от04.12.2026
+
+Все18 Raw cases128/512/2048 ×1/8 streams ×3 завершены за594.555s: exit0,без timeout/error, A3 CONSISTENT/authoritative; normalized generic UNKNOWN сохранён. Snapshot23ccf241a490874b7a5d68c650b9610e881784b9, отдельный документационный commit не получает их автоматически. [Отчёт](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) содержит каждый повтор иmedian/min/max.
+
+Уточнение observer:2N loader calls включают initial empty call; _require_raw_event=N, _best_candidate=N−1, один initial=empty. Logical full-load bytes включают первый recovery, но не3 later recovery samples; physical I/O ими не измеряется. Стоимость полного accepted prefix при sync учитывается отдельно от новых tail bytes; per-event index sync может сохранить растущую суммарную hash работу.
+
+После полной матрицы первый рекомендуемый пакет — Raw association access при сохранении отдельного admission guard и всей fail-closed области. Новые предложения: при2048 median ingestion/p95≤70% baseline (1stream58.1410s/50.2470ms;8streams65.7805s/57.0350ms), CPU≤80%,128/512 иp99 не хуже20%, peak RSS≤1.2×baseline group max. Структурный load counter учитывать вместе со всеми prefix/batch/locator bytes/calls. Это цели к утверждению до реализации, не пройденный gate/R-08 замена.
+
+H5.3c показал важность обоих stream profiles и A/B host variation; H1.3/H5.5 требуют сохранять middle-edit/Raw/source/recovery guarantees. Выбор semantic memory level не тождественен техническому point/source lookup; новая метапамять не проектируется. F1.2 не начат.

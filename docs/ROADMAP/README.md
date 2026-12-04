@@ -1,4 +1,4 @@
-**Текущая задача: F1.1 — исходные измерения без оптимизации.** [Каноническое состояние](../roadmap.md) · [Baseline report и pending Raw handoff](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) · [Предложения F1](ANIMA-F1-Implementation-Plan-RU.md) · [Исходный план](ANIMA-Roadmap-and-Working-Plan-2026-12-04-RU.md). F1.2 не начат; нижние v0.1 якоря исторические.
+**Текущее состояние: F1.1 baseline готов к рассмотрению, оптимизация не начата.** [Каноническое состояние](../roadmap.md) · [Полный baseline/история/предложение F1.2](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) · [Исходные предложения F1](ANIMA-F1-Implementation-Plan-RU.md) · [Исходный план](ANIMA-Roadmap-and-Working-Plan-2026-12-04-RU.md). Нижние v0.1 якоря исторические.
 
 # Дорожная карта ANIMA — совместимый адрес
 

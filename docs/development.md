@@ -1,4 +1,4 @@
-**Текущее направление, 04.12.2026:** [roadmap F/M/A/C](roadmap.md); [F0 принят владельцем в headless-области](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем), его полные результаты сохраняют SHA. [F1.1 baseline](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) — только измерения: short component matrices завершены, full Raw PREPARED/NOT_RUN и самостоятельный handoff по регламенту. Runtime/tests/config/contracts неизменны, F1.2 не начат. R9.5/Console заморожены; нижние исторические разделы этапы не возобновляют.
+**Текущее направление, 04.12.2026:** [roadmap F/M/A/C](roadmap.md); [F0 принят headless](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). [F1.1 baseline](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) зарегистрирован:18 Raw exit0,0 timeout/error, A3 CONSISTENT/authoritative; generic UNKNOWN сохранён. Итоговые таблицы, H5.3–H5.5/Event Retrieval контекст и Raw-first предложение F1.2 — в отчёте. Runtime/tests/config/contracts неизменны, F1.2 требует отдельного решения и не начат. R9.5/Console заморожены; нижние разделы исторические.
 
 # Регламент разработки и инфраструктуры ANIMA
 
