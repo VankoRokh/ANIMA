@@ -126,3 +126,14 @@ Baseline/candidate: одни данные/seed/profile/host/env/версии, fr
 После полной матрицы первый рекомендуемый пакет — Raw association access при сохранении отдельного admission guard и всей fail-closed области. Новые предложения: при2048 median ingestion/p95≤70% baseline (1stream58.1410s/50.2470ms;8streams65.7805s/57.0350ms), CPU≤80%,128/512 иp99 не хуже20%, peak RSS≤1.2×baseline group max. Структурный load counter учитывать вместе со всеми prefix/batch/locator bytes/calls. Это цели к утверждению до реализации, не пройденный gate/R-08 замена.
 
 H5.3c показал важность обоих stream profiles и A/B host variation; H1.3/H5.5 требуют сохранять middle-edit/Raw/source/recovery guarantees. Выбор semantic memory level не тождественен техническому point/source lookup; новая метапамять не проектируется. F1.2 не начат.
+
+
+## 10. Допуск и методика F1.2
+
+После явной owner acceptance F1.1 заданием F1.2 утверждён ограниченный scope: association Raw materialization и критерии70% ingestion/p95,80% CPU на2048,≤20% small/tail regressions и1.2×group max RSS, прежний отдельный R-08/full regression. Это критерии данного пакета, не общий непрерывный service SLO §5 и не изменение концепции.
+
+[Отчёт F1.2](ANIMA-F1.2-Raw-Optimization-Report-RU.md) задаёт exact baseline23ccf24/candidatebc885b8, общий observer/seed/corpus,36 fresh A2 cases с чередованием B/C и semantic readback каждого размера; full candidate pytest3840 collected IDs (18 новых,0 удалённых). Полные испытания PREPARED/NOT_RUN. Short targeted183PASS, R-08 PASS; generic UNKNOWN не считается test PASS.
+
+Новое accounting различает guard Python load, digest feed внутри уже прочитанного load, streaming full-source SHA вместо association reload, repeated recovery/auxiliary export reads, индексные prefix/batch/locator costs (здесь0/not used). Logical bytes остаются прежними, уменьшенный loader count не означает меньше I/O. Record normalized decisions/content/source links/provenance/ledger и classify UUID/wall timestamps; не только Memory count.
+
+Одинаковый observer v2 применён к обоим source trees, собственный clean matched baseline не подменяет исторические F1.1 anchors. Все thresholds сохраняются до фактической регистрации; если historical/fresh выводы расходятся — представить оба, не выбирать удобный знаменатель. Parents scratch до pytest проверены;37-plan --check не исполняет тестов. F1.3 и другие пакеты не допускаются этой методикой.

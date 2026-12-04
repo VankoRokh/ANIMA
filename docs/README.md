@@ -1,4 +1,4 @@
-**Текущее состояние на 04.12.2026:** [F/M/A/C](roadmap.md), [принятый F0](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). [F1.1 baseline](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) завершён к рассмотрению:18 Raw случаев exit0,0 timeout/error, A3 CONSISTENT/authoritative; short matrices сохранены. История H5.3–H5.5/Event Retrieval учтена, F1.2 предложен Raw-first без изменения гарантий. Runtime/контракты неизменны; F1.2 не начат. Console заморожена.
+**Текущее состояние на04.12.2026:** [roadmap F/M/A/C](roadmap.md); F0 и [F1.1 приняты владельцем](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md#12-приёмка-владельцем-и-допуск-f12). [F1.2 Raw optimization](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) — ограниченный candidate bc885b8,183 targeted PASS/R-08 PASS;36 paired Raw cases/full regression PREPARED/NOT_RUN. Технический статус PARTIAL, F1.2 не принят; F1.3 не начат. Console заморожена.
 
 # Документация ANIMA
 

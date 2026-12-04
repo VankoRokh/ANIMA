@@ -1,4 +1,4 @@
-**04.12.2026 — текущее направление:** F0 принят в headless-области; [F1.1 baseline завершён для рассмотрения владельцем](docs/RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md): все18 Raw случаев и короткие матрицы зарегистрированы. Рекомендован узкий Raw-first scope F1.2 с сохранением integrity guards; реализация не начата. [Roadmap](docs/roadmap.md). Ниже сохраняется описание базового профиля и история v0.1.
+**04.12.2026 — текущее направление:** F0/F1.1 приняты владельцем в заявленных областях. [F1.2 Raw candidate](docs/TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) реализован на отдельной ветке: call-local reuse с полной SHA-проверкой и legacy fallback;183 targeted PASS/R-08 PASS. Полная парная матрица и регрессия PREPARED/NOT_RUN, технический статус PARTIAL. [Roadmap](docs/roadmap.md). F1.3 не начат; ниже историческое описание v0.1.
 
 # ANIMA
 

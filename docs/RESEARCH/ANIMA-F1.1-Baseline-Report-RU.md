@@ -364,3 +364,10 @@ GAP-11–13 **OPEN**: измерены и уточнены, не устране�
 Первый документационный запуск регистрации получил0 PASS/0 FAIL/27 setup ERROR/0 SKIP (exit1): Codex не создал parent нового явного --basetemp. Это FileNotFoundError до создания fixture, не ошибка Raw/runtime и не конфликт Evidence. Исходные documentation-tests.log/xml/json сохранены. Для коррекции создан новый parent вне Evidence; только documentation suite повторяется с отдельными retry output/scratch. Точное основание — documentation-setup-diagnosis.json, итог корректирующей проверки — documentation-tests-retry.* и delivery.json. Никакие первичные measurement runs не переисполнялись.
 
 Обязательные короткие docs/static checks, final documentation SHA/push и неизменность primary inventories — delivery.json в новом final-registration root; старые handoff/delivery/первичные файлы сохранены. F1.2/следующие этапы **не начаты**. После регистрации — остановка до отдельного решения владельца.
+
+
+## 12. Приёмка владельцем и допуск F1.2
+
+**04.12.2026:** владелец явно подтвердил в ответ на проверку приёмки: «F1.1 принят; допуск F1.2 подтверждён». Это отдельное решение owner acceptance в заявленной synthetic/no-LLM/component области после технического F1.1_BASELINE_COMPLETE_FOR_OWNER_REVIEW. Численные результаты18 Raw cases, прежних short matrices, IDs/hashes/SKIP limitations и исторические verdict не переписаны.
+
+[Задание F1.2 и текущий отчёт](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) разрешают ограниченный association source access candidate с прежними guards и отдельной полной верификацией. Это не приёмка F1.2, не закрытие GAP-13 и не разрешение F1.3/других направлений. Исходная ветка codex/anima-f1-0-readiness сохранена наb63fa1800550f9002c1e436585d0bbe7b10a2b65.

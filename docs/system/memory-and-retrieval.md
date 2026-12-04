@@ -17,6 +17,8 @@ Runtime.user_input("report")
 
 **Первоисточник** для raw Events — `events.jsonl`; `MemoryStore` и `LinkStore` владеют производными записями и связями. Typed `Core Event` сначала принадлежит `core_state.db` и только потом может появиться в legacy raw-журнале как downstream-проекция. [Разница источников](events-and-authority.md).
 
+**F1.2 candidate (отдельная рабочая ветка, full acceptance pending):** [call-local Raw reuse](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) передаёт результат полного admission guard в стандартный association путь. Текущие физические bytes повторно проверяются streaming SHA; mismatch идёт по прежнему полному loader. Это не persistent cache/индекс/новый уровень памяти и не изменение authority или selection/scoring. Targeted/R-08 пройдены, полная сравнительная/регрессионная проверка NOT_RUN.
+
 ## Два пути чтения
 
 | Запрос v0.1 | Источник | Реализация | Ограничение |

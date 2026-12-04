@@ -1,4 +1,4 @@
-**Текущее направление, 04.12.2026:** [roadmap F/M/A/C](roadmap.md); [F0 принят headless](TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем). [F1.1 baseline](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) зарегистрирован:18 Raw exit0,0 timeout/error, A3 CONSISTENT/authoritative; generic UNKNOWN сохранён. Итоговые таблицы, H5.3–H5.5/Event Retrieval контекст и Raw-first предложение F1.2 — в отчёте. Runtime/tests/config/contracts неизменны, F1.2 требует отдельного решения и не начат. R9.5/Console заморожены; нижние разделы исторические.
+**Текущее направление,04.12.2026:** F0/F1.1 приняты владельцем. [F1.2](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) выполняется в отдельной ветке codex/anima-f1-2-raw-association: implementation candidate bc885b8, targeted183PASS/R-08 PASS.36 paired A2 runs и full regression подготовлены без запуска, статус PARTIAL. Native A2/A3/guard policies не менялись; длительные испытания — самостоятельной командой из отчёта. F1.3 не начат; R9.5/Console заморожены.
 
 # Регламент разработки и инфраструктуры ANIMA
 

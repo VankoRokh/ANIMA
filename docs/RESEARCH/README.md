@@ -1,4 +1,4 @@
-**Состояние на 04.12.2026:** E2.6 R9.5 заморожен; D — scoped owner validation, E/E3 — FAIL_REGRESSION, Stage F — по переданным отчётам. [F0](../TESTING/ANIMA-F0-Completion-Report-RU.md#13-окончательная-приёмка-владельцем) принят headless. [F1.1 baseline](ANIMA-F1.1-Baseline-Report-RU.md) зарегистрирован полностью:18 Raw +short matrices, исторический H5/Event Retrieval контекст, GAP-11–13 OPEN. Рекомендация F1.2 — Raw hot path первым при сохранении guards; реализация не начата. [Наследие](f0-foundation-sources-2026-12-04.md) сохранено.
+**Состояние на04.12.2026:** R9.5/Console заморожены, отрицательные E/E3 сохранены. [F1.1 baseline](ANIMA-F1.1-Baseline-Report-RU.md) принят владельцем в заявленной области; [F1.2 candidate](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) ограниченно устраняет association materialization с SHA/fallback. Targeted/R-08 пройдены, full paired/regression NOT_RUN. GAP-11–13 OPEN; это не новая архитектура памяти. [Источники](f0-foundation-sources-2026-12-04.md) сохранены.
 
 # Исследования ANIMA
 
