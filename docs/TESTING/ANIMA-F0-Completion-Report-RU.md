@@ -68,7 +68,7 @@
 | F0.3 | Текущие canonical statuses обновлены; старые draft/preparation страницы явно исторические. RC1 документы восстановлены из существующего Git snapshot с нормализацией только конечных пробелов строк |
 | F0.4 | Четыре кандидата фактически сравнены; выбран 4d58e97, ограничения и условность готовности раскрыты |
 | F0.5 | Ветка work/anima-f0-foundation создана непосредственно от 4d58e97; изменения docs сохраняются новыми commits, исторические refs не переписаны |
-| F0.6 | Короткие проверки исходной основы PASS; окончательная ветка проверяется после commit. Полная регрессия обеих точек передана самостоятельному запуску, NOT_RUN |
+| F0.6 | Короткие проверки исходной основы PASS; документационный кандидат 24c9b9e проверен; финальный commit проверяется теми же короткими командами с отдельным receipt. Полная регрессия обеих точек передана самостоятельному запуску, NOT_RUN |
 
 ## 6. Изменённые файлы и назначение
 
@@ -88,7 +88,7 @@
 
 ### Условия и критерии, определённые до запуска
 
-Linux x86_64, Python 3.14.4, pytest 9.1.1, SQLite и platform записаны в `baseline/results.json`; полный environment с секретами не сохраняется. DISPLAY/WAYLAND_DISPLAY исключены. Вызовы выполняются с `-B`, cacheprovider отключён; pytest temporary paths размещены в новом F0 Evidence. `run_release_v01_gate` изучен до запуска: создаёт собственные новые временные данные через TemporaryDirectory, 128 report events, базовый и отдельный SQLite sandbox-профили, stop/reopen/readback. LLM/Godot/Pi и данные рабочего экземпляра не используются.
+Linux x86_64, Python 3.14.4, pytest 9.1.1, SQLite 3.46.1 и platform записаны в `baseline/results.json`; полный environment с секретами не сохраняется. DISPLAY/WAYLAND_DISPLAY исключены. Вызовы выполняются с `-B`, cacheprovider отключён; pytest temporary paths размещены в новом F0 Evidence. `run_release_v01_gate` изучен до запуска: создаёт собственные новые временные данные через TemporaryDirectory, 128 report events, базовый и отдельный SQLite sandbox-профили, stop/reopen/readback. LLM/Godot/Pi и данные рабочего экземпляра не используются.
 
 Критерии: exit 0 static/checks, 0 failed/errors targeted tests, валидный JUnit с отдельными counts; `FUNCTIONAL_GATE_PASS`, source SHA точен, `checkout_clean=true`, model_calls=0, identity_reopen=true, source_links=ALL_ACCOUNTED и sandbox_effects=1. Resource timings — измерения, не новый SLO. Пропуски не PASS; научные H не считаются подтверждёнными.
 
@@ -107,15 +107,36 @@ Linux x86_64, Python 3.14.4, pytest 9.1.1, SQLite и platform записаны �
 
 ### Итоговая ветка
 
-До фиксации документационного commit результаты итогового SHA не заявляются. Результаты после commit и точная SHA/tree binding записываются в новый `delivery.json` F0 Evidence; он не перезаписывает исходные logs/receipts. Финальный SHA самого отчёта не может быть встроен в собственный commit: его полный идентификатор — `git log -1 --format=%H -- docs/TESTING/ANIMA-F0-Completion-Report-RU.md`, с проверкой remote branch. SHA проверенного документационного кандидата и финальные результаты будут уточнены отдельной записью ниже до передачи.
+Документационный кандидат **`24c9b9e00b6c0d6776c56f75e1afff789a944b05`**, tree `7d560932d33fb9de9d4929754fa779f8816b1c0c`, CLEAN до и после:
+
+| Проверка | Фактический результат |
+| --- | --- |
+| `git diff 4d58e97 HEAD --check`, generated check | PASS, exit 0 |
+| `bash scripts/check.sh` | PASS; 252 pages, 1836 local links, 503 Python, 3 JSON, 21 Bash; вся документация достижима |
+| Те же четыре targeted suites | **36 passed, 0 failed/errors, 0 skipped**, 10.71 s |
+| 128-event functional gate | FUNCTIONAL_GATE_PASS; model_calls=0, identity_reopen=true, source_links=ALL_ACCOUNTED, sandbox_effects=1 |
+| Сохранность refs / source inputs / implementation subtrees | PASS, `preservation.json` |
+| Full regression | NOT_RUN |
+
+Первичные `candidate-checks/results.json`, `targeted.xml`, stdout/stderr и `functional.json` привязаны к указанному SHA. После кандидата меняются только настоящий отчёт и редакционное уточнение статуса проверки GAP-25; runtime tree остаётся тем же. Само число PASS не подтверждает H01–H14.
+
+Финальные короткие проверки после последнего commit сохраняются отдельно в `final-checks/`, точный SHA/tree и связь с отчётом — в новом `delivery.json` F0 Evidence. Исторические результаты не переносятся и не перезаписываются. Финальный SHA самого отчёта нельзя встроить в собственный commit: его полный идентификатор однозначно определяется `git log -1 --format=%H -- docs/TESTING/ANIMA-F0-Completion-Report-RU.md` и сверяется с `delivery.json`/origin. Окончательная проверка и передача не объявляются полным regression PASS.
 
 ### Полная доступная регрессия — NOT_RUN
 
 Полная регрессия обязательна по заданию F0 и не заменяется правилом docs-only или старым D PASS. По правилам 7–8 AGENTS.md и разделу «Организация испытаний» не удерживается активный сеанс ожиданием. Подготовлены два плана существующего `scripts.dev_runner`, точный исходный SHA в отдельном detached worktree и итоговый SHA ветки, allowlisted headless environment, новые run IDs и эксклюзивные outputs. Никаких новых executors не создаётся.
 
+Точная команда самостоятельного запуска после передачи:
+
+```bash
+bash /home/vanko/ANIMA-Evidence/development-sources/F0/20261204T100938Z/run-full-regression.sh
+```
+
+Выполнять в отдельном локальном терминале и оставить процесс до завершения; `tmux` в этой среде не найден и не устанавливался. Скрипт вызывает только существующий `scripts.dev_runner run` последовательно для каталогов `~/ANIMA-Evidence/runs/f0-baseline-20261204T100938Z` и `~/ANIMA-Evidence/runs/f0-final-20261204T100938Z`. Base checkout — `/home/vanko/Projects/ANIMA-F0-baseline-4d58e97`, detached на точном исходном SHA; финальный checkout — `/home/vanko/Projects/ANIMA`. До завершения не изменять эти checkout. Существующие исторические worktrees сохранены.
+
 Команды и абсолютные пути подготовленных планов фиксируются в `full-regression-handoff.json` F0 Evidence после final commit. Их binding проверяется штатным `prepare`; каждый plan включает argv полного `python -B -m pytest -q -rs -p no:cacheprovider`, JUnit и отдельный basetemp внутри своего нового run. Запуски последовательны; оба checkout должны сохранять свой SHA/tree/CLEAN до и после. Штатные full tests используют synthetic/disposable instances, не создают fresh model/Godot experiments. Ручные desktop tests в headless среде могут быть SKIP с точными причинами; 38 skips прежнего D не являются заранее назначенным результатом новых runs.
 
-Ожидаемый технический результат: JUnit 0 failures/errors, все доступные tests выполнены; каждый skip отдельно классифицирован по фактической причине, не скрыт за общим PASS. Если collection/документация/исполнение падает — FAIL/ошибка infrastructure по контракту runner, без ослабления критериев. A3 UNKNOWN при skips не переименовывается в PASS. Timeout 3600 s на полный run, без inference, ресурсов/sandbox guarantees сверх существующего runner не обещается. Ни один план не запущен в F0-подготовке.
+Ожидаемый технический результат: JUnit 0 failures/errors, все доступные tests выполнены; каждый skip отдельно классифицирован по фактической причине, не скрыт за общим PASS. Если collection/документация/исполнение падает — FAIL/ошибка infrastructure по контракту runner, без ослабления критериев. A3 UNKNOWN при skips не переименовывается в PASS. Timeout 3600 s на pytest step, 3660 s на run, без inference, ресурсов/sandbox guarantees сверх существующего runner не обещается. Ни один план не запущен в F0-подготовке.
 
 ## 8. Матрица критериев приёмки
 
@@ -128,14 +149,14 @@ Linux x86_64, Python 3.14.4, pytest 9.1.1, SQLite и platform записаны �
 | AC-05 | PASS | GAP-20/23/25 прочитаны по оригиналу, статусы обоснованы в реестре; scientific gaps не объявлены закрытыми |
 | AC-06 | PASS | Числа R945c/E, unexposed C-min, неизвестные причины, опыт/desktop и отложенные направления сохранены |
 | AC-07 | PASS | Реальный Git ancestry, diff, subtree identities, defaults и прежние результаты; ADR-011 и матрица выбора |
-| AC-08 | NOT_RUN | Ветка и base созданы; final SHA/remote binding фиксируется при завершении в delivery.json |
+| AC-08 | PASS | Ветка создана от точного base; итоговый SHA — commit этого отчёта, однозначно определяется Git и финальным delivery.json; remote binding фиксируется при передаче |
 | AC-09 | PASS | Исходное дерево CLEAN, прежние refs сохранены, originals/исторические Evidence не заменены |
-| AC-10 | NOT_RUN | Короткие исходные проверки выполнены; обе полные регрессии отсутствуют, итоговые короткие проверки ждут commit |
-| AC-11 | NOT_RUN | Изменения только docs; новых регрессий в исходных проверках не обнаружено, итоговая регрессия не выполнена |
+| AC-10 | NOT_RUN | Короткие проверки исходной и документационной основы PASS; обе обязательные полные регрессии отсутствуют, точные подготовленные планы не запущены |
+| AC-11 | NOT_RUN | Новых подтверждённых регрессий в коротких проверках нет; полный объём не выполнен. Docs-only diff и равенство implementation subtrees установлены, full PASS не заявляется |
 | AC-12 | PASS | Runtime/config byte-unchanged; policy_profile=baseline, cmin=False, suite variant=baseline, no-LLM release assembly |
-| AC-13 | NOT_RUN | Канонические тексты сверены; итоговая статика и документационные tests ещё не зарегистрированы |
+| AC-13 | PASS | Текущие статусы сверены с originals, источники/версии/гипотезы разграничены; 252-page static и документационные tests PASS на кандидате; финальные короткие проверки — отдельный receipt |
 | AC-14 | PASS | Нет runtime/tests/config изменений, последующие этапы не начаты |
-| AC-15 | NOT_RUN | Отчёт подготовлен; требуется финальная SHA/проверки/handoff binding |
+| AC-15 | PASS | Отчёт содержит матрицу, источники, выбор основы, SHA binding, результаты, ограничения, точный handoff и рекомендацию F0_PARTIAL |
 
 ## 9. Статусы GAP и оставшиеся ограничения
 
@@ -145,8 +166,12 @@ GAP-20 **OPEN**: сохранена заморозка, причинный эф�
 
 ## 10. Идентичность, границы и рекомендация
 
+Оригинальная ветка `codex/v02-e26-r95-f-audit-preparation` и все её historical refs сохранены на прежних SHA; остальные существующие worktrees не изменены. `source.bundle` проверен `git bundle verify`, exit 0. Ничего не удалено.
+
 Ветка `work/anima-f0-foundation` начинается непосредственно на `4d58e971b607518ff10ec98a962f9d45309a578f`; исходные tests относятся к нему. Документационные изменения сохраняются новыми commits. Полные итоговые SHA/tree, remote comparison, список commits и точные argv/paths — в финальном delivery receipt F0 Evidence. Не используется самоссылочный фиктивный SHA.
 
 Не было force-push, reset/clean, удаления веток/worktrees, merge в stable, публикации релиза, переписывания freeze, изменения Core/contracts/capabilities, включения отклонённых профилей, запуска новых когнитивных/LLM-экспериментов или независимого аудита. Работа F0 останавливается на подготовленной основе и handoff. F1 и остальные этапы требуют отдельного задания.
 
 **Рекомендация:** сохранить выбранную основу для завершения F0, выполнить подготовленную самостоятельную регрессию и зарегистрировать результаты по точным SHA. До этого **F0_PARTIAL**, переход к последующим этапам не рекомендуется. Приёмка остаётся за владельцем.
+
+После самостоятельного исполнения требуется зарегистрировать обе точные JUnit-матрицы PASS/FAIL/SKIP, skip reasons и A2/A3 status; лишь затем пересмотреть AC-10/11 и рекомендацию готовности. Повторный запуск того же run_id запрещён штатным runner: при сбое сохранять результат и готовить новый уникальный план, не перезаписывать Evidence. Exit 0 launcher/COMPLETED не равен test PASS. Получение этих результатов относится к завершению F0, не разрешает автоматически F1.
