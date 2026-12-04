@@ -1,4 +1,4 @@
-**04.12.2026 — текущее направление:** F0/F1.1 приняты владельцем в заявленных областях. [F1.2 Raw candidate](docs/TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) реализован на отдельной ветке: call-local reuse с полной SHA-проверкой и legacy fallback;183 targeted PASS/R-08 PASS. Полная парная матрица и регрессия PREPARED/NOT_RUN, технический статус PARTIAL. [Roadmap](docs/roadmap.md). F1.3 не начат; ниже историческое описание v0.1.
+**04.12.2026 — текущее направление:** F0/F1.1 приняты владельцем. [F1.2-R1](docs/TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md): старая матрица36cases зарегистрирована, но полная регрессия bc885b8 дала4FAIL. Исправление dispatch — debf47e,193целевых PASS/R-08 PASS; новая парная матрица и full regression PREPARED/NOT_RUN. Статус PARTIAL, F1.2 не принят. [Roadmap](docs/roadmap.md). F1.3 не начат; ниже историческое описание v0.1.
 
 # ANIMA
 

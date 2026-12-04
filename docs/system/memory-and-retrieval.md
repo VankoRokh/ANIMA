@@ -17,7 +17,7 @@ Runtime.user_input("report")
 
 **Первоисточник** для raw Events — `events.jsonl`; `MemoryStore` и `LinkStore` владеют производными записями и связями. Typed `Core Event` сначала принадлежит `core_state.db` и только потом может появиться в legacy raw-журнале как downstream-проекция. [Разница источников](events-and-authority.md).
 
-**F1.2 candidate (отдельная рабочая ветка, full acceptance pending):** [call-local Raw reuse](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) передаёт результат полного admission guard в стандартный association путь. Текущие физические bytes повторно проверяются streaming SHA; mismatch идёт по прежнему полному loader. Это не persistent cache/индекс/новый уровень памяти и не изменение authority или selection/scoring. Targeted/R-08 пройдены, полная сравнительная/регрессионная проверка NOT_RUN.
+**F1.2-R1 candidate (отдельная ветка, приёмка pending):** [call-local Raw reuse](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) передаёт полный admission result только известному базовому `MemoryProcessor.process_event`; override/wrapper сохраняет прежний интерфейс/путь. После выявленной агентной регрессииbc885b8 минимальный dispatch fixdebf47e прошёл193targeted/R-08/short parity; новая матрица/полная регрессия NOT_RUN. Текущие bytes перепроверяются streaming SHA, mismatch использует полный loader. Это не persistent cache/новый уровень памяти/смена authority/scoring. Старые36performance результатов закреплены заbc885b8, не за исправлением.
 
 ## Два пути чтения
 

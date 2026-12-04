@@ -1,6 +1,6 @@
 # Проверки и наблюдаемость
 
-**F1.2:** [Raw optimization report](ANIMA-F1.2-Raw-Optimization-Report-RU.md): выполненные targeted/R-08/short parity и подготовленные36 paired +full-regression plans. Full acceptance NOT_RUN, одна самостоятельная команда в отчёте; scratch вне Evidence.
+**F1.2-R1:** [Raw optimization report](ANIMA-F1.2-Raw-Optimization-Report-RU.md): зарегистрированы36старых paired cases и4FAIL полной регрессии; исправленный debf47e прошёл193targeted/R-08/короткое сравнение. Новые36paired + full regression PREPARED/NOT_RUN, одна команда владельцу; F1.2 PARTIAL, scratch вне Evidence.
 
 **F1.1:** [baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md): полная18-case Raw матрица и короткие размерные серии зарегистрированы, A3 целостен. Итоговые medians/spread/история/предложения готовы к рассмотрению. Повторных испытаний, изменений реализации и2h/24h нет.
 

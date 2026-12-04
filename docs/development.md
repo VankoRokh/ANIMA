@@ -1,4 +1,4 @@
-**Текущее направление,04.12.2026:** F0/F1.1 приняты владельцем. [F1.2](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) выполняется в отдельной ветке codex/anima-f1-2-raw-association: implementation candidate bc885b8, targeted183PASS/R-08 PASS.36 paired A2 runs и full regression подготовлены без запуска, статус PARTIAL. Native A2/A3/guard policies не менялись; длительные испытания — самостоятельной командой из отчёта. F1.3 не начат; R9.5/Console заморожены.
+**Текущее направление,04.12.2026:** F0/F1.1 приняты владельцем. [F1.2-R1](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md), ветка codex/anima-f1-2-raw-association: старые36performance cases завершены, full regression bc885b8 дала4FAIL. Минимальный dispatch fix debf47e прошёл193targeted/R-08/короткое сравнение. Новые paired36 + full regression PREPARED/NOT_RUN, одна самостоятельная команда в отчёте. Статус PARTIAL; native A2/A3/guards неизменны, F1.3 не начат; R9.5/Console заморожены.
 
 # Регламент разработки и инфраструктуры ANIMA
 

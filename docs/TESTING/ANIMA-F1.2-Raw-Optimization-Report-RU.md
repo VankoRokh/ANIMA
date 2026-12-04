@@ -1,6 +1,8 @@
 # ANIMA — F1.2: устранение повторной материализации Raw в association
 
-**Дата:**04.12.2026. **Технический статус:** `F1.2_PARTIAL_AWAITING_OWNER_RUNS`. Реализован ограниченный candidate, короткий preflight/эквивалентность/R-08 пройдены; парная полная матрица и full regression **PREPARED/NOT_RUN**. Полный технический PASS и окончательная приёмка не объявляются.
+**Дата:**04.12.2026. **Технический статус:** `F1.2_PARTIAL_R1_AWAITING_OWNER_RUNS`. Первоначальная полная регрессия на `bc885b8` дала **3798 PASS / 4 FAIL / 0 ERROR / 38 SKIP**: AC-01/AC-09 FAIL, приёмка заблокирована. Все36 первоначальных performance cases зарегистрированы отдельно, AC-02…AC-07 для этого SHA PASS. Минимальное исправление R1: `debf47ea7d9105ee23d8f56f6c05aa2c8e7fb0bf`, целевые193PASS, R-08 PASS, восемь bridge cases PASS. Новые36 парных cases и full regression **PREPARED/NOT_RUN** на исправленном SHA. Полный PASS/приёмка F1.2 не объявляются.
+
+Разделы1–5 сохраняют исходное решение и короткие испытания **до R1**. Актуальная регистрация/диагноз/матрица/команда — разделы6–12. Числа старого candidate не приписываются исправленному SHA или последующему документационному коммиту.
 
 ## 1. Исходное состояние и решение владельца
 
@@ -8,7 +10,7 @@
 
 **Отдельное решение владельца04.12.2026:** в ответ на проверку явной приёмки владелец подтвердил: «F1.1 принят; допуск F1.2 подтверждён». Это owner acceptance в заявленной области F1.1 и разрешение текущего ограниченного задания, отдельно от прежнего технического F1.1_BASELINE_COMPLETE_FOR_OWNER_REVIEW; не приёмка F1.2. Запись также добавлена к [F1.1 baseline](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md), его цифры/verdict не переписаны.
 
-**Implementation candidate:** `bc885b8ba4867c8dc761e7f7d16cf11beb6019c4`. Точный clean checkout `/home/vanko/Projects/ANIMA-F1.2-candidate-bc885b8-20261204T165143Z` сохранён для самостоятельных испытаний. Control checkout на23ccf24 — `/home/vanko/Projects/ANIMA-F1.1-baseline-20261204T132823Z`. Итоговый документационный SHA — отдельный commit/receipt; тесты bc885b8 ему автоматически не приписываются.
+**Первоначальный implementation candidate:** `bc885b8ba4867c8dc761e7f7d16cf11beb6019c4`. Точный clean checkout `/home/vanko/Projects/ANIMA-F1.2-candidate-bc885b8-20261204T165143Z` сохранён для самостоятельных испытаний. Control checkout на23ccf24 — `/home/vanko/Projects/ANIMA-F1.1-baseline-20261204T132823Z`. Итоговый документационный SHA — отдельный commit/receipt; тесты bc885b8 ему автоматически не приписываются.
 
 Новые Evidence: `/home/vanko/ANIMA-Evidence/development-sources/F1.2/20261204T165143Z/` (далее F1.2 Evidence). preflight.json содержит исходные SHA/tree/branch/upstream, ресурсы/UID и owner decision; F1.2.0-decision.json и equivalence-obligations.json сохранены **до** изменения кода. Первичные runs — новые каталоги ~/ANIMA-Evidence/runs/f12-*. Scratch/data — `/home/vanko/ANIMA-Test-Scratch/F1.2/20261204T165143Z/`, вне Evidence и Git; parents созданы заранее.
 
@@ -43,7 +45,7 @@ Guard уже получает **все** Raw records после полного L
 | --- | --- |
 |[event_log.py](../../anima/memory/event_log.py) |Private digest collection/read view/streaming physical verification; существующая validation logic сохранена |
 |[event_processing.py](../../anima/memory/event_processing.py) |Возврат и call-local передача validated guard result; ledger/recovery algorithms не переписаны |
-|[processor.py](../../anima/memory/processor.py) |Reuse/fallback источников; selection/scoring/tie-break/writer preflight неизменны; legacy overrides/direct calls сохранены |
+|[processor.py](../../anima/memory/processor.py) |Reuse/fallback источников; selection/scoring/tie-break/writer preflight неизменны; legacy `_best_candidate`/direct calls проверены; несовместимость `process_event` override установлена и исправлена в R1 (§8) |
 |`labs/v02_h5_scaling_diagnostics.py` |Только forwarding optional args/kwargs в прежних observer wrappers; не новый benchmark framework |
 |[test_f12_raw_association.py](../../tests/test_f12_raw_association.py) |18 новых tests semantic state/structural count/mutation/fail-closed/lifetime/direct route |
 
@@ -66,7 +68,7 @@ Guard уже получает **все** Raw records после полного L
 
 ## 5. Предварительный performance effect — не приёмочная матрица
 
-Финальный observer v2 одинаков по bytes/checksum на baseline иcandidate, переиспользует штатный measure_case. По **одному pilot** на128/1 и128/8; repeats1–3/512/2048 пока отсутствуют. Эти числа не подтверждают AC-03…AC-07.
+Финальный observer v2 одинаков по bytes/checksum на baseline иcandidate, переиспользует штатный measure_case. По **одному pilot** на128/1 и128/8; на момент этих pilots repeats1–3/512/2048 отсутствовали (завершённая матрица ниже). Эти числа не подтверждают AC-03…AC-07.
 
 | streams | ingest B→C s | process p95 B→C ms | CPU B→C s | peak KiB B→C | loader calls B→C | association SHA calls C |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -77,66 +79,200 @@ Guard уже получает **все** Raw records после полного L
 
 Observer v2 сохраняет semantic readback для **каждого** будущего размера, а не только count. Технические Memory UUID нормализуются по creation Event ID, Relation IDs по row_id; wall ledger started_at/finished_at отдельно классифицированы. Source timestamps/decision/candidate choices/content/links сохраняются. Дополнительный readback вне ingestion timing, decision append — внутри общего observer обоих вариантов.
 
-Закрытый storage дополнительно наблюдается после выхода каждого Raw worker одинаковым storage_receipt_v2.py: реальные allocated bytes/SHA всех regular files (Raw/Memory, index если появится), с SHA binding к plan/raw artifact и source snapshot. Четыре128 preflight instances подтвердили доступность метода, native primary не менялись. Sidecars сохраняет owner-execution-v4/; они вне A3 inventory самого run и имеют собственный checksum в outer receipt. Это отдельный внешний read/hash после worker, вне его ingestion/CPU timing, не физический I/O wear.
+Закрытый storage дополнительно наблюдается после выхода каждого Raw worker одинаковым storage_receipt_v2.py: логические размеры файлов (st_size)/SHA всех regular files (Raw/Memory, index если появится), с SHA binding к plan/raw artifact и source snapshot. Четыре128 preflight instances подтвердили доступность метода, native primary не менялись. Sidecars сохраняет owner-execution-v4/; они вне A3 inventory самого run и имеют собственный checksum в outer receipt. Это отдельный внешний read/hash после worker, вне его ingestion/CPU timing, не физический I/O wear.
 
 Case SELF CPU/peak берутся после readback/сравнительных recoveries, до serialization artifact; CPU excludes imports/output dump. A2 duration включает их. Primary logical read metric отделён от3 repeat-recovery loads и auxiliary final Raw SHA/export; logical_all_case_raw_read_bytes учитывает и их. Никакие полные чтения не спрятаны за новым именем.
 
 Observer/import set отличается от старого F1.1 probe (например, не импортирует Sleep); исторический F1.1 baseline сохраняется, прямое изменение RSS/CPU между разными observers не причинный эффект. Полная серия использует **новый matched baseline control** с тем же observer/нормализацией/seed/corpus/environment. Nested timings не складывать; host noise/page cache/GC и сбор readback влияют на результаты. Новые controls не подменяют исторические anchors удобными числами.
 
-## 6. Полная сравнительная серия и регрессия: PREPARED/NOT_RUN
+## 6. Регистрация первоначальных 36 измерений на bc885b8
 
-Подготовлены36 одношаговых native A2 runs:128/512/2048 ×1/8 streams ×3 fresh repeats **для baseline и candidate**. В каждой группе порядок B1,C1,C2,B2,B3,C3, отдельные process/data directories; явные SHA23cc/bc885,seed131, общий observer/probe inputs hash. Никаких общих рабочих экземпляров. Все исходные F1.1 primary результаты неизменны.
+Активный immutable manifest — F1.2 Evidence/`owner-series-v2.json`, результаты — `owner-execution-v4/`. Проверены **все36** `f12-raw-{b|c}-{N}-{streams}-r{1|2|3}-20261204T165143Z-v2`: COMPLETED, PROCESS_EXIT, exit0, без signals/таймаутов/termination reason, artifacts полны. Baseline B=`23ccf241a490874b7a5d68c650b9610e881784b9`, C=`bc885b8ba4867c8dc761e7f7d16cf11beb6019c4`; checkout before/after clean/exact SHA/tree; plan/input/artifact/stdout/stderr hashes проверены. Все36 A3 CONSISTENT/authoritative, issues=[]; generic UNKNOWN сохранён. Initial v1 plans остались superseded/PREPARED и не смешиваются с v2.
 
-Планы `f12-raw-{b|c}-{N}-{streams}-r{1|2|3}-20261204T165143Z-v2` и `f12-full-c-20261204T165143Z` зарегистрированы отдельно. Один fixed task recipe run-series-v4.py переиспользует только existing dev_runner.execute/dev_report.check и последовательно исполняет37 plans. Это не постоянная инфраструктура/универсальный runner, не новый scheduler. Проверенный --check подтвердил все37 snapshots/inputs/paths/parents без запуска. Source/plan hashes и порядок — owner-series-v2.json.
+18 пар совпали по corpus/Raw SHA и **полному нормализованному содержанию** decisions, candidate/reasons, Memory, relations/source links, provenance и finalized ledger. Исключены только ledger wall timestamps и документированно нормализованы технические UUID; исходные Event IDs/timestamps сохранены. Каждый случай имеет собственный исходный data path/процесс/seed131. Все sources учтены, cross-group mixing/extra fragments=0. Это эквивалентность данного синтетического corpus, не доказательство отсутствия агентной регрессии (§7).
 
-Первоначальные36 v1 matrix plans сохранены PREPARED, **superseded до запуска**: v2 добавляет полный semantic readback/auxiliary byte accounting. Они не исполняются owner командой; старый full-regression plan переиспользован неизменным. Source probes/планы прежних preflight сохранены. Ничто не перезаписано.
+Полные rows/36 независимых repeats и SHA/tree/corpus/параметры: R1 Evidence/`old-series-rows.json`; min/median/max — `old-series-statistics.json`; A2/A3 bindings — `old-A2-A3-verification.json`. R1 Evidence: `/home/vanko/ANIMA-Evidence/development-sources/F1.2/R1-20261204T181305Z/`. Первичные JSON и closed-storage outer receipts сохранены отдельно, их bytes/hashes перепроверены. Размеры storage — длины файлов, не физический I/O и не выделенные filesystem blocks.
 
-Full regression — на точном bc885b8, whole pytest, JUnit и -rs. Collection-only: baseline3822/candidate3840 IDs, добавлены ровно18 test_f12_raw_association cases, удалённых0; manifests/input hashes сохранены. Это **не результат full regression**. Исторические38 headless SKIP не объявляются фактическими candidate SKIP; после запуска нужно классифицировать каждый по первичному JUnit/-rs, проверить IDs/outcomes/0 FAIL/ERROR. A3 required_tests включает все18 новых cases.
+### Медианы и разброс: median [min;max], по3 повтора
 
-Перед стартом: Python3.14.4/pytest9.1.1/Linux x86_64 (per-run environment), UID1000/own native A2 process group; scratch parents существуют. A2 resources={} не hard CPU/RAM caps. One-off Raw workers используют RLIMIT_AS1GiB, host floors MemAvailable≥2GiB/free disk≥max(2GiB,20%); recipe проверяет headroom перед каждым run. Raw timeout300s/case; full pytest3500s. Process stop только native A2 ownership/timeout, чужие PID/cgroup не затрагиваются. Physical disk read bytes/aggregate memory не обещаются.
+B/C ниже — только23cc/bc885, **не исправленный debf47e**. Через → показаны B→C.
 
-Ожидаемо порядка20–35min на серию/полную регрессию, зависит отhost. По [регламенту](../development.md#организация-испытаний) и AGENTS.md7–8 продолжительная механическая работа передаётся самостоятельному процессу; не удерживается polling в этом задании.2h/24h endurance/LLM исследования не запускаются.
+| N/streams | Ingestion, s B→C | p95, ms B→C | p99, ms B→C | SELF CPU, s B→C | peak SELF RSS, KiB B→C |
+| --- | --- | --- | --- | --- | --- |
+| 128/1 | 0.8113 [0.7606;0.8617] → 0.6758 [0.6658;0.6829] | 8.4806 [7.8385;10.2441] → 6.7313 [6.3243;6.8161] | 9.0172 [8.4815;11.2727] → 7.1285 [6.9020;7.3169] | 0.6709 [0.6305;0.7292] → 0.5429 [0.5425;0.5596] | 29044.0000 [29020.0000;29128.0000] → 29028.0000 [28828.0000;29076.0000] |
+| 128/8 | 1.4414 [1.3945;1.4574] → 1.3213 [1.3144;1.3676] | 13.4452 [13.0618;13.4620] → 11.9220 [11.7734;13.9027] | 13.6286 [13.3350;13.7517] → 12.0766 [12.0670;14.9555] | 1.2804 [1.2277;1.2894] → 1.1691 [1.1578;1.2032] | 29036.0000 [29036.0000;29156.0000] → 28872.0000 [28848.0000;29128.0000] |
+| 512/1 | 6.4768 [6.4523;6.5974] → 4.6620 [4.5828;4.6689] | 20.0764 [19.7916;20.1389] → 13.6925 [13.4080;13.9136] | 21.0031 [20.6364;21.0354] → 14.7607 [14.3563;17.0392] | 5.7655 [5.7595;5.8589] → 3.9901 [3.9028;4.0019] | 31256.0000 [31220.0000;31492.0000] → 31316.0000 [31224.0000;31556.0000] |
+| 512/8 | 8.9460 [8.6461;9.0713] → 7.2176 [6.9101;7.4979] | 24.5695 [24.4620;35.2699] → 18.2305 [17.4514;19.5345] | 25.3726 [25.2837;37.2332] → 18.9052 [18.5369;22.8169] | 8.1827 [7.8504;8.3112] → 6.4500 [6.1375;6.8131] | 31504.0000 [31284.0000;31736.0000] → 31380.0000 [31368.0000;31444.0000] |
+| 2048/1 | 75.7513 [72.5906;76.1151] → 49.9078 [49.0204;50.2712] | 66.1496 [61.5199;66.1942] → 42.8222 [41.3981;43.3731] | 69.7631 [68.7827;77.8384] → 46.0351 [44.5321;47.0071] | 72.5910 [69.4140;72.6483] → 46.8000 [45.8977;47.1535] | 41908.0000 [41724.0000;41908.0000] → 41552.0000 [41400.0000;41712.0000] |
+| 2048/8 | 83.5306 [80.6244;84.2981] → 58.1113 [57.7516;60.7013] | 69.3823 [69.1947;70.9114] → 46.6516 [45.9681;47.5888] | 74.8640 [72.3985;80.4302] → 49.5615 [48.4931;60.9976] | 79.7188 [77.3585;80.3387] → 54.9280 [54.3940;57.4897] | 41284.0000 [41212.0000;41380.0000] → 41860.0000 [41432.0000;42020.0000] |
 
-**Одна команда** в собственном терминале (при необходимости tmux):
+### Все36 исходных повторов
+
+Полное содержимое observers/callers/Raw SHA и метрики, не поместившиеся в таблицу, остаются в перечисленных primary JSON; вложенные timings не складываются.
+
+| N/streams | B/C | repeat | ingest s | p95 ms | p99 ms | CPU s | peak KiB | ingestion loads | logical bytes с first recovery |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 128/1 | B | 1 | 0.8617 | 10.2441 | 11.2727 | 0.7292 | 29128 | 256 | 4925144 |
+| 128/1 | B | 2 | 0.8113 | 8.4806 | 9.0172 | 0.6709 | 29020 | 256 | 4925144 |
+| 128/1 | B | 3 | 0.7606 | 7.8385 | 8.4815 | 0.6305 | 29044 | 256 | 4925144 |
+| 128/1 | C | 1 | 0.6758 | 6.7313 | 7.3169 | 0.5425 | 28828 | 129 | 4925144 |
+| 128/1 | C | 2 | 0.6658 | 6.3243 | 6.9020 | 0.5429 | 29028 | 129 | 4925144 |
+| 128/1 | C | 3 | 0.6829 | 6.8161 | 7.1285 | 0.5596 | 29076 | 129 | 4925144 |
+| 128/8 | B | 1 | 1.4574 | 13.4452 | 13.7517 | 1.2894 | 29036 | 256 | 4958422 |
+| 128/8 | B | 2 | 1.4414 | 13.4620 | 13.6286 | 1.2804 | 29036 | 256 | 4958422 |
+| 128/8 | B | 3 | 1.3945 | 13.0618 | 13.3350 | 1.2277 | 29156 | 256 | 4958422 |
+| 128/8 | C | 1 | 1.3676 | 13.9027 | 14.9555 | 1.2032 | 28872 | 129 | 4958422 |
+| 128/8 | C | 2 | 1.3144 | 11.7734 | 12.0670 | 1.1578 | 28848 | 129 | 4958422 |
+| 128/8 | C | 3 | 1.3213 | 11.9220 | 12.0766 | 1.1691 | 29128 | 129 | 4958422 |
+| 512/1 | B | 1 | 6.5974 | 20.1389 | 21.0031 | 5.8589 | 31220 | 1024 | 77897432 |
+| 512/1 | B | 2 | 6.4768 | 20.0764 | 21.0354 | 5.7595 | 31256 | 1024 | 77897432 |
+| 512/1 | B | 3 | 6.4523 | 19.7916 | 20.6364 | 5.7655 | 31492 | 1024 | 77897432 |
+| 512/1 | C | 1 | 4.5828 | 13.4080 | 14.7607 | 3.9028 | 31224 | 513 | 77897432 |
+| 512/1 | C | 2 | 4.6620 | 13.9136 | 17.0392 | 3.9901 | 31316 | 513 | 77897432 |
+| 512/1 | C | 3 | 4.6689 | 13.6925 | 14.3563 | 4.0019 | 31556 | 513 | 77897432 |
+| 512/8 | B | 1 | 8.9460 | 24.5695 | 25.2837 | 8.1827 | 31736 | 1024 | 78423766 |
+| 512/8 | B | 2 | 8.6461 | 24.4620 | 25.3726 | 7.8504 | 31504 | 1024 | 78423766 |
+| 512/8 | B | 3 | 9.0713 | 35.2699 | 37.2332 | 8.3112 | 31284 | 1024 | 78423766 |
+| 512/8 | C | 1 | 7.2176 | 18.2305 | 18.9052 | 6.4500 | 31444 | 513 | 78423766 |
+| 512/8 | C | 2 | 6.9101 | 17.4514 | 18.5369 | 6.1375 | 31380 | 513 | 78423766 |
+| 512/8 | C | 3 | 7.4979 | 19.5345 | 22.8169 | 6.8131 | 31368 | 513 | 78423766 |
+| 2048/1 | B | 1 | 75.7513 | 66.1496 | 77.8384 | 72.5910 | 41724 | 4096 | 1242726104 |
+| 2048/1 | B | 2 | 72.5906 | 61.5199 | 68.7827 | 69.4140 | 41908 | 4096 | 1242726104 |
+| 2048/1 | B | 3 | 76.1151 | 66.1942 | 69.7631 | 72.6483 | 41908 | 4096 | 1242726104 |
+| 2048/1 | C | 1 | 50.2712 | 43.3731 | 47.0071 | 47.1535 | 41400 | 2049 | 1242726104 |
+| 2048/1 | C | 2 | 49.0204 | 42.8222 | 46.0351 | 45.8977 | 41552 | 2049 | 1242726104 |
+| 2048/1 | C | 3 | 49.9078 | 41.3981 | 44.5321 | 46.8000 | 41712 | 2049 | 1242726104 |
+| 2048/8 | B | 1 | 83.5306 | 69.1947 | 72.3985 | 80.3387 | 41284 | 4096 | 1251122902 |
+| 2048/8 | B | 2 | 80.6244 | 69.3823 | 74.8640 | 77.3585 | 41212 | 4096 | 1251122902 |
+| 2048/8 | B | 3 | 84.2981 | 70.9114 | 80.4302 | 79.7188 | 41380 | 4096 | 1251122902 |
+| 2048/8 | C | 1 | 58.1113 | 45.9681 | 48.4931 | 54.9280 | 42020 | 2049 | 1251122902 |
+| 2048/8 | C | 2 | 60.7013 | 47.5888 | 60.9976 | 57.4897 | 41432 | 2049 | 1251122902 |
+| 2048/8 | C | 3 | 57.7516 | 46.6516 | 49.5615 | 54.3940 | 41860 | 2049 | 1251122902 |
+
+### Дополнительные стоимости, медианы B→C
+
+| N/streams | p50/max ms | throughput events/s | cold stack open ms | first recovery ms | repeated recovery p50 ms | closed storage bytes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 128/1 | 5.8366→5.0956 / 11.1306→7.5511 | 157.7810→189.4150 | 4.7893→5.3122 | 5.4749→5.5756 | 5.3665→5.4050 | 316416.0000→316416.0000 |
+| 128/8 | 11.3846→10.5416 / 13.6822→12.2171 | 88.8010→96.8750 | 5.3615→4.7468 | 5.5501→5.5105 | 5.4525→5.4003 | 328960.0000→328960.0000 |
+| 512/1 | 12.6325→8.9900 / 22.5207→17.8488 | 79.0510→109.8250 | 4.7922→4.7228 | 16.4688→16.5253 | 16.1978→16.1788 | 606208.0000→606208.0000 |
+| 512/8 | 16.6829→14.0466 / 26.1746→23.2423 | 57.2320→70.9370 | 4.8226→4.4349 | 16.4675→16.3343 | 16.1025→15.8212 | 615424.0000→615424.0000 |
+| 2048/1 | 37.4487→24.3900 / 87.1596→67.8707 | 27.0360→41.0360 | 14.0725→13.8120 | 60.6779→61.4645 | 57.4595→60.5622 | 1769472.0000→1769472.0000 |
+| 2048/8 | 39.2986→28.6359 / 99.1148→73.0999 | 24.5180→35.2430 | 13.6875→14.0282 | 60.4830→60.0617 | 57.7276→57.8840 | 1789952.0000→1794048.0000 |
+
+Структурно для всех18 C: guard=N, initial empty load=1, association Python loads=0, streaming full-source SHA=N−1. Итого ingestion N+1 против2N у B (включая пустую инициализацию); first recovery — отдельное полное чтение. Повторные recoveries/auxiliary Raw export учтены отдельно в `logical_all_case_raw_read_bytes`. Полный byte work **не сокращён**: SHA читает те же association bytes; guard digest feed повторно не читает файл. Index prefix hashing, sync, locator/batch calls=0, index отсутствует (index_bytes=null). Стоимость prefix в EventRetrieval не оптимизирована. Source mutation fallback сохраняет прежний полный load и его цену.
+
+### AC-02…AC-07 первоначального candidate
+
+Ratios — C median / matched B median; peak — max C / max B (что также ограничивает каждый repeat). Порог не менялся после результата.
+
+| N/streams | ingest ratio | p95 ratio | p99 ratio | CPU ratio | peak ratio | ingest paired wins |
+| --- | --- | --- | --- | --- | --- | --- |
+| 128/1 | 0.832984 | 0.793729 | 0.790545 | 0.809218 | 0.998215 | 3/3 |
+| 128/8 | 0.916678 | 0.886710 | 0.886122 | 0.913061 | 0.999040 | 3/3 |
+| 512/1 | 0.719800 | 0.682020 | 0.702787 | 0.692059 | 1.002032 | 3/3 |
+| 512/8 | 0.806796 | 0.741997 | 0.745103 | 0.788254 | 0.990799 | 3/3 |
+| 2048/1 | 0.658838 | 0.647354 | 0.659877 | 0.644708 | 0.995323 | 3/3 |
+| 2048/8 | 0.695689 | 0.672385 | 0.662020 | 0.689022 | 1.015466 | 3/3 |
+
+При2048 снижение ingestion34.12%/30.43%, p9535.26%/32.76%, CPU35.53%/31.10% (1/8 streams) относительно свежего B. При2048/8 ingest ratio0.695689, запас до0.70 всего0.004311; точность одного прогона не гарантируется. Исторические F1.1 anchors83.0586/93.9722s, p9571.7815/81.4786ms, CPU80.0759/90.8142s сохранены: C также проходит цели58.1410/65.7805s,50.2470/57.0350ms,64.0607/72.6513s. Все small/tail/RSS thresholds проходят и против исторического reference, расчёты — `old-performance-gates.json`; разные observer/import sets ограничивают причинное сравнение CPU/RSS с историей. Свежий matched control является основным сравнением; удобный знаменатель не выбирался. Host noise/GC/page cache остаются смешивающими факторами, это инструментированные component measurements, не service SLO/универсальный закон масштабирования.
+
+## 7. Первоначальная полная регрессия: отрицательный результат сохранён
+
+`f12-full-c-20261204T165143Z`, snapshot bc885b8, whole pytest: **3798 PASS,4 FAIL,0 ERROR,38 SKIP**,3840 IDs; A2 COMPLETED/PROCESS_EXIT **exit1**, wall419.0907s, JUnit418.304s; A3 CONSISTENT/authoritative. COMPLETED и целостный A3 не означают PASS. Состав baseline3822+18 F1.2 IDs,0 удалённых. Все4 FAIL — `tests/test_agent_memory_integration.py`, TypeError unexpected keyword `_raw_view`:
+
+- `test_agent_memory_integration_replay_does_not_duplicate_event_or_memory`;
+- `test_agent_memory_processor_keeps_non_result_agent_events_out_of_memory`;
+- `test_multi_step_agent_run_becomes_one_bounded_self_episode_with_full_provenance`;
+- `test_recovery_adopts_published_agent_events_and_builds_missing_episode`.
+
+Все38 SKIP классифицированы по первичному JUnit/-rs:31 `desktop unavailable`,6 `Desktop unavailable`,1 `Tk display unavailable`. Это отсутствие desktop/Tk в headless окружении, не PASS; полный desktop coverage не заявлен. Поимённые причины остаются в primary XML и stdout; `old-full-regression.json` сохраняет сводку/точные failure messages. Прежний инфраструктурный scratch/Evidence conflict не повторился: scratch вне Evidence, JUnit/A3 полны, signals/timeouts/errors нет. Первичные stdout/XML прочитаны и сохранены, их hashes входят в `old-primary-manifest-before.json`.
+
+## 8. R1: воспроизведение, первопричина, минимальное исправление
+
+Входной HEAD/upstream `bd7ea40859668572e1a67d7c902cd961be67679e`, CLEAN; implementation trees совпадали сbc885b8. Ветка `codex/anima-f1-2-raw-association` сохранена, F1.0/F1.1 и freezes не переписаны. R1 preflight/manifest — новая Evidence directory выше. Baseline/fixed processes принадлежат UID1000, Python3.14.4/pytest9.1.1/SQLite3.46.1/Linux x86_64;8 logical CPU, около14.9GiB RAM, до прогона MemAvailable около9GiB; disk/headroom проверяются штатным recipe. Рабочих пользовательских экземпляров/LLM нет.
+
+| Воспроизведение тех же4 тестов | SHA | PASS/FAIL/ERROR/SKIP | A2 wall | A3 |
+| --- | --- | --- | --- | --- |
+| f12r1-repro-b-20261204T181305Z |23ccf241a490874b7a5d68c650b9610e881784b9 |4/0/0/0 |1.2559s |CONSISTENT/authoritative |
+| f12r1-repro-c-20261204T181305Z |bc885b8ba4867c8dc761e7f7d16cf11beb6019c4 |0/4/0/0 |1.4353s |CONSISTENT/authoritative; exit1 |
+
+**Общий продуктовый дефект:** Coordinator после полного `_require_raw_event` безусловно передал private `_raw_view` в polymorphic `process_event`. Базовый MemoryProcessor принимает новый аргумент, специализированный `AgentExperienceMemoryProcessor` имеет прежнюю допустимую сигнатуру `(event,*,connection=None,trace_result=True)` и отвергает его **до входа в тело обработчика**. Его non-result skip, сбор/композиция агентного эпизода, source links и recovery поэтому не выполняются. Изменения EventLog/full validation и `_best_candidate` не являются непосредственной причиной: их данные не доходят до специализированного обработчика. Прежняя проверка совместимости `_best_candidate` не покрывала `process_event`. Старый целевой набор не включал агентный модуль — пробел coverage, не дефект тестов.
+
+Это имеет фактические последствия для Memory/recovery, а не только интерфейсное исключение: read-only осмотр disposable SQLite после4 воспроизведений показал baseline по1Memory/5source links, candidate по0/0. Ledger содержит failed с тем жеTypeError; при recovery non-results adopted/skipped, terminal agent.result failed, эпизод не построен. Опубликованный Raw сохранён, SQLite effects откатились. Полные counts/ledger/error rows — `causal-diagnosis.json`. Исправлять опубликованные Event IDs или менять ожидаемые эпизоды не требовалось.
+
+**Исправленный implementation SHA:** `debf47ea7d9105ee23d8f56f6c05aa2c8e7fb0bf`. Единственное изменение runtime — [Coordinator](../../anima/memory/event_processing.py): private view передаётся только bound method с известной исходной базовой реализацией `MemoryProcessor.process_event` (фиксированная function identity); наследующий её subclass сохраняет fast path. Переопределения и instance/class wrappers получают ровно прежние аргументы. Нет introspection договора по названию параметра, catch-TypeError/retry или persistent cache: исключение после effects не переисполняется. Source guard остаётся отдельным/полным **до** выбора dispatch и finalized replay. Обёртки сохраняют legacy path с его полной стоимостью; здесь ускорение не обещается.
+
+EventLog, MemoryProcessor, агентный процессор, scoring/tie-breaking, namespaces/PROCESSOR_VERSION, source authority, ledger/rollback/recovery algorithms не изменены относительноbc885. Нет новой схемы/формата/контракта доверия. Изменены только `anima/memory/event_processing.py` и новый [tests/test_f12_r1_processor_dispatch.py](../../tests/test_f12_r1_processor_dispatch.py) (6 cases). Все прежние тесты, включая18 F1.2 и агентные4, неизменны. Новые контрпримеры проверяют legacy override, instance/class wrapper, inherited fast path, TypeError после effect без повторного вызова+rollback/retry, unrelated Raw corruption до specialized dispatch.
+
+## 9. R1: выполненные короткие проверки точного debf47e
+
+Clean checkout `/home/vanko/Projects/ANIMA-F1.2-R1-debf47e-20261204T181305Z` сохранён. Все runtime проверки после фиксации SHA выполнены через прежний A2/A3, checkout before/after clean/exact; scratch `/home/vanko/ANIMA-Test-Scratch/F1.2/R1-20261204T181305Z/`, вне Evidence. Release gate использует штатный isolated TemporaryDirectory в /tmp. Прежняя scratch/symlink защита не менялась.
+
+| Проверка | Результат |
+| --- | --- |
+| Precommit smoke |28PASS:4 agent+18 F1.2+6 R1; рабочее дерево, отдельно от clean-SHA результатов |
+| f12r1-targeted-20261204T181305Z |**193PASS/0FAIL/ERROR/SKIP**, JUnit12.240s, step12.556s. Полный прежний21-suite набор183cases + весь агентный модуль4 +6R1; все18 F1.2 включены |
+| Отдельный R-08 в том жеrun |FUNCTIONAL_GATE_PASS,128reports,0LLM calls, p95**7.211ms**<100ms, peak**34792KiB**<262144; source_links ALL_ACCOUNTED, Identity/reopen/index accounted; step2.552s |
+| A2/A3 targeted и8 bridges |COMPLETED/exit0, CONSISTENT/authoritative; первичные artifacts полны |
+| Collection-only наdebf47e |3846 IDs = старые3840+ровно6 R1,0 removed; это не исполнение полной регрессии |
+
+Короткое сравнение `f12r1-bridge-{c|r}-{128|512}-{1|8}-20261204T181305Z`: c=старыйbc885, r=исправленныйdebf47e, поодному fresh процессу на каждую сторону/размер, порядок C/R при1stream иR/C при8streams; immutable probe-v2/observer те же, seed131, workload/corpus/Raw SHA совпали. **Восемь cases,0error/timeout**. В каждой паре совпадают полные normalized decisions/Memory/source/provenance/ledger и byte accounting. Полные loads129/513, SHA127/511; regression частной view передачи в стандартном пути не обнаружена.
+
+| N/streams | ingest C→R s | p95 C→R ms | CPU C→R s | peak KiB C→R |
+| --- | --- | --- | --- | --- |
+| 128/1 | 0.8268→0.8203 | 9.4090→8.5581 | 0.7099→0.7014 | 29004→29240 |
+| 128/8 | 1.4717→1.4448 | 14.0651→14.0350 | 1.3403→1.3178 | 29008→29004 |
+| 512/1 | 5.8071→5.1273 | 18.8365→13.9239 | 5.1945→4.4682 | 31448→31528 |
+| 512/8 | 8.2632→7.4430 | 23.3996→19.3247 | 7.5408→6.8051 | 31300→31508 |
+
+Это single-repeat **C/R**, не B/R performance acceptance; улучшение отдельных timings не приписывается dispatch fix. Host variation существенна; median/2048 thresholds здесь не проверены. `short-verification.json`, `bridge-comparison.json` и отдельные bridge storage receipts сохраняют первичные bindings. R-08 поле performance_status=MEASURED_NOT_SLO_GATED сохранено, accepted R-08 thresholds проверены отдельно.
+
+Сохранены также два отказа подготовки/анализа R1: native A2 отверг TMPDIR вне environment allowlist **до создания run**; v2 использует штатный /tmp без изменения guards. Первая наивная JUnit→pytest конверсия неправильно преобразовала4 unittest class IDs; исправлена по сохранённой collection без rerun, новых/удалённых тестов она не создавала. Это не скрытые runtime PASS/FAIL. Исходные scripts/refusal notes не перезаписаны.
+
+## 10. Актуальная матрица AC-01…AC-11
+
+Две колонки предотвращают перенос цифр между SHA. PASS структурного/целевого критерия не заменяет full-regression criterion. Полная приёмка исправленного candidate ожидает новые результаты.
+
+| ID | Старый bc885b8 | Исправленный debf47e | Основание / остаётся |
+| --- | --- | --- | --- |
+| AC-01 корректность |FAIL |NOT_RUN |Агентная регрессия воспроизведена; после fix193целевых PASS и8 parity bridges, но полная регрессия ещё не исполнена |
+| AC-02 структура |PASS |PASS |Все18 старых C:N+1,0association Python loads; новый inherited structural test и128/512 bridges сохраняют N+1; стандартные Raw/scoring helpers неизменны |
+| AC-03 ingestion |PASS |NOT_RUN |2048 старый C/B0.658838/0.695689,3/3 improvements в обеих группах; новые B/R medians ещё не измерены |
+| AC-04 p95 |PASS |NOT_RUN |Старый C/B0.647354/0.672385; новый exact-SHA gate ожидает серии |
+| AC-05 CPU |PASS |NOT_RUN |Старый C/B0.644708/0.689022; новые повторы ожидаются |
+| AC-06 small/tails |PASS |NOT_RUN |Все старые ratios≤1.2, min/max раскрыты; одиночные новые bridges не заменяют3repeats |
+| AC-07 RAM/storage |PASS |NOT_RUN |Каждый старый C≤1.2×max B; storage/SHA раскрыты; новая полная группа не измерена |
+| AC-08 прежние контракты/R-08 |FAIL |PASS |Старый R-08 прошёл, но agent recovery нарушен; наdebf47e R-08, agent replay/provenance/recovery и весь прежний targeted set PASS в заявленной области; общий регрессионный gate — AC-09 |
+| AC-09 полная регрессия |FAIL |NOT_RUN |3798/4/0/38 наbc885 сохранены; наdebf47e3846 collected IDs,6добавлены/0удалены, execution NOT_RUN |
+| AC-10 Evidence |PASS |PASS |Первичные/отрицательные Evidence не изменены, SHA/tree/corpus/parameters/A2/A3/receipts проверены; подготовленные планы не выданы за результаты |
+| AC-11 scope |PASS |PASS |Только association context dispatch и targeted tests; нет других пакетов/новых когнитивных механизмов |
+
+## 11. Новая серия: PREPARED/NOT_RUN, одна команда владельцу
+
+**Решение о повторении:** полные36 новых B/R cases нужны для количественных AC-03…AC-07 на **исправленном SHA**. Хотя source/scoring/Raw helpers неизменны, dispatch/kwargs изменились на каждом Event, нет доказанной нулевой полной стоимости, а старый2048/8 ingestion почти на пороге0.70. Восемь single-repeat bridges подтверждают маршруты/эквивалентность, но не3-repeat medians/tails/RSS или2048. Перенос старых цифр как измерений debf47e был бы необоснован. Это целевое повторение из-за нового candidate, не пересъём исторического baseline/Evidence. Старые36 результатов остаются самостоятельным результатом (§6).
+
+Подготовлены новые37 native A2 plans, прежний fixed one-off recipe переиспользован (поменяны source/root/output, executors/guards не изменены):
+
+- `f12r1-raw-{b|c}-{128|512|2048}-{1|8}-r{1|2|3}-20261204T181305Z`: B=23cc, C=debf47e,36fresh cases; порядок B1,C1,C2,B2,B3,C3, одинаковые observer-v2/corpus/seed/environment/limits/stop rules, отдельные scratch/data;
+- `f12r1-full-c-20261204T181305Z`: точныйdebf47e, whole pytest3846collected IDs, **нет исключений**; A3 required_tests содержит все18F1.2+6R1; JUnit/-rs для классификации фактических SKIP.
+
+R1 Evidence/`owner-series-v2.json` содержит snapshots/tree/plan/input hashes; `collection-fixed.json` — все IDs/diff. `run-series-R1.py --check` проверил все37 PREPARED, exact snapshots/inputs, executable и parent directories. Тесты этой длинной серии **не запускались**. Новый fixture root вне Evidence, существующие run IDs/данные не переиспользуются. Implementation subtrees документационного HEAD должны совпадать сdebf47e, что фиксируется в delivery.json, а не заменять SHA планов.
+
+**Одна команда** самостоятельного запуска в терминале (при необходимости tmux):
 
 ~~~bash
-/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.2/20261204T165143Z/run-series-v4.py --run
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.2/R1-20261204T181305Z/run-series-R1.py --run
 ~~~
 
-Recipe использует pinned source import path, не зависит отcwd. Запускается один раз; все37 должны быть PREPARED. При safety stop, любом non-COMPLETED native terminal (включая INTERRUPTED) или report integrity issue оставляет remaining NOT_RUN и evidence, не уменьшает матрицу молча. Нет автоматических retries/resume/cleanup. После terminal нельзя переисполнять старые run IDs. Logs/artifacts/A3 сохраняет native A2, последовательные receipts/summary — owner-execution-v4/ в F1.2 Evidence. COMPLETED/exit0 не F1.2 PASS: нужна отдельная регистрация всех результатов/AC.
+Ожидаемая длительность ориентировочно15–30min, зависит отhost. По [регламенту](../development.md#организация-испытаний) и AGENTS.md7–8 длительный процесс передан владельцу, без ожидания/polling агентом. Raw timeout300s/case; full pytest3500s; только native owned process groups/stop. Raw workers RLIMIT_AS1GiB, перед каждым run MemAvailable≥2GiB/free disk≥max(2GiB,20%); A2 resources={} **не** hard resource governor. Recipe --check ничего не запускает. Во время run SIGINT/timeout или integrity issue сохраняет отрицательный terminal и оставляет remaining NOT_RUN; нет automatic retry/resume/cleanup, чужие процессы не останавливаются. Каждый run исполняется однократно. Logs/artifacts/A3 — native runs, outer storage/receipt/summary — R1 Evidence/owner-execution-R1/. Generic UNKNOWN и COMPLETED не заменяют приёмочные расчёты. После завершения нужна регистрация новых первичных результатов и AC, не автоматическая приёмка.
 
-## 7. Предварительная матрица AC-01…AC-11
+## 12. Ограничения, проверка документации и завершение
 
-Статус относится к **полному** критерию; успех короткого подмножества не превращён в полный PASS.
+GAP-13 **OPEN / частично адресован**: повторный association Python parse устранён только в стандартном Coordinator route; admission/recovery/прочие callers и full SHA растут с историей. Source byte work не уменьшен, индексы/prefix sync не оптимизированы. Legacy specialized/wrapped processors сохраняют прежний путь/его цену. Call-local map во время SQLite wait, SHA buffer1MiB, mutation fallback, отсутствие общей Raw+SQLite транзакции и noncooperative-writer assumptions сохраняются. Скорость более общего многоуровневого доступа к памяти не доказана и здесь не реализуется.
 
-| ID | Статус | Основание / что остаётся |
-| --- | --- | --- |
-|AC-01 |NOT_RUN |183 targeted PASS и exact semantic parity32/128, но full-size readback и full regression ещё не выполнены |
-|AC-02 |NOT_RUN |Stable128 pilots256→129=N+1, native SHA127;16-event structural test PASS. Полные18 candidate points ещё не выполнены |
-|AC-03 |NOT_RUN |2048 median ingestion≤70% и≥2/3 paired improvements ожидают данных |
-|AC-04 |NOT_RUN |2048 median p95≤70% ожидает данных |
-|AC-05 |NOT_RUN |2048 SELF CPU≤80% ожидает данных |
-|AC-06 |NOT_RUN |Нет3 repeats/512/2048 tail distribution;128 pilot не полный small-load gate |
-|AC-07 |NOT_RUN |128 pilot RSS раскрыт; критерий каждого candidate repeat по group max baseline требует полной серии |
-|AC-08 |PASS |Отдельный R-08 наbc885 пройден; guard/source/identity/recovery/Knowledge/Entity negative cases и namespace сохранены в заявленной области |
-|AC-09 |NOT_RUN |Full available regression PREPARED наbc885;0 FAIL/ERROR и SKIP/ID classification пока не известны |
-|AC-10 |PASS |Все выполненные наблюдения имеют SHA/tree/corpus/params/primary manifests;37 plan bindings подготовлены, historical Evidence сохранены; отсутствие будущих результатов явно указано |
-|AC-11 |PASS |Ограниченный Raw association scope; нет Sleep/retention/Governor/scheduler/новых полномочий/следующих этапов |
+Полная исправленная регрессия/новая performance-матрица NOT_RUN; после неё нужно проверить все фактические skips/ID/outcomes, semantic/storage/A3 и неизменные пороги. Desktop/Tk остаются вне headless подтверждения. Короткие probes не доказывают длительную устойчивость/приобретение опыта/субъективность.
 
-До запуска thresholds **не изменены**. Для2048 исторические ingestion anchors83.0586/93.9722s, p9571.7815/81.4786ms, CPU80.0759/90.8142s сохранены. Цели70%:ingest≤58.1410/65.7805s иp95≤50.2470/57.0350ms; CPU80%≤64.0607/72.6513s. Рассчитать также те же ratios/min-max против свежих matched controls и≥2/3 paired wins. Расхождение исторического иfresh control выводов не скрывать/не выбирать выгодный знаменатель; представить владельцу, не объявлять полный PASS по одной удобной оценке.
+Docs/static после обновления отчёта/канонических индексов: `tests/test_documentation.py` — **27PASS/0FAIL/ERROR/SKIP**; штатные `bash scripts/check.sh`, `scripts/update_docs.py --check`, `git diff --check` — exit0. Проверены257страниц/1917local links, все страницы достижимы, architecture references/generated blocks корректны;505Python/3VSCodeJSON/21Bash проверены. Все777сохранённых первичных файлов прежней серии совпали поbytes/SHA. Точные команды, JUnit и postcommit SHA/tree binding — R1 Evidence (`documentation-checks.json`, `documentation-static-results.json`, `delivery.json`). Runtime results относятся кdebf47e; окончательный документационный SHA — в delivery.json/Git history, тесты ему автоматически не приписываются.
 
-Для128/512 ingestion/p95 иp99 всех групп≤1.2×baseline median; peak каждого candidate repeat≤1.2×max соответствующей baseline group; публиковать historical иfresh references/разброс. Index/storage/recovery/SHA/all read work раскрываются отдельно; counters не заменяют total cost. Если корректно, но thresholds не достигнуты — PARTIAL и отдельное решение владельца, без ослабления критериев.
-
-## 8. GAP-13, ограничения и границы
-
-GAP-13 **OPEN / частично адресован в короткой проверенной области**: повторный Python parse association устранён в stable Coordinator route, но admission/recovery/прочие callers и full SHA verification остаются растущими. Не заявлено полное устранениеRaw costs/O(1) lookup/bounded aggregate resources.
-
-Открытые риски: удержание map на каждый concurrent processing call/lock wait, дополнительный bounded1MiB hashing buffer, fallback cost при source mutation, unchanged direct/subclass paths, assumptions о noncooperative writers, SHA collision model, peak/CPU operator overhead. SQLite/Raw не получили общей транзакции. Нет решения о retention/семантическом забывании/Knowledge tiers/новых форматах.
-
-F1.2 не затрагивает PROCESSOR_VERSION,scoring/tie-breaking,storage schemas,source authority,Memory/Knowledge lifecycle,recovery algorithms,config/default profiles,Sleep/checkpoints/diagnostics. Отклонённые r945/E profiles не активированы; Console/Pi/распределение/обучение/самостоятельные инструменты и F1.3/A/M/C не начаты.
-
-## 9. Передача и дальнейшая регистрация
-
-Выполненные short tests/R-08 относятся кbc885b8; исторический baseline23cc сохранён. Итоговый documentation commit содержит этот отчёт/owner acceptance/индексы, implementation subtrees сравниваются сbc885 при передаче. Обязательные docs/static checks, final SHA/push/clean и hashes primary sources — delivery.json F1.2 Evidence. Длинные логи/одноразовые probes/данные экземпляров в Git не добавлялись.
-
-Следующее действие владельца — самостоятельный запуск указанной команды; затем регистрация36 raw results/3-repeat distributions/semantic parity и full-regression JUnit/SKIP/IDs/A3 на точных SHA. Это продолжение проверки F1.2, не разрешение F1.3. После подготовки/передачи работа остановлена; окончательная приёмка F1.2 остаётся за владельцем.
+Старые Evidence, failed runs, F1.0/F1.1 branch/history сохранены. В Git добавлены только минимальный fix/6новыхtests и актуальная документация; logs/synthetic instances/archives не добавляются. Runtime и tests вне оговорённого dispatch не менялись, contracts/default profiles/PROCESSOR_VERSION/authority/recovery semantics не менялись. Sleep/checkpoints/diagnostic retention/Governor/scheduler и F1.3/A/M/C не начаты; Console заморожена. Рабочая ветка отправляется вorigin без merge/stable/релиза. Технический статус остаётся PARTIAL, полная приёмка F1.2 заблокирована до фактического выполнения/регистрации необходимых испытаний. Окончательная приёмка остаётся за владельцем. После подготовки handoff работа остановлена.

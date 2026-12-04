@@ -1,4 +1,4 @@
-**Текущее состояние на04.12.2026:** [roadmap F/M/A/C](roadmap.md); F0 и [F1.1 приняты владельцем](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md#12-приёмка-владельцем-и-допуск-f12). [F1.2 Raw optimization](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) — ограниченный candidate bc885b8,183 targeted PASS/R-08 PASS;36 paired Raw cases/full regression PREPARED/NOT_RUN. Технический статус PARTIAL, F1.2 не принят; F1.3 не начат. Console заморожена.
+**Текущее состояние на04.12.2026:** [roadmap F/M/A/C](roadmap.md); F0 и [F1.1 приняты владельцем](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md#12-приёмка-владельцем-и-допуск-f12). [F1.2-R1](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md):36старых performance cases завершены; полная регрессия bc885b8 —3798PASS/4FAIL/38SKIP. Fix debf47e:193targeted PASS/R-08 PASS; новые matrix/full regression NOT_RUN. Статус PARTIAL, F1.2 не принят; F1.3 не начат. Console заморожена.
 
 # Документация ANIMA
 
