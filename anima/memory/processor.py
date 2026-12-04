@@ -3,6 +3,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from anima.core.event_bus import Event
+from anima.memory.event_log import _ValidatedRawRead
 from anima.memory.composer import RuleBasedComposer
 from anima.memory.link_store import RELATION_ID_PREFIX
 from anima.memory.memory_store import MEMORY_ID_PREFIX
@@ -61,6 +62,7 @@ class MemoryProcessor:
         *,
         connection=None,
         trace_result=True,
+        _raw_view=None,
     ):
         if not isinstance(event, Event):
             raise ValueError("MemoryProcessor requires an Event")
@@ -77,7 +79,18 @@ class MemoryProcessor:
             return result
 
         entity_ids = self._event_entity_ids(event)
-        candidate = self._best_candidate(event, text, entity_ids)
+        if _raw_view is not None and not isinstance(_raw_view, _ValidatedRawRead):
+            raise ValueError("Invalid call-local Raw validation result")
+        # Direct callers and legacy selection overrides retain their route.
+        if (
+            _raw_view is None
+            or type(self)._best_candidate is not MemoryProcessor._best_candidate
+        ):
+            candidate = self._best_candidate(event, text, entity_ids)
+        else:
+            candidate = self._best_candidate(
+                event, text, entity_ids, _raw_view=_raw_view,
+            )
 
         if candidate is None:
             result = self._apply_with_connection(
@@ -279,15 +292,20 @@ class MemoryProcessor:
 
         return True, text.strip(), "selection:conversation_user"
 
-    def _best_candidate(self, event, text, entity_ids):
+    def _best_candidate(self, event, text, entity_ids, *, _raw_view=None):
         candidates = self._candidate_memories(text)
         if not candidates:
             return None
 
-        event_index = {
-            record["id"]: record
-            for record in self.event_log.load_events()
-        }
+        event_index = (
+            _raw_view.for_association(self.event_log)
+            if _raw_view is not None else None
+        )
+        if event_index is None:
+            event_index = {
+                record["id"]: record
+                for record in self.event_log.load_events()
+            }
         scored = [
             self._score_candidate(
                 memory,

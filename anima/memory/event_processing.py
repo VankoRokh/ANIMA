@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
+from hashlib import sha256
 
 from anima.core.event_bus import Event
+from anima.memory.event_log import _ValidatedRawRead
 
 
 PROCESSOR_NAME = "memory_processor"
@@ -106,7 +108,7 @@ class EventProcessingCoordinator:
     def process(self, event):
         if not isinstance(event, Event):
             raise ValueError("EventProcessingCoordinator requires an Event")
-        self._require_raw_event(event)
+        raw_view = self._require_raw_event(event)
 
         # Claim, inspect status, apply Memory effects and finalize under one
         # SQLite write lock. Competing coordinator instances serialize here.
@@ -150,6 +152,7 @@ class EventProcessingCoordinator:
 
                     result = self.memory_processor.process_event(
                         event, connection=connection, trace_result=False,
+                        _raw_view=raw_view,
                     )
                     if self.fault_hook is not None:
                         self.fault_hook(event, result, connection)
@@ -337,14 +340,16 @@ class EventProcessingCoordinator:
 
     def _require_raw_event(self, event):
         expected = event.to_dict()
-        for record in self.event_log.load_events():
+        digest = sha256()
+        records = self.event_log.load_events(_digest=digest)
+        for record in records:
             if record["id"] != event.event_id:
                 continue
             if record != expected:
                 raise ValueError(
                     f"Raw event {event.event_id} does not match processing Event"
                 )
-            return
+            return _ValidatedRawRead(self.event_log, records, digest.digest())
         raise ValueError(
             f"Raw event {event.event_id} must be written before processing"
         )

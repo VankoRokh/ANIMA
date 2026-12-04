@@ -1,7 +1,40 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 
 from anima.core.event_bus import Event
+
+
+def _hash_raw_source(path):
+    """Hash current physical bytes; no stat-only cache or retained file data."""
+    digest = sha256()
+    try:
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1_048_576), b""):
+                digest.update(block)
+    except FileNotFoundError:
+        return None
+    return digest.digest()
+
+
+class _ValidatedRawRead:
+    """One processing call's full guard result, never a canonical/cache store."""
+
+    def __init__(self, event_log, records, digest):
+        self._event_log = event_log
+        self._path = event_log.log_file
+        self._digest = digest
+        self._by_id = {record["id"]: record for record in records}
+
+    def for_association(self, event_log):
+        # Preserve the old second-read boundary even after a SQLite lock wait.
+        # Exact byte equality permits using the already validated records.
+        # A changed source must take the original full-validation route.
+        if event_log is not self._event_log or event_log.log_file != self._path:
+            return None
+        if _hash_raw_source(self._path) != self._digest:
+            return None
+        return self._by_id
 
 
 class EventLog:
@@ -72,7 +105,7 @@ class EventLog:
 
         known_ids.add(record["id"])
 
-    def load_events(self):
+    def load_events(self, *, _digest=None):
         if not self.log_file.exists():
             return []
 
@@ -95,6 +128,10 @@ class EventLog:
                         f"Invalid event log {self.log_file}, "
                         f"line {line_number}: unterminated JSONL record"
                     )
+                if _digest is not None:
+                    # UTF-8 decoding with newline="\\n" preserves exact bytes
+                    # for valid input, including CRLF and blank separator lines.
+                    _digest.update(line.encode("utf-8"))
                 line = line.strip()
 
                 if not line:

@@ -84,11 +84,11 @@ def measure_case(count, streams):
         original_guard = coordinator._require_raw_event
         original_best = processor._best_candidate
 
-        def instrument_load_events():
+        def instrument_load_events(*args, **kwargs):
             nonlocal raw_scan_count
             started = perf_counter_ns()
             try:
-                return original_load()
+                return original_load(*args, **kwargs)
             finally:
                 raw_scan_count += 1
                 measurements["raw_scan"].append(perf_counter_ns() - started)
@@ -100,10 +100,10 @@ def measure_case(count, streams):
             finally:
                 measurements["raw_guard"].append(perf_counter_ns() - started)
 
-        def instrument_best(event, text, entity_ids):
+        def instrument_best(event, text, entity_ids, **kwargs):
             started = perf_counter_ns()
             try:
-                return original_best(event, text, entity_ids)
+                return original_best(event, text, entity_ids, **kwargs)
             finally:
                 measurements["association"].append(
                     perf_counter_ns() - started
