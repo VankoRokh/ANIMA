@@ -51,15 +51,15 @@ Raw ingestion при2048 имеет median83.06/93.97s и1.24/1.25GB logical ful
 
 **Рекомендация F1.2 — узкая оптимизация повторной Raw materialization первой**, с reuse source/provenance/index и прежними integrity/recovery guards; затем отдельный retention diagnostics и bounded Sleep пакет. Это уточняет прежнее условное diagnostic-first предложение после получения полной матрицы. Пороги/алгоритм/контракты не утверждены. На момент F1.1 это было предложением; последующее отдельное owner решение и фактический scope F1.2 зафиксированы ниже. В самом F1.1 runtime/tests/config/contracts и историческое Evidence не менялись.
 
-## F1.2 — исправленный R1 candidate, проверка не завершена
+## F1.2 — R1 зарегистрирован, performance gate не пройден
 
-Owner acceptance F1.1/допуск F1.2 подтверждены04.12.2026 отдельно от технических статусов. [Отчёт F1.2-R1](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md): ветка codex/anima-f1-2-raw-association. Call-local Raw reuse сохраняет полный admission/association SHA/fallback; logical byte reading не сокращён, повторный Python parse устранён в стандартном пути.
+Owner acceptance F1.1/допуск F1.2 подтверждены 04.12.2026 отдельно от технических статусов. [Отчёт F1.2-R1](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md): ветка codex/anima-f1-2-raw-association. Первый candidate `bc885b8ba4867c8dc761e7f7d16cf11beb6019c4` прошёл свои performance AC-02…AC-07, но дал 4 FAIL агентной интеграции; этот отрицательный результат сохранён.
 
-На первоначальномbc885b8 зарегистрированы все36matched cases: AC-02…AC-07 PASS, при2048 ingestion medians49.9078/58.1113s. Однако полная регрессия3798PASS/4FAIL/0ERROR/38SKIP выявила несовместимость private `_raw_view` с агентным `process_event` override и нарушение формирования/recovery эпизода; AC-01/AC-09 FAIL, старые результаты сохранены.
+Исправленный `debf47ea7d9105ee23d8f56f6c05aa2c8e7fb0bf` прошёл полную доступную регрессию: **3808 PASS / 0 FAIL / 0 ERROR / 38 headless SKIP**. Все 3840 прежних test IDs сохранены, 6 R1 добавлены; 4 прежние ошибки теперь PASS. Все 36 повторных B/R performance cases завершены, snapshot/A3/semantic bindings проверены; N+1 loaders и N−1 streaming SHA passes сохранены, logical bytes не уменьшены.
 
-Исправление `debf47ea7d9105ee23d8f56f6c05aa2c8e7fb0bf` ограничивает передачу private view известной базовой реализацией, specialized/wrapped processors сохраняют прежний интерфейс.193targeted PASS, R-08 PASS,8short C/R bridges подтвердили полную semantic parity/N+1 loads. Новые36B/R cases и full regression3846IDs (6R1 добавлены,0удалённых) PREPARED/NOT_RUN; старая performance матрица не приписана новому SHA. Статус F1.2_PARTIAL_R1_AWAITING_OWNER_RUNS; одна команда/точные bindings/AC matrix в отчёте. Приёмка F1.2 остаётся заблокированной до новых результатов.
+**Итог F1.2_PARTIAL_PERFORMANCE_GATE_FAILED:** AC-03 FAIL. На 2048/1 median ingestion 55.0977s > 70% свежего baseline 76.2701s (предел 53.38907s, ratio 0.722402). Исторический абсолютный target выполнен, но не заменяет matched gate. На 2048/8 ingestion ratio 0.683086 проходит; p95/CPU/small/tail/RSS gates и остальные AC PASS. Полный PASS/приёмка F1.2 не объявляются, отрицательный результат представлен владельцу для отдельного решения. Данные и критерии не изменялись ради PASS; повторных испытаний при регистрации нет.
 
-F1.3, retention/Sleep/Governor/scheduler и A/M/C не начаты. GAP-13 OPEN / частично адресован; full SHA/admission/recovery costs остаются.
+GAP-13 OPEN / частично адресован: admission/full SHA/recovery/прочие Raw costs остаются. F1.3, retention/Sleep/Governor/scheduler и A/M/C не начаты. Эта регистрация меняет только документацию; решение о дальнейшем этапе не принято.
 
 ## Сохранённые результаты и ограничения
 

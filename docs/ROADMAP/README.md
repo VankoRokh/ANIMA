@@ -1,4 +1,4 @@
-**Текущая задача: F1.2-R1 — исправленный Raw candidate и самостоятельная верификация.** [Каноническое состояние](../roadmap.md) · [Отчёт/AC/одна команда](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) · [Принятый F1.1 baseline](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) · [Исходный план](ANIMA-Roadmap-and-Working-Plan-2026-12-04-RU.md). Старые36performance cases завершены, full regression bc885b8 с4FAIL сохранена; debf47e targeted193PASS/R-08 PASS, новые matrix/full regression NOT_RUN. F1.3 не начат, нижние v0.1 якоря исторические.
+**Текущее состояние F1.2-R1 — окончательная регистрация, performance gate не пройден.** [Каноническое состояние](../roadmap.md) · [Отчёт/AC](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md) · [Принятый F1.1 baseline](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) · [Исходный план](ANIMA-Roadmap-and-Working-Plan-2026-12-04-RU.md). На debf47e полный набор — 3808 PASS / 0 FAIL/ERROR / 38 SKIP; 36 повторных performance cases зарегистрированы. AC-03 FAIL, остальные AC PASS; PARTIAL до отдельного решения владельца. F1.3 не начат, нижние v0.1 якоря исторические.
 
 # Дорожная карта ANIMA — совместимый адрес
 

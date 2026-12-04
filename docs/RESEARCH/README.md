@@ -1,4 +1,4 @@
-**Состояние на04.12.2026:** R9.5/Console заморожены, отрицательные E/E3 сохранены. [F1.1 baseline](ANIMA-F1.1-Baseline-Report-RU.md) принят владельцем. [F1.2-R1](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md):36старых paired cases зарегистрированы, agent integration regression bc885b8 подтверждена. Исправление debf47e прошло193targeted/R-08/короткое сравнение; новые quantitative/full-regression gates NOT_RUN. GAP-11–13 OPEN; новая архитектура памяти не вводилась. [Источники](f0-foundation-sources-2026-12-04.md) сохранены.
+**Состояние на 04.12.2026:** R9.5/Console заморожены, отрицательные E/E3 сохранены. [F1.1 baseline](ANIMA-F1.1-Baseline-Report-RU.md) принят владельцем. [F1.2-R1](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md): интеграционная регрессия устранена, полный набор на debf47e — 3808 PASS / 0 FAIL/ERROR / 38 SKIP. Все 36 повторных performance cases зарегистрированы; AC-03 FAIL, остальные AC PASS. Статус PARTIAL, решение владельца о дальнейшем действии требуется отдельно. GAP-11–13 OPEN, новая архитектура памяти не вводилась. [Источники](f0-foundation-sources-2026-12-04.md) сохранены.
 
 # Исследования ANIMA
 

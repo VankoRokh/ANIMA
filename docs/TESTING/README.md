@@ -1,6 +1,6 @@
 # Проверки и наблюдаемость
 
-**F1.2-R1:** [Raw optimization report](ANIMA-F1.2-Raw-Optimization-Report-RU.md): зарегистрированы36старых paired cases и4FAIL полной регрессии; исправленный debf47e прошёл193targeted/R-08/короткое сравнение. Новые36paired + full regression PREPARED/NOT_RUN, одна команда владельцу; F1.2 PARTIAL, scratch вне Evidence.
+**F1.2-R1:** [Raw optimization report](ANIMA-F1.2-Raw-Optimization-Report-RU.md): окончательно зарегистрированы 36 повторных performance cases и полная регрессия debf47e — 3808 PASS / 0 FAIL/ERROR / 38 SKIP. Интеграционная регрессия устранена, но AC-03 FAIL (2048/1 ingestion ratio 0.722402 > 0.70); остальные AC PASS. Статус PARTIAL, дальнейшее решение остаётся за владельцем; повторных испытаний при регистрации нет.
 
 **F1.1:** [baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md): полная18-case Raw матрица и короткие размерные серии зарегистрированы, A3 целостен. Итоговые medians/spread/история/предложения готовы к рассмотрению. Повторных испытаний, изменений реализации и2h/24h нет.
 
