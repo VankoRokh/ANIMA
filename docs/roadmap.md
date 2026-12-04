@@ -51,15 +51,17 @@ Raw ingestion при2048 имеет median83.06/93.97s и1.24/1.25GB logical ful
 
 **Рекомендация F1.2 — узкая оптимизация повторной Raw materialization первой**, с reuse source/provenance/index и прежними integrity/recovery guards; затем отдельный retention diagnostics и bounded Sleep пакет. Это уточняет прежнее условное diagnostic-first предложение после получения полной матрицы. Пороги/алгоритм/контракты не утверждены. На момент F1.1 это было предложением; последующее отдельное owner решение и фактический scope F1.2 зафиксированы ниже. В самом F1.1 runtime/tests/config/contracts и историческое Evidence не менялись.
 
-## F1.2 — R1 зарегистрирован, performance gate не пройден
+## F1.2 — принят владельцем с известным отклонением AC-03
+
+**Решение владельца от 04.12.2026:** [F1.2_ACCEPTED_SCOPED](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) на `debf47ea7d9105ee23d8f56f6c05aa2c8e7fb0bf` с известным AC-03 FAIL. AC-01, AC-02, AC-04…AC-11 PASS, технический статус F1.2_PARTIAL_PERFORMANCE_GATE_FAILED сохраняется в истории. Основания: ingestion −27,76%/−31,69%, устранение повторной материализации Raw в оптимизированном маршруте, семантическая эквивалентность и полная доступная регрессия. Приёмка не меняет отрицательный performance verdict и пороги.
 
 Owner acceptance F1.1/допуск F1.2 подтверждены 04.12.2026 отдельно от технических статусов. [Отчёт F1.2-R1](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md): ветка codex/anima-f1-2-raw-association. Первый candidate `bc885b8ba4867c8dc761e7f7d16cf11beb6019c4` прошёл свои performance AC-02…AC-07, но дал 4 FAIL агентной интеграции; этот отрицательный результат сохранён.
 
 Исправленный `debf47ea7d9105ee23d8f56f6c05aa2c8e7fb0bf` прошёл полную доступную регрессию: **3808 PASS / 0 FAIL / 0 ERROR / 38 headless SKIP**. Все 3840 прежних test IDs сохранены, 6 R1 добавлены; 4 прежние ошибки теперь PASS. Все 36 повторных B/R performance cases завершены, snapshot/A3/semantic bindings проверены; N+1 loaders и N−1 streaming SHA passes сохранены, logical bytes не уменьшены.
 
-**Итог F1.2_PARTIAL_PERFORMANCE_GATE_FAILED:** AC-03 FAIL. На 2048/1 median ingestion 55.0977s > 70% свежего baseline 76.2701s (предел 53.38907s, ratio 0.722402). Исторический абсолютный target выполнен, но не заменяет matched gate. На 2048/8 ingestion ratio 0.683086 проходит; p95/CPU/small/tail/RSS gates и остальные AC PASS. Полный PASS/приёмка F1.2 не объявляются, отрицательный результат представлен владельцу для отдельного решения. Данные и критерии не изменялись ради PASS; повторных испытаний при регистрации нет.
+**Итог F1.2_PARTIAL_PERFORMANCE_GATE_FAILED:** AC-03 FAIL. На 2048/1 median ingestion 55.0977s > 70% свежего baseline 76.2701s (предел 53.38907s, ratio 0.722402). Исторический абсолютный target выполнен, но не заменяет matched gate. На 2048/8 ingestion ratio 0.683086 проходит; p95/CPU/small/tail/RSS gates и остальные AC PASS. На момент технической регистрации полный PASS/приёмка F1.2 не объявлялись; последующее scoped owner acceptance зафиксировано выше, AC-03 остаётся FAIL. Данные и критерии не изменялись ради PASS; повторных испытаний при регистрации нет.
 
-GAP-13 OPEN / частично адресован: admission/full SHA/recovery/прочие Raw costs остаются. F1.3, retention/Sleep/Governor/scheduler и A/M/C не начаты. Эта регистрация меняет только документацию; решение о дальнейшем этапе не принято.
+GAP-13 OPEN / частично адресован: admission/full SHA/recovery/прочие Raw costs остаются. F1.3, retention/Sleep/Governor/scheduler и A/M/C не начаты. Дальнейшая оптимизация Raw в F1.2 остановлена, повторов испытаний ради PASS нет. Вернуться к масштабированию Raw при более крупных информационных потоках или соответствующем блокере длительной эксплуатации. F1.3a требует отдельного задания. Эта запись меняет только документацию.
 
 ## Сохранённые результаты и ограничения
 

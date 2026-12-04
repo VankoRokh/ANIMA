@@ -1,6 +1,6 @@
 # Проверки и наблюдаемость
 
-**F1.2-R1:** [Raw optimization report](ANIMA-F1.2-Raw-Optimization-Report-RU.md): окончательно зарегистрированы 36 повторных performance cases и полная регрессия debf47e — 3808 PASS / 0 FAIL/ERROR / 38 SKIP. Интеграционная регрессия устранена, но AC-03 FAIL (2048/1 ingestion ratio 0.722402 > 0.70); остальные AC PASS. Статус PARTIAL, дальнейшее решение остаётся за владельцем; повторных испытаний при регистрации нет.
+**F1.2:** [Решение владельца](ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) — **F1.2_ACCEPTED_SCOPED** на debf47e с известным AC-03 FAIL. Матрица AC и технический F1.2_PARTIAL_PERFORMANCE_GATE_FAILED сохранены; 3808 PASS / 0 FAIL/ERROR / 38 SKIP. Критерии не ослабляются, новых испытаний или оптимизации Raw в F1.2 нет; GAP-13 OPEN / частично адресован, F1.3a требует отдельного задания.
 
 **F1.1:** [baseline report](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md): полная18-case Raw матрица и короткие размерные серии зарегистрированы, A3 целостен. Итоговые medians/spread/история/предложения готовы к рассмотрению. Повторных испытаний, изменений реализации и2h/24h нет.
 

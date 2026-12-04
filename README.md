@@ -1,4 +1,4 @@
-**04.12.2026 — текущее направление:** F0/F1.1 приняты владельцем. [F1.2-R1](docs/TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md): полная регрессия исправленного debf47e — 3808 PASS, 0 FAIL/ERROR, 38 headless SKIP; все 36 повторных performance cases зарегистрированы. AC-03 FAIL: ingestion 2048/1 составляет 72.24% свежего baseline при пороге 70%; остальные AC PASS. Итог PARTIAL, требуется отдельное решение владельца. [Roadmap](docs/roadmap.md). F1.3 не начат; ниже историческое описание v0.1.
+**04.12.2026 — текущее направление:** F0/F1.1 приняты владельцем. [F1.2](docs/TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) принят как **F1.2_ACCEPTED_SCOPED** на debf47e с известным AC-03 FAIL. Исторический технический статус PARTIAL_PERFORMANCE_GATE_FAILED и результаты 3808 PASS / 0 FAIL/ERROR / 38 headless SKIP сохранены. GAP-13 OPEN / частично адресован; дальнейшая оптимизация Raw в F1.2 остановлена. [Roadmap](docs/roadmap.md). F1.3a требует отдельного задания; ниже историческое описание v0.1.
 
 # ANIMA
 

@@ -1,4 +1,4 @@
-**Текущее направление, 04.12.2026:** F0/F1.1 приняты владельцем. [F1.2-R1](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md), ветка codex/anima-f1-2-raw-association: полная регрессия debf47e — 3808 PASS / 0 FAIL/ERROR / 38 SKIP; все 36 повторных performance cases зарегистрированы. AC-03 FAIL (2048/1 ingestion ratio 0.722402 > 0.70), остальные AC PASS; статус PARTIAL. Эта регистрация docs-only, native A2/A3/guards и пороги неизменны. Дальнейшая работа требует отдельного решения; F1.3 не начат, R9.5/Console заморожены.
+**Текущее направление, 04.12.2026:** F0/F1.1 приняты владельцем. [F1.2](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) — **F1.2_ACCEPTED_SCOPED** на debf47e с известным AC-03 FAIL; исторический технический PARTIAL_PERFORMANCE_GATE_FAILED сохранён. Полная регрессия 3808 PASS / 0 FAIL/ERROR / 38 SKIP, GAP-13 OPEN / частично адресован. Пороги/Evidence неизменны, повторов ради PASS и дальнейшей оптимизации Raw в F1.2 нет. F1.3a требует отдельного задания; R9.5/Console заморожены.
 
 # Регламент разработки и инфраструктуры ANIMA
 
