@@ -1,6 +1,6 @@
 # Проверки и наблюдаемость
 
-**F1.3a:** [Diagnostic retention report](ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md): полная регрессия6d5b433 —3831PASS/0FAIL/0ERROR/38SKIP;23новых cases PASS,3846прежнихIDs/исходов сохранены. Все AC PASS в заявленной headless-области, F1.3a_READY_FOR_OWNER_REVIEW; ранее зарегистрированные30diagnostic/6B cases перепроверены без новых trials. GAP-11 OPEN / частично адресован; owner acceptance остаётся за владельцем.
+**F1.3a:** [Решение владельца](ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md#11-решение-владельца-по-f13a-05122026) — **F1.3a_ACCEPTED_SCOPED** на6d5b433. Все AC PASS;3831 PASS / 0 FAIL / 0 ERROR / 38 SKIP, прежние IDs/исходы сохранены. GAP-11 OPEN / частично адресован, count cap не absolute bytes/RSS cap; desktop/Tk/concurrency/endurance не подтверждены. Причина роста длительности suite не установлена; наблюдение сохранено для последующего анализа, в частности Sleep. Повторов без новых оснований нет, F1.3b требует отдельного задания.
 
 **F1.2:** [Решение владельца](ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) — **F1.2_ACCEPTED_SCOPED** на debf47e с известным AC-03 FAIL. Матрица AC и технический F1.2_PARTIAL_PERFORMANCE_GATE_FAILED сохранены; 3808 PASS / 0 FAIL/ERROR / 38 SKIP. Критерии не ослабляются, новых испытаний или оптимизации Raw в F1.2 нет; GAP-13 OPEN / частично адресован, F1.3a требует отдельного задания.
 

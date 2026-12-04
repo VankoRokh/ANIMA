@@ -1,4 +1,4 @@
-**Состояние на05.12.2026:** [F1.3a retention](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) готов к owner review: полная регрессия6d5b433 —3831PASS/0FAIL/0ERROR/38SKIP; все AC PASS в заявленной области. Ранее завершённые30diagnostic/6B cases и gates подтверждены без повторов. GAP-11 OPEN / частично адресован; count cap не byte/RSS cap. F1.2_ACCEPTED_SCOPED/AC-03 FAIL/GAP-13 OPEN и отрицательные исторические результаты сохранены. F1.3b не начат, R9.5/Console заморожены.
+**Состояние на05.12.2026:** [F1.3a](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md#11-решение-владельца-по-f13a-05122026) принят владельцем как **F1.3a_ACCEPTED_SCOPED** на6d5b433: все AC PASS в проверенной области,3831 PASS / 0 FAIL / 0 ERROR / 38 SKIP. GAP-11 OPEN / частично адресован; count cap не bytes/RSS cap, desktop/Tk/concurrency/endurance не подтверждены. Причина роста времени регрессии не установлена; наблюдение сохранено для последующего анализа, особенно при Sleep. F1.2_ACCEPTED_SCOPED/AC-03 FAIL/GAP-13 OPEN и исторические результаты сохранены. F1.3b требует отдельного задания, R9.5/Console заморожены.
 
 # Исследования ANIMA
 

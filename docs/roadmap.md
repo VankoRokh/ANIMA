@@ -63,13 +63,15 @@ Owner acceptance F1.1/допуск F1.2 подтверждены 04.12.2026 от
 
 GAP-13 OPEN / частично адресован: admission/full SHA/recovery/прочие Raw costs остаются. F1.3, retention/Sleep/Governor/scheduler и A/M/C не начаты. Дальнейшая оптимизация Raw в F1.2 остановлена, повторов испытаний ради PASS нет. Вернуться к масштабированию Raw при более крупных информационных потоках или соответствующем блокере длительной эксплуатации. F1.3a требует отдельного задания. Эта запись меняет только документацию.
 
-## F1.3a — технически готов к рассмотрению владельцем
+## F1.3a — принят владельцем в проверенной области
+
+**Решение владельца от05.12.2026:** [F1.3a_ACCEPTED_SCOPED](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md#11-решение-владельца-по-f13a-05122026) на implementation snapshot `6d5b433473ea1ec52bf864bb551a27d719c0e412`. Все AC-01…AC-11 PASS, полная доступная регрессия3831 PASS / 0 FAIL / 0 ERROR / 38 SKIP, прежние IDs/исходы сохранены; bounded histories/semantics/consumers и R-08 подтверждены в проверенной области. Техническая регистрация READY_FOR_OWNER_REVIEW сохраняется в истории отдельно от приёмки.
 
 От принятой основы F1.2 `8beffe66f00b05dea95918a4f1f6b5ae08994844` создана ветка `codex/anima-f1-3a-diagnostic-retention`. [Отчёт F1.3a](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md): implementation `6d5b433473ea1ec52bf864bb551a27d719c0e412`, separate trace/timings deque512, точные totals/evictions/coverage и clear epoch; совместимые Runtime/export metadata. Исходные record/measure signatures, успешные timings, persistent UnifiedTrace/Raw/Memory/Knowledge/ledger сохранены.
 
 Целевые230+154 PASS, R-08 PASS;30paired diagnostic cases и6B cases зарегистрированы. При51200 operations retained512/512 и graph242809B, median snapshot0.0873ms в инструментированном probe; это не byte cap, aggregate RSS limit или математический constant-cost/SLO. Полная регрессия точного6d5b433 зарегистрирована: **3831PASS/0FAIL/0ERROR/38headlessSKIP**, все3846прежних IDs/исходов сохранены,23новыхPASS. Все AC-01…AC-11 PASS в заявленной области, статус **F1.3a_READY_FOR_OWNER_REVIEW**. Семантика/consumer compatibility/source/provenance/recovery подтверждены существующим набором; snapshot/A3/исторические Evidence проверены. Whole-suite duration535.283s против421.797s вF1.2 отмечена как наблюдение с неустановленной причиной, без замены matched AC-06 gates. Повторов trials и изменений критериев при регистрации нет; итоговая матрица и ограничения — в отчёте. GAP-11 OPEN / частично адресован.
 
-F1.2_ACCEPTED_SCOPED с AC-03 FAIL/GAP-13 OPEN не пересматривается; Raw и Sleep/Resource Governor/scheduler не оптимизируются. F1.3b и последующие этапы не начаты, owner acceptance F1.3a не объявляется.
+F1.2_ACCEPTED_SCOPED с AC-03 FAIL/GAP-13 OPEN не пересматривается; Raw и Sleep/Resource Governor/scheduler не оптимизируются. F1.3b и последующие этапы не начаты; F1.3b требует отдельного задания. Приёмка F1.3a зафиксирована выше, её ограничения сохранены: count cap не абсолютный bytes/RSS cap, desktop/Tk/concurrency/endurance не подтверждены. Наблюдение о длительности полной регрессии сохранено для последующего анализа, в частности при работе над Sleep; причина не установлена. Испытания без новых оснований не повторяются.
 
 ## Сохранённые результаты и ограничения
 
