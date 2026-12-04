@@ -1,3 +1,5 @@
+**04.12.2026 — текущее направление:** утверждены концепция rev2 и roadmap F/M/A/C; выполняется только F0, подготовка основы. [Канонический roadmap](docs/roadmap.md) · [Результат F0](docs/TESTING/ANIMA-F0-Completion-Report-RU.md). Ниже сохраняются описание базового профиля и история v0.1; они не определяют текущий план разработки.
+
 # ANIMA
 
 **Autonomous Neural Intelligence & Modular Architecture**

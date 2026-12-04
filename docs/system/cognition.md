@@ -1,6 +1,3 @@
-Актуальная запись: [D ACCEPTED_SCOPED — техническая owner validation](../RESEARCH/e2-6-r95-d-cmin-v02.md#8-окончательная-техническая-приёмка-d).
-Исторические PENDING/NOT_RUN ниже относятся к подготовке; E/F не начаты.
-
 # Canonical IR, Resolver и FAST/DEEP
 
 **Назначение:** отделить формальное разрешение задачи от вероятностной интерпретации. Никакой когнитивный backend не является владельцем Identity, памяти, полномочий, Goal или окончательного proof.
@@ -48,6 +45,4 @@ canonical и лабораторного E2.6 маршрутов, вариант�
 не более одной controller-origin attempt после explicit UNCERTAIN stop,
 existing source verification и checked result без дополнительного LLM call.
 Core/production ProposalValidator/FAST/DEEP contracts не меняются.
-Baseline остаётся доступен без флага; full regression/owner acceptance нового
-snapshot PENDING. [Проект E](../RESEARCH/e2-6-r95-e-protocol-draft-v02.md)
-не запущен, численные пороги требуют согласования.
+D принят только как scoped owner validation на `2789da8`: 3784 passed, 38 desktop skips. [E/E3 завершён с FAIL_REGRESSION](../RESEARCH/e2-6-r95-e3-results-v02.md); положительный маршрут C-min в E не активировался, эффект не измерен. Adoption E и `r945/0.1` отклонён. [Stage F и новое направление](../roadmap.md) сохраняют эти ограничения; исторический проект E не является текущим разрешением на запуск.

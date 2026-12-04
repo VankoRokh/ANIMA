@@ -1,6 +1,6 @@
 # Эксплуатация ANIMA
 
-**Для кого:** разработчик или оператор, запускающий экземпляр ANIMA на Linux. **Текущий продукт:** `ANIMA v0.1 Foundation` — кандидат, без финального тега. [Точный объём](versions/v0.1/contract.md) · [состав сборки](system/README.md) · [статус приёмки](versions/v0.1/acceptance.md).
+**Для кого:** разработчик или оператор, запускающий экземпляр ANIMA на Linux. **Базовый CLI:** принятый `ANIMA v0.1 Foundation`; тег `v0.1` проверен в Git. Опубликованный RC1 имеет отдельный [контракт API](versions/v0.2/contract.md), без отдельного CLI `release_v02`. [Текущая задача F0](roadmap.md) не является новым релизом. [Точный объём](versions/v0.1/contract.md) · [состав сборки](system/README.md) · [статус приёмки](versions/v0.1/acceptance.md).
 
 Для организации каталогов `~/Projects`, локальных моделей, `llama.cpp`, Obsidian и временных worktree см. [рабочее пространство](workspace.md). Настройки экспериментальных путей не меняют `--data-dir` экземпляра v0.1.
 
