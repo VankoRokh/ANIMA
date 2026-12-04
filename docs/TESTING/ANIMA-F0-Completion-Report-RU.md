@@ -1,6 +1,6 @@
 # ANIMA — F0: отчёт о подготовке новой основы разработки
 
-**Дата:** 04.12.2026. **Технический статус:** `F0_BLOCKED`.
+**Дата:** 04.12.2026. **Технический статус:** `F0_READY_FOR_OWNER_REVIEW`.
 **Основа:** `4d58e971b607518ff10ec98a962f9d45309a578f`.
 **Рабочая ветка:** `work/anima-f0-foundation`.
 **Приёмка владельцем:** не выполнена. Последующие этапы не начаты.
@@ -9,9 +9,9 @@
 
 Зафиксированы утверждение направления rev2 от 04.12.2026, roadmap F/M/A/C, сквозное требование v1.0 и шесть решений владельца. Оригиналы концепции и плана сохранены побайтно. Обновлены канонические статусы; сохранены отрицательные результаты R945c/E и freeze отклонённых профилей. Аудиторские материалы сохранены вне Git с SHA-256 и трассировкой. Выбрана база, создана новая ветка; runtime, модели, конфигурации, тесты и исторические Evidence не изменены.
 
-Короткие проверки исходного SHA и проверенной точки F0 `d02f765d60830aecb796f13fd930436ce45c2007` прошли: Git fsck, generated/static checks, по 36 targeted tests и 128-event no-LLM functional gate. Владелец затем выполнил оба самостоятельных полных запуска; первичные результаты зарегистрированы 04.12.2026: каждый **3633 PASS / 138 FAIL / 19 ERROR / 32 SKIP**, pytest exit 1. A2 COMPLETED с criterion FAIL; A3 не сформирован из-за `Symlink destination`. Поимённые исходы всех 3822 tests совпадают, новых отличий реализации не обнаружено. AC-10 — FAIL, AC-11 — PASS в сопоставленной области, общий статус **F0_BLOCKED** до устранения препятствия в профиле верификации отдельным заданием. Последующий документационный commit не получает результат полной регрессии автоматически.
+Короткие проверки исходного SHA и проверенной точки F0 `d02f765d60830aecb796f13fd930436ce45c2007` прошли на своих snapshots. После исправления организации испытаний оба новых полных запуска завершены: **3784 PASS / 0 FAIL / 0 ERROR / 38 SKIP** на каждом точном SHA; 3822 testcase identities, поимённые исходы и skip reasons совпадают. A2 COMPLETED, exit 0; A3 CONSISTENT, authoritative_final=true, issues/missing/unsupported отсутствуют. Пропуски desktop/Tk обоснованы headless окружением и не считаются PASS; сырые A2 criterion и A3 normalized status **UNKNOWN** сохраняются. Инженерная оценка F0 выполнена отдельно по фактическим JUnit и согласованной области.
 
-**Дополнение F0-R от 04.12.2026:** организационная причина подтверждена ограниченным RED/GREEN preflight (§11). На каждом точном snapshot все 20 выбранных tests PASS, A3 CONSISTENT/authoritative, guards сохранены. Исправлены только новые локальные планы: scratch вынесен из Evidence. Два новых полных запуска PREPARED/NOT_RUN; AC-10 остаётся FAIL по прежним полным runs, AC-11 PASS только в ранее сопоставленной области. Готовность F0 не объявляется.
+Первоначальные отрицательные runs, RED/GREEN preflight и прежние NOT_RUN handoffs сохранены в истории (§7, §10–11) и во внешних Evidence без перезаписи. Окончательные наблюдения и hashes — §12. AC-10 и AC-11 — PASS в заявленной headless области; итоговая матрица AC-01…15 — §8. **F0_READY_FOR_OWNER_REVIEW** не означает принятие владельцем, release decision, научное подтверждение гипотез или разрешение F1. Результаты полной регрессии относятся только к 4d58e97 и d02f765; последующий документационный commit проходит свои короткие проверки.
 
 ## 2. Исходное состояние и preflight
 
@@ -51,7 +51,7 @@
 | `1364e62634669ef553df0b2f2d7a1159d404383f` | Проверенный RC1/H5.8, tag v0.2.0-rc.1, +0 commits | Исторические 2315 repository tests, 62 original probes, 235 reviewer checks по карточке RC1; bounded Memory/Knowledge/Context/recovery | Доверенные writers/adapters, O58-01/02, не power-loss/ARM/LLM proof. Нет поздних termination/source-binding/spatial hardening и A2–A7 tooling. **Не выбран:** потеря полезных исправлений и необходимость переносов |
 | `c4f05607dda18625521c67d9709b23f6c9182f59` | Подготовка и фактическое исполнение E; +383 commits, 292 files, +51613/−233 lines | Поздние canonical termination, source validation, пространственные admission fixes, version-aware replay/evaluation, A2/A3 | Содержит opt-in r945/C-min/Console, научный E FAIL; D 3784/0/38 — историческое подтверждение на другом точном SHA, не новый PASS c4f. **Не выбран:** нет итоговой E3/freeze навигации |
 | `2772ad5294135dfc65b7f1f465fb83c058881e46` | Финальный E3 freeze; +384 commits, 295 files, +52159/−233 lines | Тот же executable tree, добавлены E3, 28 paired и 56 semantic records, окончательный FAIL | Все runtime-ограничения c4f сохраняются. **Не выбран:** 4d58e97 добавляет необходимую F-навигацию без runtime-различий |
-| `4d58e971b607518ff10ec98a962f9d45309a578f` | F preparation и архитектурная сверка; +385 commits, 299 files, +52468/−233 lines | Те же `anima/labs/scripts/tests/config` trees, добавлены F materials/gaps/reproduction; текущие короткие проверки выполнены на этом SHA | Экспериментальный код присутствует, его adoption отклонён; полная регрессия этого SHA выполнена с FAIL (см. §7). **Выбран условно:** для подготовки; готовность блокирует непригодное размещение pytest scratch в плане проверки |
+| `4d58e971b607518ff10ec98a962f9d45309a578f` | F preparation и архитектурная сверка; +385 commits, 299 files, +52468/−233 lines | Те же `anima/labs/scripts/tests/config` trees, добавлены F materials/gaps/reproduction; текущие короткие проверки выполнены на этом SHA | Экспериментальный код присутствует, его adoption отклонён; первые runs были отрицательны из-за размещения scratch (§7); исправленный полный run — 3784 PASS/0 FAIL/0 ERROR/38 desktop skips (§12). **Выбран:** технически пригоден в заявленной headless области; приёмка владельцем ожидается |
 
 ### Фактические инженерные отличия от RC1
 
@@ -70,7 +70,7 @@
 | F0.3 | Текущие canonical statuses обновлены; старые draft/preparation страницы явно исторические. RC1 документы восстановлены из существующего Git snapshot с нормализацией только конечных пробелов строк |
 | F0.4 | Четыре кандидата фактически сравнены; выбран 4d58e97, ограничения и условность готовности раскрыты |
 | F0.5 | Ветка work/anima-f0-foundation создана непосредственно от 4d58e97; изменения docs сохраняются новыми commits, исторические refs не переписаны |
-| F0.6 | Короткие проверки основы и d02f765 PASS; оба полных запуска выполнены с одинаковыми 138 FAIL/19 ERROR, A3 ERROR. Первичные результаты зарегистрированы без повторных запусков; техническая готовность заблокирована |
+| F0.6 | Короткие проверки и исправленные полные runs на 4d58e97/d02f765 зарегистрированы: по 3784 PASS/0 FAIL/0 ERROR/38 обоснованных skips; A3 CONSISTENT/authoritative. Все прежние отрицательные результаты сохранены |
 
 ## 6. Изменённые файлы и назначение
 
@@ -103,7 +103,7 @@ Linux x86_64, Python 3.14.4, pytest 9.1.1, SQLite 3.46.1 и platform запис�
 | `bash scripts/check.sh` | PASS; 245 pages, 1789 local links, 503 Python, 3 JSON, 21 Bash | baseline/static.stdout |
 | `.venv/bin/python -B -m pytest -q -p no:cacheprovider tests/test_documentation.py tests/test_release_v01.py tests/test_release_v01_acceptance.py tests/test_runtime.py` | **36 PASS / 0 FAIL / 0 SKIP**, 10.60 s pytest | baseline/targeted.xml, stdout, stderr; actual argv с --basetemp/--junitxml в results.json |
 | `.venv/bin/python -B -m scripts.run_release_v01_gate --events 128 --report NEW_PATH` | FUNCTIONAL_GATE_PASS; 0 model calls, stop/reopen identity, Source links, 1 sandbox effect | baseline/functional.json; NEW_PATH = F0 Evidence/baseline/functional.json |
-| Полная доступная регрессия | **Выполнена: 3633 PASS / 138 FAIL / 19 ERROR / 32 SKIP** | Первичные результаты и ограничения — ниже |
+| Полная доступная регрессия | Исправленный повтор: **3784 PASS / 0 FAIL / 0 ERROR / 38 SKIP** | Окончательные данные §12; первый отрицательный run сохранён ниже |
 
 После исходных проверок tracked/untracked tree CLEAN. Окружение: Linux-7.0.0-44-generic-x86_64-with-glibc2.43; память/задержки scoped, p95=10.443 ms, RSS=33692 KiB — не новое принятие R-08 и не доказательство cognition.
 
@@ -124,7 +124,7 @@ Linux x86_64, Python 3.14.4, pytest 9.1.1, SQLite 3.46.1 и platform запис�
 
 Короткие проверки **`d02f765d60830aecb796f13fd930436ce45c2007`**, tree `76b0852ca7077019ae64a20ddf7038b1c8422b1b`, записаны в первоначальном F0 Evidence `final-checks/`: 36 passed / 0 failed/errors/skipped, 12.38 s pytest; static/generated/diff checks и 128-event functional gate PASS, model_calls=0. Исходный `delivery.json` описывает передачу этой точки с полной регрессией NOT_RUN на момент передачи; он не переписывается после последующего исполнения.
 
-### Полные регрессии — регистрация первичных результатов 04.12.2026
+### Первые полные регрессии — историческая отрицательная регистрация 4869679
 
 | Поле | Baseline | Final, проверенная точка F0 |
 | --- | --- | --- |
@@ -185,7 +185,7 @@ A3 отдельно обходит весь каталог run в `dev_report.in
 | `steps/full-regression.stderr` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | `terminal.json` | `af8126b12917551d04b61aa9a03017b154f2319235d1a24909620000651ab61f` | `f4cbe16527a898abaec1551fea12f6887440fb4647241f265cee5e1365eb43e5` |
 
-Зелёная полная регрессия не получена. 3633 PASS подтверждают только соответствующие test cases на своих SHA; 138 FAIL, 19 ERROR и 32 SKIP не становятся PASS. Отсутствие поимённых отличий обосновывает AC-11 в наблюдаемой области, но не подтверждает поведение тел tests, не прошедших setup/guards, и не доказывает общую готовность основы, научные H, Pi/desktop coverage или корректность произвольных рабочих данных.
+На этапе 4869679 зелёная полная регрессия ещё не была получена; окончательная регистрация после исправления — §12. Исторические 3633 PASS подтверждают только соответствующие test cases на своих SHA; 138 FAIL, 19 ERROR и 32 SKIP не становятся PASS. Отсутствие поимённых отличий обосновывает AC-11 в наблюдаемой области, но не подтверждает поведение тел tests, не прошедших setup/guards, и не доказывает общую готовность основы, научные H, Pi/desktop coverage или корректность произвольных рабочих данных.
 
 ### Короткие проверки регистрации результатов на 4869679
 
@@ -204,38 +204,38 @@ A3 отдельно обходит весь каталог run в `dev_report.in
 | AC-05 | PASS | GAP-20/23/25 прочитаны по оригиналу, статусы обоснованы в реестре; scientific gaps не объявлены закрытыми |
 | AC-06 | PASS | Числа R945c/E, unexposed C-min, неизвестные причины, опыт/desktop и отложенные направления сохранены |
 | AC-07 | PASS | Реальный Git ancestry, diff, subtree identities, defaults и прежние результаты; ADR-011 и матрица выбора |
-| AC-08 | PASS | Base 4d58e97, проверенная точка F0 d02f765 и новый документационный commit различены; последний определяется Git и новым registration-delivery.json; ветка сохраняется |
-| AC-09 | PASS | Исходное дерево CLEAN, прежние refs сохранены, originals/исторические Evidence не заменены |
-| AC-10 | FAIL | Полные запуски выполнены и привязаны к SHA, но в каждом 138 FAIL/19 ERROR, exit 1; критерий нулевых failures/errors не выполнен, A3 не сформирован. Сам факт регистрации не превращает отрицательную верификацию в PASS |
-| AC-11 | PASS | 3822 одинаковых testcase IDs и outcomes, одинаковые FAIL/ERROR/skip reasons; implementation subtrees равны. Новых подтверждённых регрессий между проверенными snapshots нет; заблокированные тела tests и общая готовность этим не доказаны |
+| AC-08 | PASS | Base 4d58e97 и проверенная final d02f765 привязаны к exact tree/CLEAN; последний документационный SHA определяется Git и новой final-delivery.json, полные results на него не переносятся |
+| AC-09 | PASS | Исходное дерево CLEAN; прежние исследовательские/релизные ветки, теги и originals сохранены, old primary hashes и preflight A3 повторно сверены; новые Evidence отдельно |
+| AC-10 | PASS | Оба исправленных exact-SHA runs: по 3784 PASS/0 FAIL/0 ERROR/38 классифицированных desktop/Tk SKIP; A3 CONSISTENT/authoritative, integrity MATCHED. PASS инженерной headless верификации не меняет raw UNKNOWN и не принимает GUI |
+| AC-11 | PASS | У новых runs 3822 одинаковых IDs, статусов и skip reasons, 0 FAIL/ERROR; различий 0. Implementation subtrees равны; desktop и scientific hypotheses вне подтверждения |
 | AC-12 | PASS | Runtime/config byte-unchanged; policy_profile=baseline, cmin=False, suite variant=baseline, no-LLM release assembly |
-| AC-13 | PASS | Текущие статусы сверены с originals, источники/версии/гипотезы разграничены; 252-page static и документационные tests PASS на кандидате; финальные короткие проверки — отдельный receipt |
+| AC-13 | PASS | Канонические текущие статусы обновлены, исторические границы обозначены; обязательные static/docs checks новой регистрации имеют отдельный SHA/receipt, неподтверждённые способности не заявлены |
 | AC-14 | PASS | Нет runtime/tests/config изменений, последующие этапы не начаты |
-| AC-15 | PASS | Отчёт содержит матрицу, источники, выбор основы, SHA binding, результаты, ограничения, исторический handoff, первичные отрицательные результаты и рекомендацию F0_BLOCKED |
+| AC-15 | PASS | Отчёт содержит итоговую матрицу, exact SHA/tree bindings, новую пару полных результатов, все skip categories, A2/A3, old-to-new переходы, ограничения и F0_READY_FOR_OWNER_REVIEW |
 
 ## 9. Статусы GAP и оставшиеся ограничения
 
 GAP-20 **OPEN**: сохранена заморозка, причинный эффект дополнительного чтения не измерен. GAP-23 **RECONCILED_DOCUMENTATION**: ADR-инварианты сверены и не отменены; новые политики/лицензии не назначены. GAP-25 **UPDATED_CANONICAL**: текущие operational/research статусы исправлены, старые документы читаются как исторические. Детальные основания и hash исходного D report — [реестр](../RESEARCH/f0-foundation-sources-2026-12-04.md). Ни один из этих статусов не выдаётся за устранение runtime-дефектов.
 
-Существенный блокер — отсутствие успешной полной верификации: оба состоявшихся запуска отрицательны из-за размещения scratch внутри Evidence, A3 отсутствует. Исправление только документации не закрывает AC-10. Наследуются O58-01/02, static resource/lifecycle/sandbox limitations, научные F01/F02 и Stage F findings, C5 A3 inconsistency и неполнота старых originals. Не назначаются новый release, архитектура или технические критерии будущих F1/M/A/C. На продуктовые fixes обнаруженного блокера потребовалось бы отдельное решение; таких fixes в F0 не внесено.
+На этапе 4869679 успешная полная верификация блокировалась размещением scratch внутри Evidence. Этот организационный блокер устранён и проверен новыми полными runs (§12); первоначальные FAIL/ERROR и A3 errors сохранены. Незакрытых обязательных критериев F0 в заявленной headless области после регистрации новых данных нет. Наследуются O58-01/02, static resource/lifecycle/sandbox limitations, научные F01/F02 и Stage F findings, C5 A3 inconsistency и неполнота старых originals. Не назначаются новый release, архитектура или технические критерии будущих F1/M/A/C. На продуктовые fixes обнаруженного блокера потребовалось бы отдельное решение; таких fixes в F0 не внесено.
 
 ## 10. Идентичность, границы и рекомендация
 
-Оригинальная ветка `codex/v02-e26-r95-f-audit-preparation` и все её historical refs сохранены на прежних SHA; остальные существующие worktrees не изменены. `source.bundle` проверен `git bundle verify`, exit 0. Ничего не удалено.
+Оригинальная ветка `codex/v02-e26-r95-f-audit-preparation` и исторические ветки/теги сохранены на прежних SHA; остальные существующие worktrees не изменены. `source.bundle` проверен `git bundle verify`, exit 0. Ничего не удалено.
 
-Ветка `work/anima-f0-foundation` начинается непосредственно на `4d58e971b607518ff10ec98a962f9d45309a578f`; исходные tests относятся к нему. Документационные изменения сохраняются новыми commits. Проверенная реализация F0 — `d02f765d60830aecb796f13fd930436ce45c2007` (tree `76b0852ca7077019ae64a20ddf7038b1c8422b1b`), baseline — `4d58e971b607518ff10ec98a962f9d45309a578f`. Исходный delivery receipt F0 Evidence сохраняет передачу d02f765; отдельный `registration-delivery.json` фиксирует последующий документационный SHA. Последний также определяется `git log -1 --format=%H -- docs/TESTING/ANIMA-F0-Completion-Report-RU.md`. Точные primary argv/paths сохранены в §7. Не используется самоссылочный фиктивный SHA.
+Ветка `work/anima-f0-foundation` начинается непосредственно на `4d58e971b607518ff10ec98a962f9d45309a578f`; исходные tests относятся к нему. Документационные изменения сохраняются новыми commits. Проверенная реализация F0 — `d02f765d60830aecb796f13fd930436ce45c2007` (tree `76b0852ca7077019ae64a20ddf7038b1c8422b1b`), baseline — `4d58e971b607518ff10ec98a962f9d45309a578f`. Исходный delivery receipt F0 Evidence сохраняет передачу d02f765; отдельный `registration-delivery.json` фиксирует последующий документационный SHA. Последний также определяется `git log -1 --format=%H -- docs/TESTING/ANIMA-F0-Completion-Report-RU.md`; окончательная регистрация имеет отдельную `final-delivery.json` в каталоге §12. Точные primary argv/paths сохранены в §7. Не используется самоссылочный фиктивный SHA.
 
 Не было force-push, reset/clean, удаления веток/worktrees, merge в stable, публикации релиза, переписывания freeze, изменения Core/contracts/capabilities, включения отклонённых профилей, запуска новых когнитивных/LLM-экспериментов или независимого аудита. Работа F0 останавливается на подготовленной основе и handoff. F1 и остальные этапы требуют отдельного задания.
 
-**Рекомендация и технический статус:** **F0_BLOCKED**. Существенный блокер в профиле верификации препятствует приёмке основы: успешная полная регрессия и A3 не получены. Выбранный SHA не признан непригодным продуктовым snapshot на основании этой ошибочной композиции запуска; замена архитектуры не обоснована. Поэтому статус BLOCKED отражает невозможность подтвердить готовность, AC-10 при этом честно FAIL, а не NOT_RUN или PASS. Итог не READY, успешная регистрация документации сама по себе его не меняет.
+**Историческая рекомендация на этапе 4869679:** **F0_BLOCKED** (окончательная оценка — §12). Существенный блокер в профиле верификации препятствует приёмке основы: успешная полная регрессия и A3 не получены. Выбранный SHA не признан непригодным продуктовым snapshot на основании этой ошибочной композиции запуска; замена архитектуры не обоснована. Поэтому статус BLOCKED отражает невозможность подтвердить готовность, AC-10 при этом честно FAIL, а не NOT_RUN или PASS. Итог не READY, успешная регистрация документации сама по себе его не меняет.
 
 На момент регистрации 4869679 обоснованное минимальное направление следующего отдельного задания — размещать disposable pytest scratch вне Evidence и source inventory A3, оставить первичные logs/JUnit в новых уникальных run directories; проверить совместимость путей и отрицательные guards до самостоятельных повторных запусков двух точных snapshots. На момент 4869679 ни планы, ни runtime/tests/config не исправлялись; повторная полная регрессия не запускалась. Последующее разрешённое изменение организации испытаний описано отдельно в §11. Перезапись или очистка старых runs не допускается. Исправления продуктовых дефектов не выполняются без отдельного задания.
 
 **Работа остановлена после регистрации результатов.** F1 и остальные последующие этапы не начаты; окончательная приёмка остаётся за владельцем.
 
-## 11. F0-R — проверка организационного исправления и новый handoff
+## 11. История F0-R — preflight и handoff на 109fc69
 
-**04.12.2026.** F0-R1–R3 выполнены, F0-R4 подготовлен, оба новых полных запуска **NOT_RUN**. F0-R5 ещё не выполнен в полном объёме. До регистрации новых полных результатов технический статус сохраняется **F0_BLOCKED**; F1 и другие этапы не начаты.
+**Состояние при передаче 109fc69, 04.12.2026:** F0-R1–R3 выполнены, F0-R4 подготовлен, оба новых полных запуска NOT_RUN на тот момент. Тогда F0-R5 ожидал результатов, статус был F0_BLOCKED. Результаты исполнения зарегистрированы позже в §12; F1 не начат.
 
 ### F0-R1 — первопричина по оригинальным данным
 
@@ -279,7 +279,7 @@ RED — сохранённый отрицательный результат, н
 
 По 23 symlinks остаются во внешнем scratch GREEN; в permanent run их нет. Symlinks не удаляли ради A3. Штатный `generate(check=True)` подтвердил ранее созданные outputs; A3 CONSISTENT, issues=[], authoritative_final=true, required 20 tests PASS, collection_errors=0. Оба checkout CLEAN с точными SHA/tree. Два прогона не считаются 40 уникальными tests. Допуск к полной регрессии **PASS в targeted scope**.
 
-### F0-R4 — два новых полных плана, PREPARED / NOT_RUN
+### F0-R4 — подготовка двух планов, PREPARED / NOT_RUN на 109fc69
 
 Штатные prepare/state/provenance выполнены. Subtree IDs `anima/labs/scripts/tests/config` baseline, final и документационного HEAD совпадают (`implementation-proof-at-preparation.json`); после документационного commit это фиксируется повторно в `repair-delivery.json`.
 
@@ -292,16 +292,87 @@ RED — сохранённый отрицательный результат, н
 
 Критерии: FAIL=0, ERROR=0, collection_errors=0; сопоставить полные identities с прежними 3822; каждый SKIP классифицировать, desktop/Tk не считать PASS. A2 COMPLETED не является verdict. A3 должен иметь CONSISTENT, authoritative_final=true, необходимые outputs и отсутствие integrity/missing/unsupported issues. Штатные UNKNOWN/PARTIAL при skips сохраняются; scope оценивается по фактическому JUnit и skip reasons, а не искусственно назначенному PASS. После обоих запусков требуется сравнение результатов и пересмотр AC-10/11.
 
-**Одна команда самостоятельного запуска владельцем:**
+**Историческая команда передачи 109fc69 (оба run_id уже исполнены; повторно её не запускать):**
 
 ```bash
 bash /home/vanko/ANIMA-Evidence/development-sources/F0/repair-preflight-20261204T105824Z/run-full-regression.sh
 ```
 
-Launcher последовательно вызывает только штатный scripts.dev_runner run. Не менять два detached checkout до завершения. Run IDs новые; scratch targets ещё не существуют. Полные планы **не запущены**, execution.json/terminal results отсутствуют. Preflight не подменяет полную регрессию.
+На момент передачи 109fc69 launcher последовательно вызывал только штатный scripts.dev_runner run; предусловие — не менять detached checkout до завершения. Тогда run IDs были новыми, scratch targets ещё не существовали, полные планы не были запущены, execution.json/terminal results отсутствовали. Эта запись описывает подготовку; состоявшиеся полные результаты — §12.
 
 ### Граница завершения подготовки
 
 Новая запись F0-R хранит первоначальную группировку и контрольные суммы, RED/GREEN и штатные A2/A3, два новых full plans и `full-regression-handoff.json`. Старые результаты остаются отдельно и не перезаписываются. Документационные/статические проверки подготовки и её SHA — в `repair-delivery.json`, с повторной проверкой сохранности первичных Evidence; результаты frozen snapshots не приписываются документационному commit.
 
-**Остановка:** preflight PASS, handoff проверен, оба полных повтора NOT_RUN. AC-10 сохраняет FAIL исходных полных runs; AC-11 PASS относится только к ранее сравненному scope. F0-R5 и готовность F0 ждут новых результатов. Приёмка остаётся за владельцем; следующие этапы не начаты.
+**Историческая граница подготовки 109fc69:** preflight PASS, handoff проверен, оба полных повтора тогда NOT_RUN; AC-10 сохранял FAIL исходных runs. Последующая окончательная регистрация и пересмотр критериев — §12. Приёмка остаётся за владельцем; следующие этапы не начаты.
+
+## 12. Окончательная регистрация исправленных полных регрессий
+
+**04.12.2026. Технический статус: F0_READY_FOR_OWNER_REVIEW.** Это техническая готовность в согласованной локальной headless области; окончательная приёмка владельцем не выполнена. Полные испытания не повторялись в задаче регистрации, A3 не перегенерировался: применён штатный read-only `generate(check=True)` к существующим outputs.
+
+### Точные snapshots и фактические результаты
+
+| Поле | Baseline | Final |
+| --- | --- | --- |
+| Run ID | f0-r-full-baseline-20261204T105824Z | f0-r-full-final-20261204T105824Z |
+| SHA | 4d58e971b607518ff10ec98a962f9d45309a578f | d02f765d60830aecb796f13fd930436ce45c2007 |
+| Tree | b0e631df09971241d61c7e265b839df542fe3089 | 76b0852ca7077019ae64a20ddf7038b1c8422b1b |
+| PASS | 3784 | 3784 |
+| FAIL | 0 | 0 |
+| ERROR / collection errors | 0 / 0 | 0 / 0 |
+| SKIP | 38 | 38 |
+| Всего уникальных IDs | 3822 | 3822 |
+| pytest wall time по stdout | 436.02 s | 434.88 s |
+| JUnit suite time | 435.842 s | 434.644 s |
+| A2 step duration | 436.749 s | 435.551 s |
+| A2 run duration | 436.793 s | 435.613 s |
+| A2 state / criterion / exit | COMPLETED / UNKNOWN / 0 | COMPLETED / UNKNOWN / 0 |
+| A3 validation | CONSISTENT, authoritative_final=true | CONSISTENT, authoritative_final=true |
+| A3 normalization / test criterion | NORMALIZED / UNKNOWN, trusted=true | NORMALIZED / UNKNOWN, trusted=true |
+| A3 issues / missing / unsupported | [] / [] / [] | [] / [] / [] |
+| Required tests | 20/20 PASS | 20/20 PASS |
+| Checkout до/после | точный SHA/tree, CLEAN | точный SHA/tree, CLEAN |
+
+Окружение обоих runs: Linux x86_64, Python 3.14.4, pytest 9.1.1; одинаковая allowlist среды без DISPLAY, полный неизменённый pytest suite, без исключения проблемных tests. Длительности — наблюдения отдельных запусков, не доказательство performance-эффекта или нового SLO. 3784 PASS двух runs не суммируются как уникальные tests.
+
+### Состав, поимённые исходы и все пропуски
+
+3822 `(classname, name)` уникальны на каждом snapshot; добавленных/удалённых identities нет. Изменений поимённых PASS/FAIL/ERROR/SKIP между новыми baseline/final — **0**, различий skip reasons — **0**. Полный case-level перечень, durations и классификация каждого из 38 skips сохранены в новом `analysis.json` окончательной регистрации. Все пропуски относятся к desktop/Tk тестам Development Console, без доступного DISPLAY:
+
+| Модуль tests | Число | Дословная причина | Область, оставшаяся непроверенной |
+| --- | ---: | --- | --- |
+| `test_dev_console_audit_refinement` | 2 | `desktop unavailable` | GUI wizard/native reopening |
+| `test_dev_console_execution` | 1 | `Tk display unavailable` | Tk execution view |
+| `test_dev_console_interactions` | 1 | `desktop unavailable` | Native text/table interactions |
+| `test_dev_console_native` | 4 | `desktop unavailable` | Native dialogs/gestures |
+| `test_dev_console_packaging` | 2 | `desktop unavailable` | GUI package/layout |
+| `test_dev_console_popup_gesture` | 2 | `desktop unavailable` | Popup gestures |
+| `test_dev_console_reporting` | 1 | `desktop unavailable` | GUI reporting |
+| `test_dev_console_visual` | 19 | `desktop unavailable` | Themes/layout/popups/focus |
+| `test_dev_console_workflows` | 6 | `Desktop unavailable` | GUI workflow/selection |
+
+Итого: 31 `desktop unavailable`, 6 `Desktop unavailable`, 1 `Tk display unavailable` — все 38 объяснены поддерживаемым headless профилем и сверены с соответствующими skip guards. Их имена и причины совпадают у обоих новых runs. Эти проверки **не прошли**, их тела не исполнены; принятие GUI/desktop, особенно замороженной Console A7.4, не производится.
+
+От исходных отрицательных runs к исправленным на каждом snapshot: 3633 PASS→PASS, 138 FAIL→PASS, 13 ERROR→PASS, 6 ERROR→SKIP, 32 SKIP→SKIP. Все прежние 3822 IDs сохранены. Шесть ERROR→SKIP — GUI workflow cases: после исправления fixtures они достигли законного headless skip; это не шесть новых PASS. Прежние FAIL/ERROR не удалены и не переписаны задним числом.
+
+### A2/A3, целостность и устранение инфраструктурного конфликта
+
+Проверены plan SHA-256/plan.sha256/terminal binding, start и step before/after snapshot/CLEAN, declared input hashes, JUnit/stdout/stderr bytes и SHA, terminal/outcome equality. Штатный `generate(check=True)` для обоих A3 подтвердил существующие receipt/report/COMPLETE bytes, source manifest fingerprints и exact execution snapshots. Все 17 primary source descriptors и 3 derived output files каждого run сверены (40 files суммарно); issues/missing/unsupported отсутствуют. Reporting-errors нет; symlink в permanent run нет. Scratch находится физически вне Evidence, не включён и не связан symlink в A3 inventory; прежний конфликт отсутствует.
+
+Сырые A2 criterion UNKNOWN и A3 normalized status UNKNOWN при 38 skips — корректная семантика существующих средств, не сбой и не новое положительное доказательство desktop. A3 normalization.status=NORMALIZED означает успешную обработку, не универсальный test PASS. Сохранены unknown scopes ресурсов/моделей/adoption/audit и общих requirements. Инженерный PASS AC-10 относится к согласованной **полной доступной headless регрессии**: нулевые FAIL/ERROR, весь состав учтён, каждый skip обоснован, необходимые A2/A3 результаты целостны. Это отдельная интерпретация, не изменение первичного verdict и не ослабление условий ради PASS.
+
+| Отпечаток | Baseline | Final |
+| --- | --- | --- |
+| Plan SHA-256 | `679c43bf29fb24259ce105258b6f5397b67a890906747c4f593f7a31e80af7d7` | `d5c5600299ccb1db721ad27bead551cd8b689bf57d58ff3f3dcccfd647aeefd4` |
+| JUnit SHA-256 | `630cdaa0979b4636c4299a11f8e7ece14fa5dd5e28ee6ad579b147b655599713` | `f1c213da102ea8a76596f014dde34d252943b77bf5304a30b03567adfce2deef` |
+| A3 source fingerprint | `fcf0e97661792e9027cfeba5ff42c8bdb4be92a80fe4bfe23c66c498b3b20985` | `053df4e68f220e169556672b7fe575498adeee7e98452e1c232c93e02cd7f596` |
+
+Полная окончательная диагностическая запись: `/home/vanko/ANIMA-Evidence/development-sources/F0/final-registration-20261204T115427Z/`. `analysis.json` содержит все case outcomes/skip IDs и A2/A3 bindings, `primary-manifest-before.json` — 40 hashes новых primary/derived files. Отдельно сверены 38 выбранных primary files исходных failed runs и прежние GREEN A3 receipts; прошлые Evidence сохранены. Полный повтор исторических больших inventories не проводился, внешняя authenticity не устанавливалась.
+
+### Критерии, ограничения и остановка
+
+AC-10 пересмотрен **FAIL→PASS** по новым результатам в указанной headless области. AC-11 подтверждён **PASS** по новым полным данным; итоговые AC-01…AC-15 — PASS с основаниями §8. Организационный блокер закрыт. Сохранены все научные отрицательные результаты и открытые CON/GAP/F ограничения; GUI, Pi/ARM, power-loss, длительная эксплуатация, перенос приобретённого опыта и новые когнитивные способности этим не подтверждены. Новая версия/релиз не назначены.
+
+Baseline и проверенный final имеют неизменные полные SHA выше. `anima/labs/scripts/tests/config` у них и последующего документационного HEAD совпадают; новый documentation commit не получает полную регрессию d02f765. Он проходит только обязательную статику и релевантные короткие documentation tests, с точным SHA/результатами в новой `final-delivery.json`. Конкретный SHA этого отчёта также определяется `git log -1 --format=%H -- docs/TESTING/ANIMA-F0-Completion-Report-RU.md`. Первичные Evidence, old delivery и repair-delivery не переписываются.
+
+**Рекомендация: F0_READY_FOR_OWNER_REVIEW.** Основа пригодна для рассмотрения владельцем в заявленных границах. Окончательная приёмка остаётся за владельцем; F1 и все следующие этапы не начаты. После регистрации работа остановлена.
