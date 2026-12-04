@@ -50,3 +50,11 @@ open_release → проверка профиля и блокировка
 Не подтверждённый append при аварии нельзя считать долговечным. Подтверждённый raw Event и состояние обработки подлежат восстановлению по поддержанному сценарию; случайные локальные изменения файлов требуют проверки целостности и не дают обещаний exactly-once во внешнем мире.
 
 **Код:** [runtime.py](../../anima/runtime.py), [assembly.py](../../anima/core/assembly.py), [state.py](../../anima/core/state.py), [identity.py](../../anima/core/identity.py). **Проверки:** [test_runtime.py](../../tests/test_runtime.py), [test_release_v01.py](../../tests/test_release_v01.py), [TV-0001](../TESTING/Results/TV-0001.md), [TV-0051](../TESTING/Results/TV-0051.md). **История:** [D0, Stage 0 и D1](../history/stages.md#stage-0).
+
+## Оперативная диагностическая история F1.3a
+
+[Candidate F1.3a](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) ограничивает DiagnosticTrace/DiagnosticMetrics двумя окнами512 records. entries/timings/lines возвращают прежние формы данных в порядке от старых к новым; record/measure signatures не меняются. retention() сообщает limit, epoch, total_registered, retained, evicted, first_sequence/last_sequence и scope=since_clear/sample_scope=retained_window. Пустые bounds — null. Clear сбрасывает samples/counters и увеличивает epoch, без изменения process resource stats или долговременных stores.
+
+Metrics по-прежнему регистрирует только успешно завершённые operations. Перцентили по timings могут описывать лишь доступное окно; lifetime quantiles не вычисляются. Snapshot добавляет retention; Runtime сохраняет diagnostics.trace list и добавляет trace_retention, а существующие Stage5/6 exports включают trace_retention. Неизвестный override/wrapper entries/timings получает metadata=null, без изменения его вызова/представления. Полная persistent Stage6 history остаётся в прежнем UnifiedTraceStore, clear/eviction RAM её не удаляют.
+
+Count cap не ограничивает длину message/name или абсолютный RSS; payload не обрезается, byte budget остаётся открытым контрактным вопросом. Thread-safe/atomic snapshot не заявлен. Snapshot copies, удерживаемые потребителем, находятся вне cap. Тесты и точные SHA/limits — в отчёте; full regression candidate пока NOT_RUN, это не новый owner-accepted Runtime contract всего F1.

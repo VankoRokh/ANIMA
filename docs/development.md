@@ -1,4 +1,4 @@
-**Текущее направление, 04.12.2026:** F0/F1.1 приняты владельцем. [F1.2](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) — **F1.2_ACCEPTED_SCOPED** на debf47e с известным AC-03 FAIL; исторический технический PARTIAL_PERFORMANCE_GATE_FAILED сохранён. Полная регрессия 3808 PASS / 0 FAIL/ERROR / 38 SKIP, GAP-13 OPEN / частично адресован. Пороги/Evidence неизменны, повторов ради PASS и дальнейшей оптимизации Raw в F1.2 нет. F1.3a требует отдельного задания; R9.5/Console заморожены.
+**Текущее направление,05.12.2026:** [F1.3a retention](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md), ветка codex/anima-f1-3a-diagnostic-retention:6d5b433,230+154 targeted PASS/R-08 PASS,30diagnostic/6B cases зарегистрированы. Full regression PREPARED/NOT_RUN; одна native A2 команда в отчёте, общий технический статус PARTIAL. Native A2/A3/guards не менялись, scratch вне Evidence. F1.2_ACCEPTED_SCOPED/AC-03 FAIL сохранён; F1.3b не начат, R9.5/Console заморожены.
 
 # Регламент разработки и инфраструктуры ANIMA
 

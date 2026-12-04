@@ -1,4 +1,4 @@
-**Текущее состояние на 04.12.2026:** [roadmap F/M/A/C](roadmap.md); F0 и [F1.1 приняты владельцем](RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md#12-приёмка-владельцем-и-допуск-f12). [F1.2](TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) принят владельцем как **F1.2_ACCEPTED_SCOPED** на debf47e с известным AC-03 FAIL. Технический PARTIAL_PERFORMANCE_GATE_FAILED, остальные AC PASS и 3808 PASS / 0 FAIL/ERROR / 38 SKIP сохранены. GAP-13 OPEN / частично адресован; Raw в F1.2 больше не оптимизируется. F1.3a требует отдельного задания, Console заморожена.
+**Текущее состояние на05.12.2026:** [F1.3a](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) — ограниченные diagnostic windows512 с counters/coverage/clear epoch, implementation6d5b433. Целевые230+154 PASS/R-08 PASS,30diagnostic/6B cases завершены; full regression3869IDs PREPARED/NOT_RUN, статус PARTIAL. F1.2 принят scoped с прежним AC-03 FAIL/GAP-13 OPEN; [roadmap](roadmap.md). F1.3b не начат, Console заморожена.
 
 # Документация ANIMA
 

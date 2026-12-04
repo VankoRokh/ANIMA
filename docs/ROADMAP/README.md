@@ -1,4 +1,4 @@
-**F1.2 принят владельцем: F1.2_ACCEPTED_SCOPED на debf47e с известным AC-03 FAIL.** [Каноническое состояние](../roadmap.md) · [Решение владельца/отчёт](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026) · [Принятый F1.1 baseline](../RESEARCH/ANIMA-F1.1-Baseline-Report-RU.md) · [Исходный план](ANIMA-Roadmap-and-Working-Plan-2026-12-04-RU.md). Исторический технический PARTIAL_PERFORMANCE_GATE_FAILED сохранён, GAP-13 OPEN / частично адресован; дальнейшая оптимизация Raw в F1.2 остановлена. F1.3a требует отдельного задания, нижние v0.1 якоря исторические.
+**Текущая задача F1.3a — diagnostic retention, full regression NOT_RUN.** [Каноническое состояние](../roadmap.md) · [Отчёт/AC/команда](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) · [Принятый F1.2](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026). Candidate6d5b433, bounded512/coverage/clear epoch; targeted/R-08/короткая матрица пройдены. GAP-11 OPEN / частично адресован, F1.2 AC-03 FAIL сохранён. F1.3b не начат; нижние v0.1 якоря исторические.
 
 # Дорожная карта ANIMA — совместимый адрес
 
