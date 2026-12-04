@@ -1,4 +1,4 @@
-**Состояние на05.12.2026:** [F1.3a retention](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) частично адресует GAP-11: bounded512 RAM histories, сохранённые counters/coverage/clear.230+154 targeted PASS/R-08 PASS,30diagnostic/6B cases зарегистрированы; полная регрессия NOT_RUN. Count cap не гарантирует byte/RSS cap, GAP-11 OPEN. F1.2_ACCEPTED_SCOPED/AC-03 FAIL/GAP-13 OPEN и отрицательные исторические результаты сохранены. F1.3b не начат, R9.5/Console заморожены.
+**Состояние на05.12.2026:** [F1.3a retention](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) готов к owner review: полная регрессия6d5b433 —3831PASS/0FAIL/0ERROR/38SKIP; все AC PASS в заявленной области. Ранее завершённые30diagnostic/6B cases и gates подтверждены без повторов. GAP-11 OPEN / частично адресован; count cap не byte/RSS cap. F1.2_ACCEPTED_SCOPED/AC-03 FAIL/GAP-13 OPEN и отрицательные исторические результаты сохранены. F1.3b не начат, R9.5/Console заморожены.
 
 # Исследования ANIMA
 

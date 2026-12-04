@@ -1,6 +1,8 @@
 # ANIMA — F1.3a: ограничение оперативной диагностической истории
 
-**Измерения:** 04.12.2026. **Завершение документации и handoff:** 05.12.2026. **Технический статус:** `F1.3a_PARTIAL_AWAITING_FULL_REGRESSION`. Минимальный candidate реализован и прошёл целевые проверки/короткие измерения/R-08. Полная регрессия **PREPARED / NOT_RUN**, технический PASS и owner acceptance F1.3a не объявлены. После handoff работа остановлена; F1.3b и дальнейшие этапы не начаты.
+**Измерения:** 04.12.2026. **Полная регрессия и окончательная регистрация:** 05.12.2026. **Итоговый технический статус:** `F1.3a_READY_FOR_OWNER_REVIEW` в заявленной headless-области. На точном implementation SHA `6d5b433473ea1ec52bf864bb551a27d719c0e412` полная доступная регрессия дала **3831 PASS / 0 FAIL / 0 ERROR / 38 SKIP**. Все AC-01…AC-11 — PASS по указанным основаниям. Пропуски desktop/Tk не являются PASS; count cap не является byte/RSS cap. Окончательная приёмка F1.3a остаётся за владельцем.
+
+Предыдущая передача на `3e028e8c14dbfde6a4805dd8dd6cb4bd819644a0` имела статус F1.3a_PARTIAL_AWAITING_FULL_REGRESSION и PREPARED/NOT_RUN. Это историческое состояние handoff; новый результат получен самостоятельным запуском владельца. Регистрация ниже не повторяет испытания и не меняет реализацию/критерии. F1.3b не начат.
 
 ## 1. Исходная основа, scope и snapshots
 
@@ -183,35 +185,83 @@ Median reportp95 B12.1612→C12.5213ms (+2.96%), CPU0.647180→0.654131s, peak35
 | AC-04 | PASS | Копии list/dict/metadata не изменяют коллекцию; clear/reset/refill/повторный clear проверены |
 | AC-05 | PASS | На одинаковом512 окне graph242809B и snapshot0.0786…0.0873ms при N512…51200; пропорциональный рост поN в этой серии отсутствует. Это не абсолютная RAM гарантия |
 | AC-06 | PASS | Правило зафиксировано до данных, все6 gates PASS; все наблюдаемые relative ratios также≤1.20; короткий B p95+2.96% |
-| AC-07 | PASS | В целевой области: static consumer inventory,230+154 targeted, legacy overrides, Stage5/6 exports и UnifiedTrace прошли. Общий full gate — отдельно AC-09 |
-| AC-08 | PASS | В целевой области: прежние Raw/Memory/Knowledge/agent/provenance/recovery/source/owner negative suites прошли, отдельный R-08 PASS; F1.2 scope/verdict неизменны |
-| AC-09 | NOT_RUN | Полная регрессия3869 collected IDs подготовлена; execution не проводился.0FAIL/ERROR и фактические SKIP пока неизвестны |
-| AC-10 | PASS | Точные SHA/tree/corpus/seed/params/A2/A3/primary manifests; отрицательные и исторические Evidence сохранены. Подготовленные проверки не выданы за PASS |
+| AC-07 | PASS | Static consumer inventory,230+154 targeted и полная регрессия: legacy overrides, Stage5/6 exports, Runtime/UnifiedTrace сохраняют работоспособность в заявленной области |
+| AC-08 | PASS | Все3846 прежних test IDs сохранили исходы; Raw/Memory/Knowledge/agent/provenance/recovery/source/owner cases прошли. Отдельный R-08 PASS; F1.2_ACCEPTED_SCOPED и его отрицательный AC-03 не изменены |
+| AC-09 | PASS | Точный6d5b433:3831PASS/0FAIL/0ERROR/38классифицированных headless SKIP;3846прежних IDs/исходов сохранены,23новых PASS,0удалённых |
+| AC-10 | PASS | Точные SHA/tree/corpus/seed/params/A2/A3/primary manifests перепроверены; все43native runs подтверждены, отрицательные и исторические Evidence/решениеF1.2 сохранены |
 | AC-11 | PASS | Только RAM diagnostics/coverage exports/tests/docs; нет Raw/Sleep/Governor/scheduler или других этапов |
 
-## 9. Полная регрессия: PREPARED/NOT_RUN, handoff
+## 9. Окончательная регистрация полной регрессии
 
-`f13a-full-c-20261204T192220Z` подготовлен на **6d5b433473ea1ec52bf864bb551a27d719c0e412**. Native plan содержит точные snapshot/tree/input hashes, JUnit/-rs и whole pytest без исключений. Actual collection **3869 IDs =3846 прежних+23 новых**, удалённых0; exact IDs/diff — collection.json. Required tests A3 включают все23 новых cases. Это collection-only, не успешная регрессия. Исторические38 headless SKIP предыдущего snapshot не объявляются фактическими candidate SKIP.
+Фактический входной HEAD/upstream этой регистрации — `3e028e8c14dbfde6a4805dd8dd6cb4bd819644a0`, ветка `codex/anima-f1-3a-diagnostic-retention`, CLEAN. Все implementation subtrees anima/labs/scripts/tests/config идентичны испытанному 6d5b433. Проверены primary `plan.json`, `terminal.json`, JUnit XML, stdout/stderr, A3 и source manifest. Snapshot SHA **6d5b433473ea1ec52bf864bb551a27d719c0e412**, tree **848ab6cbd7acb699832bb17d347dad7770f29ea3**; checkout before/after clean/exact. Plan SHA-256 **e1d2967cb1bdfecff56b2b1af596928f3d96f6714454a2ea0376ec62f7956b7c** совпал с подготовленным handoff.
 
-Одна команда самостоятельного запуска владельцем в собственном терминале (при необходимости tmux):
+Run `f13a-full-c-20261204T192220Z`: A2 **COMPLETED / PROCESS_EXIT / exit0**, signal=null, termination_reason=null; таймаута/ошибки исполнения нет. A3 **CONSISTENT / authoritative**, issues=[], source/artifact/log hashes согласованы. A3 check выполнен штатным механизмом без перезаписи primary Evidence. Детерминированные native statuses и инженерный verdict различаются: COMPLETED/UNKNOWN сами по себе не заменяют проверку JUnit и AC.
 
-~~~bash
-cd /home/vanko/Projects/ANIMA-F1.3a-candidate-6d5b433-20261204T192220Z && /home/vanko/Projects/ANIMA/.venv/bin/python -B -m scripts.dev_runner run /home/vanko/ANIMA-Evidence/runs/f13a-full-c-20261204T192220Z
-~~~
+| Полная регрессия | Implementation SHA | PASS | FAIL | ERROR | SKIP | IDs | A2 wall s | JUnit suite s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F1.2 R1: f12r1-full-c-20261204T181305Z |debf47ea7d9105ee23d8f56f6c05aa2c8e7fb0bf |3808 |0 |0 |38 |3846 |422.7017 |421.797 |
+| F1.3a: f13a-full-c-20261204T192220Z |6d5b433473ea1ec52bf864bb551a27d719c0e412 |3831 |0 |0 |38 |3869 |536.2175 |535.283 |
 
-Команда использует frozen чистый candidate checkout и абсолютный Python; документационный HEAD не подставляется. Parents scratch проверены, native preflight пройден; A2 timeout3500s/grace3s, owned process groups и guards сохранены. Resources={} не ограничивает CPU/RAM принудительно. После исполнения нужно проверить primary JUnit/stdout, фактические SKIP, IDs, snapshot/A3 и обновить AC-09. COMPLETED не означает PASS. Повторное исполнение завершённого run ID и automatic retry не предусмотрены; отрицательный terminal сохраняется. По AGENTS.md7–8 и [регламенту](../development.md#организация-испытаний) полная регрессия передана отдельному процессу, без ожидания/polling в этом задании. Ожидаемая длительность — несколько минут; endurance2h/24h не запускается.
+Все **3846 test IDs принятой реализации F1.2 сохранены**, удалённых 0; все их поимённые исходы совпали. Добавлены ровно **23 cases tests/test_f13a_diagnostic_retention.py**, все PASS. JUnit IDs включая unittest classes совпали с сохранённой collection.json. Новые тесты отдельно покрывают обе коллекции на 0/1/128/511/512/513/2048/5120/51200, независимые копии, clear/refill/epoch, ошибки, large payload, override/wrapper compatibility, persistent UnifiedTrace и export coverage. Существующие tests/ожидания не менялись. Отсутствие известных семантических/source/provenance/recovery/agent регрессий подтверждено этим набором, а не универсально для любых workloads.
 
-## 10. Evidence, документация, ограничения и завершение
+### Классификация всех 38 SKIP
 
-Evidence: `/home/vanko/ANIMA-Evidence/development-sources/F1.3a-20261204T192220Z/`. В нём:
+Поимённый набор, тип и причины **идентичны F1.2**:31 `desktop unavailable`,6 `Desktop unavailable`,1 `Tk display unavailable`. Все обусловлены недоступным desktop/Tk в headless окружении; новых пропусков 0, пропуски не объявляются PASS.
 
-- preflight.json/consumers.txt/decision-before-implementation.json, frozen probes/prepare scripts/registrars;
-- matrix-rows.json/matrix-statistics.json/AC06-gates.json, base-profile-rows.json, per-collection-bytes.json;
-- A2-A3-verification.json/integrity-verification.json, primary-manifest-before.json/additional-primary-manifest.json/object-bytes-primary-manifest.json;
-- collection.json/handoff.json/OWNER-COMMAND.txt; последующие documentation/static checks, JUnit и точный documentation SHA/push/tree equality — checks.json/delivery.json.
+| Модуль tests/ | SKIP | Область ограничения |
+| --- | --- | --- |
+| test_dev_console_audit_refinement.py | 2 | desktop/Tk unavailable |
+| test_dev_console_execution.py | 1 | desktop/Tk unavailable |
+| test_dev_console_interactions.py | 1 | desktop/Tk unavailable |
+| test_dev_console_native.py | 4 | desktop/Tk unavailable |
+| test_dev_console_packaging.py | 2 | desktop/Tk unavailable |
+| test_dev_console_popup_gesture.py | 2 | desktop/Tk unavailable |
+| test_dev_console_reporting.py | 1 | desktop/Tk unavailable |
+| test_dev_console_visual.py | 19 | desktop/Tk unavailable |
+| test_dev_console_workflows.py | 6 | desktop/Tk unavailable |
 
-Первичные run directories — ~/ANIMA-Evidence/runs/f13a-*; synthetic data — отдельный scratch. Logs/Evidence/instance files в Git не публикуются. Scratch родителей pytest/instances проверен до запуска; guards и symlink restrictions не менялись. Подготовленный full run не исполнялся. Документационные тесты этой подготовки:27PASS/0FAIL/ERROR/SKIP; штатные static/generated/diff checks — exit0. После документационного commit обязательные static checks повторяются на окончательном SHA; точные команды и результаты сохраняются в Evidence.
+Все 38 IDs/точные reasons и 23 добавления перечислены в Final Evidence/full-regression.json; там же suite durations и сравнение исходов. Primary stdout заканчивается 3831passed/38skipped за 535.38s; этот console interval не подменяет A2 wall536.2175s или JUnit535.283s.
 
-GAP-11 **OPEN / частично адресован в RAM diagnostics**. Count cap не является byte cap или Resource Governor. Большие строки, consumer-held snapshots, другие очереди/процессы/persistent traces, GC/allocator, concurrency/atomicity и host noise остаются ограничениями. Конечные измерения не обосновывают математически постоянную стоимость, устойчивость24/7 или предел совокупного RSS. Desktop/Tk и полная регрессия пока не подтверждены. Полная causal Stage6 history, Raw/Memory/Knowledge/ledger и исторические Evidence сохранены.
+### Длительность suite и границы вывода
 
-Рабочая ветка `codex/anima-f1-3a-diagnostic-retention` отправляется в origin без merge/stable/force/релиза; implementation tree документационного HEAD должен совпадать с6d5b433. F1.2_ACCEPTED_SCOPED, его AC-03 FAIL и GAP-13 OPEN сохранены. F1.3b/A/M/C, оптимизация Raw, ограничение Sleep checkpoints, Standby/scheduler не реализованы. После handoff работа остановлена, окончательная приёмка F1.3a остаётся за владельцем.
+JUnit suite выросла 421.797→535.283s (+113.486s, около 26.9%);23 новых cases суммарно 0.257s. Это разные исполнения в разные интервалы host; причина изменения длительности **не изолирована**. Наибольшие case deltas сохранены в full-regression.json, включая неизменённые Sleep large-source tests. Новая функциональная регрессия по исходам не обнаружена. Из длительности whole suite нельзя делать причинный вывод о стоимости diagnostic operation; она не является заранее утверждённым AC-06 matched gate. Наблюдение не скрыто, но новый gate/ослабление порога/повтор до желаемого времени не вводились. Возможность связанного performance-ограничения остаётся предметом дальнейшего наблюдения при отдельной работе.
+
+## 10. Итоговое сопоставление, Evidence и технический статус
+
+Повторно проверены все **43 native runs**:42 ранее выполненных коротких runs и текущая полная регрессия. Их точные SHA/checkout/inputs/artifacts/logs/A3 согласованы; повторов trials при регистрации нет. Все 30diagnostic rows совпали с primary artifacts, всеmedian/min/max/values и 6AC-06 gates независимо пересчитаны и совпали с зарегистрированными. Шесть B-прогонов и раздельные object-bytes observations также сопоставлены с primary JSON. R-08 повторно не запускался: сохранённый результат того же 6d5b433 FUNCTIONAL_GATE_PASS, p957.807ms, SELF RSS34676KiB, clean/exact SHA подтверждён.
+
+Итоговые показатели из ранее завершённых сопоставимых измерений; B=8beffe6 (реализация debf47e), C=6d5b433. Данные не приписываются новому документационному коммиту.
+
+| Ops | Retained на коллекцию B→C | Combined graph B→C bytes | median snapshot p50 B→C ms |
+| --- | --- | --- | --- |
+|128 |128→128 |60665→62137 |0.019717→0.021650 |
+|512 |512→512 |241273→242809 |0.094306→0.078559 |
+|2048 |2048→512 |966649→242809 |0.553510→0.084010 |
+|5120 |5120→512 |2408633→242809 |1.238250→0.081630 |
+|51200 |51200→512 |24133945→242809 |21.996776→0.087286 |
+
+При 51200 total_registered=51200 иevicted=50688 отдельно дляtrace/metrics; first_sequence=50689,last_sequence=51200 вepoch0. На одинаковом 512 окне конечная серия не показывает пропорционального роста snapshot/удерживаемого graph поN. Add-cost малых точек: на 128 trace+36.0ns (+10.72%), metrics+69.5ns (+13.33%), snapshot+9.80%; на 512 все соответствующие медианы ниже control. Все actual ratios≤1.20; заранее заданный submicrosecond floor не менялся и не был необходим для PASS в этих точках. CPU/RSS, min/max, все повторы и отдельные размеры каждой коллекции остаются в §6/первичных файлах; эти данные не являются RAM cap/physical I/O или универсальным constant-cost доказательством. Короткий B p95 12.1612→12.5213ms (+2.96%), identity/reopen/ack/ledger assertions прошли.
+
+**`F1.3a_READY_FOR_OWNER_REVIEW`**: все AC-01…AC-11 выполнены в заявленной headless/corpus области; обязательная доступная регрессия завершена с 0 FAIL/ERROR. Это техническая готовность к рассмотрению владельцем, **не** owner acceptance, stable release или независимый аудит. Прежний PARTIAL/NOT_RUN handoff на 3e028e8 сохранён в Git и исходных Evidence; завершённый run повторно не запускается, новой команды исполнения не требуется.
+
+### Остаточные ограничения и GAP-11
+
+**GAP-11 OPEN / частично адресован в RAM diagnostics.** Count cap не является byte cap/Resource Governor: длины message/name не ограничены и не обрезаются, consumer-held snapshots и другие очереди/процессы/persistent traces находятся вне cap. Не введены новый error counter, lifetime quantiles или mandatory persistent diagnostic counters. Неуспешные metric operations по-прежнему не попадают в timings; trace total считает RAM acceptance, а не успешные durable writes. Resources CPU/maxRSS остаются process lifetime/peak и clear их не сбрасывает.
+
+Thread-safe/atomic concurrent snapshot, aggregate RSS/CPU, physical I/O, desktop/Tk coverage и длительная устойчивость 2h/24h не доказаны. Текст/данные произвольного размера, GC/allocator и вариации host остаются ограничениями. Увеличение wall time whole suite отмечено отдельно выше, причинный механизм не установлен. Полная persistent Stage6 causal history, Raw/Memory/Knowledge/ledger и исторические Evidence не сокращались.
+
+### Источники и сохранность
+
+Исходные Evidence §1–7: `/home/vanko/ANIMA-Evidence/development-sources/F1.3a-20261204T192220Z/`. Финальная регистрация отдельно: `/home/vanko/ANIMA-Evidence/development-sources/F1.3a-final-registration-20261204T222615Z/`. Во второй директории:
+
+- register-results.py — анализ сохранённых источников, без запуска испытаний;
+- full-regression.json — сводка 3869 cases/сравнение сF1.2/всеSKIP/счётчики/durations;
+- A2-A3-verification.json —43run bindings, source/receipt validation;
+- comparison-summary.json/AC06-verification.json — независимый пересчёт прежних повторов/неизменных gates;
+- primary-manifest-before.json/preservation.json — контрольные суммы и проверка сохранности исходных данных, включая F1.2 owner-decision artifacts;
+- acceptance.json — итоговые 11 PASS/технический статус/границы, без owner acceptance;
+- documentation-checks.json/static-checks.json/delivery.json — короткие проверки, окончательный документационный SHA, идентичность implementation trees, чистота и доставка вorigin.
+
+Первичные full run/старые preflight/matrix/negative/handoff Evidence не перезаписывались. F1.2_ACCEPTED_SCOPED, его AC-03 FAIL и GAP-13 OPEN / частично адресован сохранены; canonical report F1.2 совпал с принятым blob8beffe6. Повторная полная регрессия документационного commit не нужна: меняются только Markdown отчёт/индексы/актуальные статусы, все implementation subtrees совпадают с 6d5b433. Старые результаты остаются привязанными к исходным SHA.
+
+Короткие проверки по [регламенту](../development.md#изменения-только-документации) пройдены: documentation tests —27 PASS/0FAIL/ERROR/SKIP, static/generated/diff checks —exit0. Точные команды/JUnit/exit codes и обязательные postcommit checks находятся в Final Evidence. В Git не добавляются журналы, синтетические экземпляры, архивы или личные настройки. Рабочая ветка `codex/anima-f1-3a-diagnostic-retention` отправляется вorigin без merge/stable/force-push/релиза. В этой регистрации runtime/tests/config/contracts и критерии не меняются. F1.3b, оптимизация Raw/Sleep, Governor/scheduler/Standby и направленияA/M/C не начаты. После фиксации/доставки работа остановлена; окончательная приёмка F1.3a остаётся за владельцем.

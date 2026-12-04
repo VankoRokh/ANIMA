@@ -1,4 +1,4 @@
-**Текущее направление,05.12.2026:** [F1.3a retention](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md), ветка codex/anima-f1-3a-diagnostic-retention:6d5b433,230+154 targeted PASS/R-08 PASS,30diagnostic/6B cases зарегистрированы. Full regression PREPARED/NOT_RUN; одна native A2 команда в отчёте, общий технический статус PARTIAL. Native A2/A3/guards не менялись, scratch вне Evidence. F1.2_ACCEPTED_SCOPED/AC-03 FAIL сохранён; F1.3b не начат, R9.5/Console заморожены.
+**Текущее направление,05.12.2026:** [F1.3a retention](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md), ветка codex/anima-f1-3a-diagnostic-retention: точный6d5b433,3831PASS/0FAIL/0ERROR/38headlessSKIP; прежние IDs/исходы сохранены,23новыхPASS. Все AC PASS в заявленной области, статус F1.3a_READY_FOR_OWNER_REVIEW. Эта регистрация docs-only, trials/критерии не менялись. GAP-11 OPEN / частично адресован; F1.2_ACCEPTED_SCOPED/AC-03 FAIL сохранён, F1.3b не начат, R9.5/Console заморожены.
 
 # Регламент разработки и инфраструктуры ANIMA
 

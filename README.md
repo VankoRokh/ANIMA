@@ -1,4 +1,4 @@
-**05.12.2026 — текущее направление:** [F1.3a diagnostic retention](docs/TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) реализован на отдельной ветке: окна512, counters/coverage/clear epoch. На6d5b433 —230+154 targeted PASS, R-08 PASS,30diagnostic и6B cases зарегистрированы. Полная регрессия PREPARED/NOT_RUN, технический статус PARTIAL. F1.2_ACCEPTED_SCOPED с AC-03 FAIL/GAP-13 OPEN сохранён. F1.3b не начат; ниже историческое описание v0.1.
+**05.12.2026 — текущее направление:** [F1.3a diagnostic retention](docs/TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) готов к рассмотрению владельцем: точный6d5b433, **3831 PASS / 0 FAIL / 0 ERROR / 38 headless SKIP**, все23новых cases прошли, прежние3846IDs/исходы сохранены. Все AC-01…AC-11 PASS в заявленной области; окна512/counters/coverage/clear и сравнительные данные подтверждены. GAP-11 OPEN / частично адресован, count cap не byte/RSS cap. F1.2_ACCEPTED_SCOPED с AC-03 FAIL/GAP-13 OPEN сохранён. F1.3b не начат; ниже историческое описание v0.1.
 
 # ANIMA
 

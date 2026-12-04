@@ -1,4 +1,4 @@
-**Текущая задача F1.3a — diagnostic retention, full regression NOT_RUN.** [Каноническое состояние](../roadmap.md) · [Отчёт/AC/команда](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) · [Принятый F1.2](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026). Candidate6d5b433, bounded512/coverage/clear epoch; targeted/R-08/короткая матрица пройдены. GAP-11 OPEN / частично адресован, F1.2 AC-03 FAIL сохранён. F1.3b не начат; нижние v0.1 якоря исторические.
+**F1.3a — READY_FOR_OWNER_REVIEW, полная регрессия зарегистрирована.** [Каноническое состояние](../roadmap.md) · [Отчёт/AC/ограничения](../TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) · [Принятый F1.2](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md#15-решение-владельца-по-f12-04122026). На6d5b433:3831PASS/0FAIL/0ERROR/38SKIP, все AC PASS в заявленной области. GAP-11 OPEN / частично адресован, F1.2 AC-03 FAIL сохранён. Окончательная приёмка F1.3a остаётся за владельцем, F1.3b не начат; нижние v0.1 якоря исторические.
 
 # Дорожная карта ANIMA — совместимый адрес
 

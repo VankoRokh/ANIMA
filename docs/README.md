@@ -1,4 +1,4 @@
-**Текущее состояние на05.12.2026:** [F1.3a](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) — ограниченные diagnostic windows512 с counters/coverage/clear epoch, implementation6d5b433. Целевые230+154 PASS/R-08 PASS,30diagnostic/6B cases завершены; full regression3869IDs PREPARED/NOT_RUN, статус PARTIAL. F1.2 принят scoped с прежним AC-03 FAIL/GAP-13 OPEN; [roadmap](roadmap.md). F1.3b не начат, Console заморожена.
+**Текущее состояние на05.12.2026:** [F1.3a](TESTING/ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md) — **F1.3a_READY_FOR_OWNER_REVIEW**, все AC PASS в заявленной headless-области. На6d5b433:3831PASS/0FAIL/0ERROR/38SKIP;3846прежнихIDs/исходов сохранены,23новыхPASS. Сравнительные30diagnostic/6B cases перепроверены, исторические Evidence сохранены. GAP-11 OPEN / частично адресован, owner acceptance ещё не предоставлен. F1.2 scoped/AC-03 FAIL/GAP-13 OPEN сохранены; [roadmap](roadmap.md). F1.3b не начат, Console заморожена.
 
 # Документация ANIMA
 
