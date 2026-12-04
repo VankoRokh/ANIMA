@@ -175,7 +175,7 @@ def _case(name, value, factory, timeout, builder=None, injected=None):
         backend_response=turn.fast_turn.result.response_text if turn and turn.fast_turn else None,
         final_result=plain(turn.final_result) if turn else None, validation_error=turn.error if turn else None,
         fault_injection="replace_result_after_real_completion" if injected else ("before_http" if failure else None),
-        injected_response=injected, backend_audits=audits, exception=exception, trace=trace.entries())
+        injected_response=injected, backend_audits=audits, exception=exception, trace=trace.entries(), trace_retention=trace.retention())
     if turn and turn.fast_turn and turn.fast_turn.request.context_bundle is not None:
         row["context_bundle"] = turn.fast_turn.request.context_bundle
     return row

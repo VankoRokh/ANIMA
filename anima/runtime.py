@@ -1,9 +1,13 @@
+from anima.diagnostics.trace import DiagnosticTrace
 from anima.core.dispatch import CoreEventDispatcher
 from anima.core.goal_decision import CoreGoalDecision
 from anima.core.door_execution import CoreDoorExecution
 from anima.core.autonomy import CoreAutonomy
 from anima.internal_state.runtime_integration import InternalStateRuntime
 from anima.sleep.runtime_integration import SleepRuntimeIntegration
+
+
+_TRACE_ENTRIES = DiagnosticTrace.entries
 
 
 class Runtime:
@@ -414,6 +418,12 @@ class Runtime:
                 else None
             ),
             "diagnostics": {
+                "trace_retention": (
+                    self.trace.retention()
+                    if isinstance(self.trace, DiagnosticTrace)
+                    and getattr(self.trace.entries, "__func__", None) is _TRACE_ENTRIES
+                    else None
+                ),
                 "metrics": (
                     self.metrics.snapshot()
                     if self.metrics is not None

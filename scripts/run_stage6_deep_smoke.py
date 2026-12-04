@@ -235,6 +235,7 @@ def run_smoke(*, base_url, model_label, timeout_seconds):
             "latency_ms": latency_ms,
             "model_call": call,
             "trace": trace.entries(),
+            "trace_retention": trace.retention(),
         }
 
 

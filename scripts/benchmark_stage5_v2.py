@@ -169,6 +169,7 @@ def run_scenarios(factory, *, timeout=120.0):
                 fault_injection='replace_result_after_real_completion' if injection else None,
                 projected_view=backend.view, rendered_prompts=transport.prompts,
                 http_calls=transport.http_calls, backend_audits=audits, trace=trace.entries(),
+                trace_retention=trace.retention(),
                 resolution={key: plain(getattr(turn.resolution, key)) for key in (
                     'route', 'reason', 'outcome', 'value', 'missing', 'remaining',
                     'unverified', 'rejected', 'derived')} if turn else None,
