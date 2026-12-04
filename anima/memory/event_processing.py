@@ -3,11 +3,16 @@ from hashlib import sha256
 
 from anima.core.event_bus import Event
 from anima.memory.event_log import _ValidatedRawRead
+from anima.memory.processor import MemoryProcessor
 
 
 PROCESSOR_NAME = "memory_processor"
 PROCESSOR_VERSION = "1.0"
 FINAL_STATUSES = {"done", "skipped"}
+
+# Only this known implementation accepts the private, call-local Raw view.
+# Overrides and wrappers retain the original processor interface.
+_RAW_VIEW_PROCESS_EVENT = MemoryProcessor.process_event
 
 
 class EventProcessingCoordinator:
@@ -150,10 +155,11 @@ class EventProcessingCoordinator:
                         ),
                     )
 
-                    result = self.memory_processor.process_event(
-                        event, connection=connection, trace_result=False,
-                        _raw_view=raw_view,
-                    )
+                    process_event = self.memory_processor.process_event
+                    options = {"connection": connection, "trace_result": False}
+                    if getattr(process_event, "__func__", None) is _RAW_VIEW_PROCESS_EVENT:
+                        options["_raw_view"] = raw_view
+                    result = process_event(event, **options)
                     if self.fault_hook is not None:
                         self.fault_hook(event, result, connection)
                     final_status = (
