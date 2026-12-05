@@ -1,6 +1,6 @@
 # ANIMA — F1.3b.1: хранение промежуточного состояния Sleep
 
-Дата актуализации: **05.12.2026**. Текущий технический статус: **F1.3b.1_PARTIAL_PERFORMANCE_GATE_FAILED**. Зарегистрированы58 завершённых запусков; AC-04/05 и logical-write guard PASS, **AC-06 FAIL**. Baseline8MiB прерван по timeout, candidate8MiB и full regression NOT_RUN. GAP-12 OPEN; приёмки реализации нет. [Текущие результаты и матрица AC](#9-регистрация-частичных-результатов--05122026) приведены в §9–13; **§1–8 сохраняют историю первоначального handoff**, а не текущие статусы запусков.
+Дата актуализации: **05.12.2026**. Текущий технический статус C0: **F1.3b.1_PARTIAL_PERFORMANCE_GATE_FAILED**, **AC-06 FAIL сохраняется**. Полная регрессия exact072464e зарегистрирована: **3906 PASS /0 FAIL /0 ERROR /38 SKIP**, все3869 прежних IDs/исходов и75 новых PASS подтверждены. Из61 исходного запуска59 COMPLETED,1 baseline8MiB timeout,1 candidate8MiB NOT_RUN. GAP-12 OPEN, приёмки C0 нет. Текущая матрица — §14–15; §1–13 сохраняют историю предыдущих handoffs/частичной регистрации. [Подготовка R1](../ROADMAP/ANIMA-F1.3b.1-R1-Preparation-Report-RU.md) имеет отдельный статус **F1.3b.1-R1_READY_FOR_OWNER_REVIEW**, реализация не разрешена.
 
 ## 1. Решение владельца и исходная основа
 
@@ -285,7 +285,7 @@ Run `f13b1-physical-b-8388608-20261205T125328Z`: A2 **INTERRUPTED**, termination
 
 Подтверждены два механизма затрат: baseline сохраняет/сериализует cumulative prefixes; observer повторно сканирует эти prefixes вне product timing phases, но внутри общего60s wall timeout. Их вклад во время не разделён; утверждение «timeout вызван только observer» не доказано. Host/I/O/cache не изолированы. Само прерывание baseline не является регрессией C0; независимо измеренный AC-06 FAIL относится к завершённой основной B/C матрице. Наблюдение о F1.3a suite slowdown остаётся UNKNOWN и этими данными не переатрибутируется.
 
-## 11. Текущая матрица AC-01–AC-11
+## 11. Матрица AC на момент частичной регистрации (историческая)
 
 | ID | Текущий статус | Основание |
 | --- | --- | --- |
@@ -328,7 +328,7 @@ Run `f13b1-physical-b-8388608-20261205T125328Z`: A2 **INTERRUPTED**, termination
 
 Полная регрессия независима от таймаута физического baseline и уже подготовлена на exact072464e. Существующий `f13b1-full-c-20261205T125328Z` сохранён **PREPARED**, plan checksum и timeout1200s не изменены. Новый stage-specific wrapper выбирает **только этот план**, проверяет SHA/input/parents/freshness и затем A2/A3; physical8MiB исключены. Проверка `--check` прошла, сам run не запускался.
 
-Одна команда самостоятельного запуска **только оставшейся регрессии**:
+Историческая команда full-only handoff: регрессия уже завершена, **повторно не запускать**:
 
 ```bash
 /home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.3b.1-partial-20261205T140336Z/run-full-only.py --run
@@ -339,3 +339,54 @@ Run `f13b1-physical-b-8388608-20261205T125328Z`: A2 **INTERRUPTED**, termination
 ## 13. Документационная фиксация этой регистрации
 
 Production implementation остаётся **072464ebba0b74a0ad3e1d06b5fcaae0511809b5**; изменения регистрации — только docs. Критерии и61 исходный план неизменны, их checksums сверены. Snapshot binding старых успешных/отрицательных Evidence не переносится на docs HEAD. Первый документационный запуск дал27 setup ERROR из-за отсутствующего parent нового scratch, тела tests не исполнялись (`documentation.xml`). Parent создан вне Evidence, повторный документационный запуск с новым JUnit дал **27 PASS /0 FAIL/ERROR/SKIP за7,31s** (`documentation-ready.xml`), прежний файл сохранён; это ошибка организации данной документационной проверки, не C0 regression. Короткие документационные/static checks выполняются до и после коммита; итоговый docs SHA, tree equality, receipt и source manifest — в finalization.json нового каталога Evidence. Окончательная приёмка остаётся за владельцем.
+
+## 14. Полная регрессия C0 — окончательная регистрация
+
+Run **`f13b1-full-c-20261205T125328Z`**, implementation **`072464ebba0b74a0ad3e1d06b5fcaae0511809b5`**, tree `783217443698b7ae998cb1908266bd7797fd4b3d`. A2 COMPLETED/exit0; before/after checkout clean и точно совпадает с планом. Plan/input checksums, primary JUnit и A3 проверены штатным read-only `--check`. A3 **CONSISTENT /authoritative_final=true /issues=[]**; report ID `12ca158314fb1b9319d13b4413bc91558cf30fd5140b6e465b3a2075a875378d`.
+
+| Сопоставление с принятой F1.3a6d5b433 | Результат |
+| --- | --- |
+| PASS /FAIL /ERROR /SKIP | **3906 /0 /0 /38** |
+| Current test IDs | 3944, дубликатов нет |
+| Все прежние IDs и исходы | **3869 сохранены**,0 removed/changed |
+| Новые tests | **75**, все `tests.test_sleep_staged_text`, все PASS |
+| SKIP IDs/исходы/причины | Все38 в точности совпали с F1.3a |
+| JUnit duration | 439,626s |
+| A2 terminal duration | 440,535712s |
+| JUnit SHA-256 | `f72b39a078b03355bf32560ba453025bfea4134fee93abfbd07338d123d74a5d` |
+
+| Причина SKIP (исходное сообщение сохранено) | Количество | Классификация |
+| --- | ---: | --- |
+| desktop unavailable | 31 | Desktop/display unavailable |
+| Desktop unavailable | 6 | Desktop/display unavailable |
+| Tk display unavailable | 1 | Tk/display unavailable |
+
+Все38 относятся к9 прежним Dev Console desktop modules (подробно по IDs/modules в Evidence); это **не PASS**, desktop/Tk/concurrency/endurance не подтверждены. Никакие tests/SKIPs не исключались и не менялись. Успешная доступная headless регрессия подтверждает отсутствие новых известных технических FAIL/ERROR, но не отменяет performance FAIL или неполную8MiB verification.
+
+Новые Evidence: `~/ANIMA-Evidence/development-sources/F1.3b.1-R1-preparation-20261205T151918Z/full-regression-registration.json`: все75added/38SKIP, причины, hashes, duration и source paths. Принятый F1.3a JUnit сверён отдельно, snapshot6d5b433 сохранён. Все61 исходные plan checksums и60 существующих A3 проверены: **59 COMPLETED+CONSISTENT/authoritative /1 INTERRUPTED+INCOMPLETE/non-authoritative /1 PREPARED без A3** (`series-final-registration.json`). Последний NOT_RUN — только `f13b1-physical-c-8388608-20261205T125328Z`.
+
+Baseline8MiB не возобновлялся и не повторялся, новый physical8MiB не запускался. Старый timeout и capture/недостающие3artifacts не исправлены задним числом. Его существующий60s timeout и предложенный300s budget не изменены/не утверждены. Наблюдение F1.3a421,797→535,283s с UNKNOWN причиной сохранено; нынешняя439,626s не доказывает устранение причины.
+
+## 15. Текущая итоговая AC-матрица C0
+
+| ID | Статус | Основание |
+| --- | --- | --- |
+| AC-01 | BLOCKED для полного gate | 29 завершённых B/C пар exact semantics/provenance/operation key PASS и full regression PASS; обязательная8MiB пара не завершена |
+| AC-02 | PASS в проверенной области | Targeted+полная headless regression, integrity/authority/recovery/keyed contracts без новых ошибок; concurrency/power-loss не заявляются |
+| AC-03 | PASS в проверенной области | Все58 completed measurements redo=0/calls=chunks, short interruption/recovery и full tests PASS; interrupted B8MiB не resume-ился |
+| AC-04 | PASS | Все3 пары256: M6707880→288367B, −95,7011%, limit1676970B |
+| AC-05 | PASS | Все3 affine ratios1,004689836≤1,05 |
+| AC-06 | **FAIL** | Предыдущие CPU/latency/finalize gates §11 не изменены. При256 CPU×2,52665, chunk/resume p95×2,22715, finalize×2,92384. RSS gate PASS |
+| AC-07 | PASS в проверенной области | Legacy/new/downgrade/effect identity tests и полная доступная regression PASS; semantic@1/codec2/schema3 сохранены |
+| AC-08 | **PASS в доступной headless области** | Exact072464e:3906PASS/0FAIL/0ERROR/38обоснованныхSKIP;3869прежних IDs/outcomes +75новыхPASS; отдельный R-08 PASS сохранён |
+| AC-09 | BLOCKED для полного gate | Все исходы зарегистрированы и binding/A3 подтверждены;8MiB B metrics/artifacts отсутствуют,A3 INCOMPLETE,C8MiB NOT_RUN; это не полный resource gate |
+| AC-10 | **PASS в доступной headless области** | Все3869 прежние tests/outcomes сохранены, full available regression без новых failures; прежние accepted возможности в их тестовой области сохранены |
+| AC-11 | PASS | Только регистрация/диагностика/предложение R1; product/observer/criteria/timeout не изменены,F1.4 не начат |
+
+Дополнительный cumulative logical writes guard256 остаётся **PASS** (6745950→326437B во всех3 repeats). Технический C0 статус остаётся **F1.3b.1_PARTIAL_PERFORMANCE_GATE_FAILED**. Полная regression не является приёмкой C0; GAP-12 OPEN.
+
+## 16. Подготовка R1 и остановка
+
+[Отдельный preparation report R1](../ROADMAP/ANIMA-F1.3b.1-R1-Preparation-Report-RU.md) фиксирует9коротких cProfile cases неизменённого C0, call counts/cumulative time, сравнение continuous/pause/full reopen, безопасные границы reuse и cold-path предложение. Там же неприменённый индексированный observer patch, equality проверки58DB, варианты/риски и план R1 с **прежними** AC/физическими sources/сценарием полного reopen.
+
+Подготовительный статус **F1.3b.1-R1_READY_FOR_OWNER_REVIEW** отделён от C0 verdict. Рекомендуется минимальный full-history cold pass с canonical expected-CP equality/strict fallback и per-pass binding reuse; не считать latest digest достаточным доказательством всей истории. Observer fix рассматривается отдельно. Production R1, изменение действующего observer и8MiB/новый timeout требуют решения владельца; никаких runnable R1/8MiB планов сейчас нет. Не запускать завершённую регрессию повторно. Остановиться до утверждения реализации, F1.4 не начинать.
