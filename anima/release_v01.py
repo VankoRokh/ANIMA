@@ -229,6 +229,21 @@ def _make_core(root: Path, sandbox_door: bool):
     return core, world
 
 
+def _make_session(core, world=None):
+    """Share existing command composition; lifecycle is owned by the caller."""
+    provenance = ProvenanceResolver(
+        core.memory_store, core.link_store, core.event_log,
+        event_retrieval=core.event_retrieval,
+    )
+    context = ContextBuilder(
+        retrieval=RetrievalEngine(
+            memory_store=core.memory_store, link_store=core.link_store,
+        ),
+        provenance=provenance,
+    )
+    return ReleaseSession(core=core, context=context, sandbox_door=world)
+
+
 @contextmanager
 def open_release(root: str | Path, *, sandbox_door: bool = False):
     """Open continuous instance with immutable opt-in capability profile."""
@@ -243,18 +258,8 @@ def open_release(root: str | Path, *, sandbox_door: bool = False):
             raise AssertionError("release actuator composition mismatch")
         if sandbox_door != (core.core_autonomy is not None):
             raise AssertionError("release scheduler composition mismatch")
-        provenance = ProvenanceResolver(
-            core.memory_store, core.link_store, core.event_log,
-            event_retrieval=core.event_retrieval,
-        )
-        context = ContextBuilder(
-            retrieval=RetrievalEngine(
-                memory_store=core.memory_store, link_store=core.link_store,
-            ),
-            provenance=provenance,
-        )
+        session = _make_session(core, world)
         core.runtime.wake()
-        session = ReleaseSession(core=core, context=context, sandbox_door=world)
         try:
             yield session
         finally:

@@ -1,3 +1,6 @@
+import threading
+import time
+
 from anima.diagnostics.trace import DiagnosticTrace
 from anima.core.dispatch import CoreEventDispatcher
 from anima.core.goal_decision import CoreGoalDecision
@@ -80,6 +83,86 @@ class Runtime:
         self.core_execution = core_execution
         self.core_autonomy = core_autonomy
         self._recovery_checked = False
+        self._service_ready = False
+        self._service_active = False
+        self._service_thread = None
+        self._service_counts = {"turns_attempted": 0, "units_attempted": 0,
+                                "units_returned": 0, "failed_turns": 0}
+        self._dispatch_counts = {"attempted": 0, "returned": 0, "failed": 0}
+
+    def _assert_not_servicing(self):
+        if self._service_active:
+            raise RuntimeError("Runtime operation during service unit")
+
+    def service_status(self):
+        """Compact metadata only; no Raw/index/Memory snapshot work."""
+        return {
+            "state": self.anima.get()["status"],
+            "ready": self._service_ready,
+            "outbox": "CONFIGURED" if self.core_events is not None else "NOT_CONFIGURED",
+            "dispatch": dict(self._dispatch_counts),
+            "service": dict(self._service_counts),
+        }
+
+    def service_turn(self, *, should_stop=None, cpu_allowed=None,
+                     monotonic=None):
+        """Opt-in awake service; eight one-event units, 100ms safe-point budget.
+
+        Callbacks are trusted local policy, never values from the control JSON.
+        No recovery, wake, autonomy or Sleep scheduling is implicit here.
+        """
+        self._assert_not_servicing()
+        if (not self._service_ready or not self._recovery_checked
+                or self.anima.get()["status"] != "awake"):
+            raise RuntimeError("Service requires successful awake startup/recovery")
+        if self._service_thread != threading.get_ident():
+            raise RuntimeError("Service requires the startup owner thread")
+        should_stop = should_stop if should_stop is not None else lambda: False
+        cpu_allowed = cpu_allowed if cpu_allowed is not None else lambda: True
+        clock = monotonic if monotonic is not None else time.monotonic
+        if not all(callable(x) for x in (should_stop, cpu_allowed, clock)):
+            raise TypeError("Service policy must be callable")
+        self._service_active = True
+        self._service_counts["turns_attempted"] += 1
+        units = 0
+        turns = []
+        status = "QUOTA"
+        try:
+            started = clock()
+            if self.core_events is None:
+                status = "NOT_CONFIGURED"
+            else:
+                for _ in range(8):
+                    if should_stop():
+                        status = "STOP_REQUESTED"
+                        break
+                    if clock() - started >= 0.1:
+                        status = "DEADLINE"
+                        break
+                    if not cpu_allowed():
+                        status = "CPU_BUDGET"
+                        break
+                    units += 1
+                    self._service_counts["units_attempted"] += 1
+                    unit = self._drain_core_events(max_events=1)
+                    self._service_counts["units_returned"] += 1
+                    if len(unit) > 1:
+                        raise RuntimeError("Dispatcher exceeded one-event service unit")
+                    turns.extend(unit)
+                    if not unit:
+                        status = "IDLE"
+                        break
+        except Exception:
+            self._service_counts["failed_turns"] += 1
+            self._service_ready = False
+            self._recovery_checked = False
+            raise
+        finally:
+            self._service_active = False
+        elapsed = clock() - started
+        return {"status": status, "units": units, "processed": len(turns),
+                "turns": tuple(turns), "duration_seconds": elapsed,
+                "wall_overshoot_seconds": max(0.0, elapsed - 0.1)}
 
     def _session_id(self):
         session = self.anima.get()["session"]
@@ -92,17 +175,21 @@ class Runtime:
     def _drain_core_events(self, *, max_events=32):
         if self.core_events is None:
             return ()
+        self._dispatch_counts["attempted"] += 1
         try:
             turns = self.core_events.drain(max_events=max_events)
+            self._dispatch_counts["returned"] += 1
             self.anima.reconcile_events_processed(
                 self.event_processing.finalized_count()
             )
             return turns
         except Exception:
+            self._dispatch_counts["failed"] += 1
             self._recovery_checked = False
             raise
 
     def _ensure_recovered(self):
+        self._assert_not_servicing()
         if not self._recovery_checked:
             self.event_processing.recover()
             self.anima.reconcile_events_processed(
@@ -135,6 +222,7 @@ class Runtime:
         )
 
     def _require_core_decision(self):
+        self._assert_not_servicing()
         if self.core_decision is None:
             raise RuntimeError("Core Goal/Decision is not configured")
         return self.core_decision
@@ -217,6 +305,7 @@ class Runtime:
         return processed
 
     def wake(self):
+        self._assert_not_servicing()
         self._trace("runtime: wake requested")
 
         return self._measure(
@@ -225,6 +314,7 @@ class Runtime:
         )
 
     def _wake(self):
+        self._service_ready = False
         self._ensure_recovered()
         if self.sleep_runtime is not None:
             self.sleep_runtime.prepare_wake()
@@ -237,9 +327,12 @@ class Runtime:
         processed = self._process_events()
         if self.core_autonomy is not None:
             self.run_core_autonomous()
+        self._service_thread = threading.get_ident()
+        self._service_ready = True
         return processed
 
     def user_input(self, text):
+        self._assert_not_servicing()
         self._trace("runtime: user_input received")
 
         return self._measure(
@@ -261,6 +354,7 @@ class Runtime:
         return self._process_events()
 
     def sleep(self):
+        self._assert_not_servicing()
         if self.anima.get()["status"] == "sleeping":
             self._trace(
                 "runtime: sleep skipped, already sleeping"
@@ -275,6 +369,7 @@ class Runtime:
         )
 
     def _sleep(self):
+        self._service_ready = False
         self._ensure_recovered()
         self.event_bus.emit(
             "system.sleep",
@@ -291,6 +386,7 @@ class Runtime:
         return processed
 
     def _require_sleep_runtime(self):
+        self._assert_not_servicing()
         if self.sleep_runtime is None:
             raise RuntimeError(
                 "Sleep runtime is not configured"
@@ -336,6 +432,7 @@ class Runtime:
         )
 
     def _require_internal_state(self):
+        self._assert_not_servicing()
         if self.internal_state is None:
             raise RuntimeError(
                 "Internal State runtime is not configured"
