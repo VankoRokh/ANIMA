@@ -1,6 +1,6 @@
 # Проверки и наблюдаемость
 
-**F1.3b.0:** [Проект](../ROADMAP/ANIMA-F1.3b-Design-Report-RU.md), [предлагаемый протокол](ANIMA-F1.3b-Verification-Plan-RU.md): отдельный подготовительный пакет от принятого F1.3a, две короткие baseline probes и анализ Evidence; новый candidate/full matrix/migration NOT_RUN. До реализации требуется решение владельца.
+**F1.3b.1:** [Отчёт C0](ANIMA-F1.3b-Sleep-Checkpoint-Storage-Report-RU.md) — **F1.3b.1_PARTIAL_AWAITING_OWNER_RUNS** на072464e. Проект [F1.3b.0](../ROADMAP/ANIMA-F1.3b-Design-Report-RU.md) и [AC-протокол](ANIMA-F1.3b-Verification-Plan-RU.md) утверждены владельцем. 165 targeted/27 docs PASS, R-08 PASS;61 длительный план PREPARED/NOT_RUN. Малый preflight имеет отрицательное CPU/p95 наблюдение; будущие gates не пройдены автоматически, критерии сохранены. GAP-12 OPEN, приёмки реализации нет. [Codec2/compatibility](../system/sleep-text-checkpoint-codec-2.md).
 
 **F1.3a:** [Решение владельца](ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md#11-решение-владельца-по-f13a-05122026) — **F1.3a_ACCEPTED_SCOPED** на6d5b433. Все AC PASS;3831 PASS / 0 FAIL / 0 ERROR / 38 SKIP, прежние IDs/исходы сохранены. GAP-11 OPEN / частично адресован, count cap не absolute bytes/RSS cap; desktop/Tk/concurrency/endurance не подтверждены. Причина роста длительности suite не установлена; наблюдение сохранено для последующего анализа, в частности Sleep. Повторов без новых оснований нет; отдельное задание F1.3b.0 разрешило только проектирование Sleep.
 
