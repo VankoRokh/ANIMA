@@ -1,6 +1,6 @@
 # ANIMA — F1.3b.1: хранение промежуточного состояния Sleep
 
-Дата актуализации: **05.12.2026**. Текущий технический статус C0: **F1.3b.1_PARTIAL_PERFORMANCE_GATE_FAILED**, **AC-06 FAIL сохраняется**. Полная регрессия exact072464e зарегистрирована: **3906 PASS /0 FAIL /0 ERROR /38 SKIP**, все3869 прежних IDs/исходов и75 новых PASS подтверждены. Из61 исходного запуска59 COMPLETED,1 baseline8MiB timeout,1 candidate8MiB NOT_RUN. GAP-12 OPEN, приёмки C0 нет. Текущая матрица — §14–15; §1–13 сохраняют историю предыдущих handoffs/частичной регистрации. [Подготовка R1](../ROADMAP/ANIMA-F1.3b.1-R1-Preparation-Report-RU.md) имеет отдельный статус **F1.3b.1-R1_READY_FOR_OWNER_REVIEW**, реализация не разрешена.
+Дата актуализации: **05.12.2026**. Текущий технический статус C0: **F1.3b.1_PARTIAL_PERFORMANCE_GATE_FAILED**, **AC-06 FAIL сохраняется**. Полная регрессия exact072464e зарегистрирована: **3906 PASS /0 FAIL /0 ERROR /38 SKIP**, все3869 прежних IDs/исходов и75 новых PASS подтверждены. Из61 исходного запуска59 COMPLETED,1 baseline8MiB timeout,1 candidate8MiB NOT_RUN. GAP-12 OPEN, приёмки C0 нет. Текущая матрица C0 — §14–15; §1–13 сохраняют историю предыдущих handoffs/частичной регистрации. [R1-A](ANIMA-F1.3b.1-R1-Sleep-Validation-Report-RU.md) после отдельного разрешения реализован, но limited preflight сохранил существенное превышение B; полная серия не подготовлена. Это не меняет verdict C0.
 
 ## 1. Решение владельца и исходная основа
 
@@ -385,8 +385,12 @@ Baseline8MiB не возобновлялся и не повторялся, но�
 
 Дополнительный cumulative logical writes guard256 остаётся **PASS** (6745950→326437B во всех3 repeats). Технический C0 статус остаётся **F1.3b.1_PARTIAL_PERFORMANCE_GATE_FAILED**. Полная regression не является приёмкой C0; GAP-12 OPEN.
 
-## 16. Подготовка R1 и остановка
+## 16. Подготовка R1 и остановка (историческая запись)
 
 [Отдельный preparation report R1](../ROADMAP/ANIMA-F1.3b.1-R1-Preparation-Report-RU.md) фиксирует9коротких cProfile cases неизменённого C0, call counts/cumulative time, сравнение continuous/pause/full reopen, безопасные границы reuse и cold-path предложение. Там же неприменённый индексированный observer patch, equality проверки58DB, варианты/риски и план R1 с **прежними** AC/физическими sources/сценарием полного reopen.
 
 Подготовительный статус **F1.3b.1-R1_READY_FOR_OWNER_REVIEW** отделён от C0 verdict. Рекомендуется минимальный full-history cold pass с canonical expected-CP equality/strict fallback и per-pass binding reuse; не считать latest digest достаточным доказательством всей истории. Observer fix рассматривается отдельно. Production R1, изменение действующего observer и8MiB/новый timeout требуют решения владельца; никаких runnable R1/8MiB планов сейчас нет. Не запускать завершённую регрессию повторно. Остановиться до утверждения реализации, F1.4 не начинать.
+
+## 17. Реализация R1-A по отдельному решению владельца
+
+Владелец утвердил вариантA и отдельное исправление observer отfea82c1. [Новый R1 отчёт](ANIMA-F1.3b.1-R1-Sleep-Validation-Report-RU.md): implementationf36d35c,214targetedPASS (75C0unchanged+49new+90prior),62C0/R1oracle cases equal,R-08 PASS,observerV3 hash/equality58DB.54limited matched B/C0/R1 native cases завершены; при full reopen256 CPU×2,015B,p95×1,410B,finalize×2,328B. **F1.3b.1-R1_PARTIAL_PREFLIGHT_RESOURCE_EXCEEDED**:full series не подготовлена,formal R1 acceptance NOT_RUN. Старый C0 full3906PASS/38SKIP,егоAC-06 FAIL и F1.3b.1_PARTIAL_PERFORMANCE_GATE_FAILED сохраняются.8MiB/timeout/envelope/AC не менялись,GAP-12 OPEN,F1.4 не начат. Следующий шаг — owner decision,не самостоятельный запуск полной серии.

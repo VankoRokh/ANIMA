@@ -6,7 +6,7 @@
 
 **F1.3b.1:** [фактическая реализация/результаты/AC](../TESTING/ANIMA-F1.3b-Sleep-Checkpoint-Storage-Report-RU.md), exact implementation072464e. Только явный opt-in;58 measurements зарегистрированы, AC-04/05 PASS и AC-06 FAIL, baseline8MiB timeout/full regression3906PASS/38SKIP; полный gate не пройден, GAP-12 OPEN.
 
-[Подготовка R1](../ROADMAP/ANIMA-F1.3b.1-R1-Preparation-Report-RU.md): prefix/JSON/cold-reopen диагностика и proposal, без product/observer changes. Реализация R1 ожидает утверждения владельцем.
+[R1-A](../TESTING/ANIMA-F1.3b.1-R1-Sleep-Validation-Report-RU.md) реализован по решению владельца с прежними contracts/codec2/schema3; limited preflight ресурсно недостаточен,полная серия не подготовлена. ObserverV3 изменён отдельно и проверен offline. C0 verdict/AC-06 FAIL сохранён; дальнейшая работа требует owner decision.
 
 ## Два значения сна
 
