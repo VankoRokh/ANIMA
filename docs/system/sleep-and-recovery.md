@@ -1,3 +1,5 @@
+**Решение владельца 05.12.2026:** [F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED](../ROADMAP/ANIMA-F1.3b-Research-Conclusion-RU.md). C0/R1 не приняты и не входят в эту принятую линию F1.3a; GAP-12 OPEN. Текст ниже описывает прежний legacy Sleep. Подготовка F1.4 не активирует консолидацию.
+
 # SLEEP и восстановление
 
 **Назначение:** прерываемая пакетная обработка источников с checkpoint, provenance и явными бюджетами. Это не отдельная личность и не синоним перевода Runtime в состояние `sleeping`.

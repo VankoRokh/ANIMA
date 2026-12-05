@@ -225,3 +225,7 @@ snapshot: "полный SHA проверенного commit"
 Нельзя дописывать отсутствующий commit, лог или результат по догадке.
 
 [Приёмка инфраструктуры A5.1 и подготовка A5.2](Infrastructure_A5_1.md) — отдельный ограниченный acceptance scope, не полная регрессия ANIMA.
+
+## Подготовка испытаний F1.4
+
+[Предлагаемый протокол F1.4](ANIMA-F1.4-Verification-Plan-RU.md) — OWNER_DECISION_REQUIRED, future candidate и full plans отсутствуют. [Readiness](../RESEARCH/ANIMA-F1.4-Readiness-Report-RU.md) фиксирует8PASS коротких проверок существующей принятой основы, не проверку реализации F1.4. [Решение F1.3b](../ROADMAP/ANIMA-F1.3b-Research-Conclusion-RU.md) сохраняет C0 AC-06 FAIL, R1 AC-06 NOT_RUN,8MiB незавершёнными и GAP-12 OPEN.
