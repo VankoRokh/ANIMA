@@ -4,7 +4,7 @@
 
 **Проект F1.3b.0 (05.12.2026):** [анализ текущего checkpoint growth и предложение C0](../ROADMAP/ANIMA-F1.3b-Design-Report-RU.md), [будущий протокол](../TESTING/ANIMA-F1.3b-Verification-Plan-RU.md). Проект утверждён владельцем как F1.3b.0_ACCEPTED; [codec2](sleep-text-checkpoint-codec-2.md) реализуется отдельным opt-in adapter в F1.3b.1, без активации Sleep в базовом Runtime. Приёмка реализации пока отсутствует; GAP-12 OPEN.
 
-**F1.3b.1:** [фактическая реализация/короткие результаты/owner-run команда](../TESTING/ANIMA-F1.3b-Sleep-Checkpoint-Storage-Report-RU.md), exact implementation072464e. Только явный opt-in; full verification NOT_RUN, GAP-12 OPEN.
+**F1.3b.1:** [фактическая реализация/короткие результаты/owner-run команда](../TESTING/ANIMA-F1.3b-Sleep-Checkpoint-Storage-Report-RU.md), exact implementation072464e. Только явный opt-in;58 measurements зарегистрированы, AC-04/05 PASS и AC-06 FAIL, baseline8MiB timeout/full regression NOT_RUN; полный gate не пройден, GAP-12 OPEN.
 
 ## Два значения сна
 
