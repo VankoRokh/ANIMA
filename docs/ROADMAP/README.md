@@ -81,3 +81,5 @@
 ## Правило обновления плана
 
 Изменения текущего выпуска — в [дорожной карте](../roadmap.md), исторические свидетельства — в [истории](../history/stages.md), неизменяемые TV — в [реестре](../TESTING/Results/README.md).
+
+**05.12.2026 — [Архитектурная оценка Sleep F1.3b.2](ANIMA-F1.3b.2-Architecture-Assessment-RU.md): F1.3b.2_ARCHITECTURE_READY_FOR_OWNER_REVIEW.** Варианты A–F, границы доверия и предложение владельцу; production не изменён, C0/R1 не приняты, GAP-12 OPEN.

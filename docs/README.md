@@ -48,3 +48,5 @@
 - Исторические черновики, пока на них ссылаются тесты и отчёты, не перемещать механически: [архивная карта](ARCHIVE/Development_Snapshots.md) и Git сохраняют путь к первичным данным.
 
 **Для обновления документации:** `python3 scripts/update_docs.py --check`, затем `bash scripts/check.sh`. Полный редакционный порядок: [правила документации](documentation.md); исполняемые команды: [Verification](verification.md).
+
+**05.12.2026 — [Архитектурная оценка Sleep F1.3b.2](ROADMAP/ANIMA-F1.3b.2-Architecture-Assessment-RU.md): F1.3b.2_ARCHITECTURE_READY_FOR_OWNER_REVIEW.** Варианты A–F, границы доверия и предложение владельцу; production не изменён, C0/R1 не приняты, GAP-12 OPEN.
