@@ -2,7 +2,7 @@
 
 **Назначение:** прерываемая пакетная обработка источников с checkpoint, provenance и явными бюджетами. Это не отдельная личность и не синоним перевода Runtime в состояние `sleeping`.
 
-**Проект F1.3b.0 (05.12.2026):** [анализ текущего checkpoint growth и предложение C0](../ROADMAP/ANIMA-F1.3b-Design-Report-RU.md), [будущий протокол](../TESTING/ANIMA-F1.3b-Verification-Plan-RU.md). Новый формат/adapter не реализованы и не утверждены; описание действующего runtime ниже не меняется. GAP-12 OPEN.
+**Проект F1.3b.0 (05.12.2026):** [анализ текущего checkpoint growth и предложение C0](../ROADMAP/ANIMA-F1.3b-Design-Report-RU.md), [будущий протокол](../TESTING/ANIMA-F1.3b-Verification-Plan-RU.md). Проект утверждён владельцем как F1.3b.0_ACCEPTED; [codec2](sleep-text-checkpoint-codec-2.md) реализуется отдельным opt-in adapter в F1.3b.1, без активации Sleep в базовом Runtime. Приёмка реализации пока отсутствует; GAP-12 OPEN.
 
 ## Два значения сна
 

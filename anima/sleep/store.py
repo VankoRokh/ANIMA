@@ -687,6 +687,29 @@ class SleepStore:
             ).fetchall()
         return [self._row_to_checkpoint(row) for row in rows]
 
+    @contextmanager
+    def checkpoint_read_snapshot(self, public_id):
+        """Read WorkItem metadata and ordered raw checkpoint rows in one snapshot.
+
+        The cursor is valid only inside the context. No writes or JSON policy
+        are introduced here: processor-owned codecs validate their own payload.
+        """
+        _validate_work_item_id(public_id)
+        with closing(self._connect()) as connection:
+            connection.execute("PRAGMA query_only = ON")
+            connection.execute("BEGIN")
+            try:
+                row = connection.execute(
+                    "SELECT * FROM work_items WHERE public_id = ?", (public_id,),
+                ).fetchone()
+                cursor = connection.execute(
+                    "SELECT * FROM work_item_checkpoints WHERE work_item_id = ? "
+                    "ORDER BY sequence, row_id", (public_id,),
+                )
+                yield self._row_to_work_item(row), cursor
+            finally:
+                connection.rollback()
+
     def get_latest_checkpoint(self, public_id):
         _validate_work_item_id(public_id)
         with closing(self._connect()) as connection, connection:

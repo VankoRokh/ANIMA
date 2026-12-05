@@ -2,6 +2,8 @@
 
 Дата: **05.12.2026**. Статус **PROPOSED / OWNER_DECISION_REQUIRED**. Связан с [проектом C0](../ROADMAP/ANIMA-F1.3b-Design-Report-RU.md). Production candidate, форматы и критерии ещё не утверждены. Основная сравнительная матрица и full regression **NOT_RUN**; этот документ не команда допуска к реализации.
 
+**Последующее решение владельца 05.12.2026 — F1.3b.0_ACCEPTED:** протокол и точные AC-01–AC-11 утверждены; дополнительный guard cumulative logical writes при256 C≤B обязателен. Утверждены C0/representation2, semantic processor@1, opt-in, schema3 и legacy continuation без миграции. Текст предложений ниже фиксирует исходную методику и не меняет thresholds; статус PROPOSED выше исторический. [Решение](../ROADMAP/ANIMA-F1.3b-Design-Report-RU.md), [точный codec contract](../system/sleep-text-checkpoint-codec-2.md). Приёмки candidate этим решением нет.
+
 ## 1. Идентичность и область
 
 Baseline B: принятая основа `7b36cacb4715e4a275c9efd9aea31ebab45c4e85`, implementation subtrees `6d5b433473ea1ec52bf864bb551a27d719c0e412`. Фиксировать commit + tree и отдельно `anima/labs/scripts/tests/config` IDs. Future candidate C получает собственный чистый implementation SHA **до** испытаний. Последующий documentation SHA не наследует результаты без раскрытия tree identity. Исторический F1.1 `23ccf241a490874b7a5d68c650b9610e881784b9` — дополнительный ориентир, не замена свежему контролю B.
