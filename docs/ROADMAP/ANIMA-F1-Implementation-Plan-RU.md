@@ -4,6 +4,8 @@
 
 Основания: [диагностический отчёт](../RESEARCH/ANIMA-F1-Readiness-Report-RU.md), [предлагаемый протокол](../TESTING/ANIMA-F1-Verification-Plan-RU.md), [канонический roadmap](../roadmap.md), [принятый F0](../TESTING/ANIMA-F0-Completion-Report-RU.md). Утверждённая концепция и выбранный baseline не пересматриваются. Конкретные исправления допускаются только отдельным заданием после рассмотрения этих документов.
 
+**Актуализация 05.12.2026:** F1.2_ACCEPTED_SCOPED с AC-03 FAIL и F1.3a_ACCEPTED_SCOPED сохранены; текущее состояние задаёт [roadmap](../roadmap.md). [Отдельный проект F1.3b.0](ANIMA-F1.3b-Design-Report-RU.md) и [протокол](../TESTING/ANIMA-F1.3b-Verification-Plan-RU.md) подготовлены, production Sleep changes NOT_RUN. Следующая запись и предложения ниже сохраняют исторический контекст F1.0; не назначают текущие статусы испытаний.
+
 **Последующее отдельное решение04.12.2026:** F1.1 принят; разрешён только [F1.2 Raw association candidate](../TESTING/ANIMA-F1.2-Raw-Optimization-Report-RU.md), с call-local byte verification/legacy fallback и неизменными contracts. Это не утверждение всего предложенного ниже F1 плана; full matrix/regression F1.2 NOT_RUN, F1.3 не начат.
 
 ## 1. Порядок и основания приоритетов
