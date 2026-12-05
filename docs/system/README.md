@@ -4,6 +4,8 @@
 
 **Срез:** 14 ноября 2026 года; реализация в [`build_core`](../../anima/core/assembly.py) и [`anima.release_v01`](../../anima/release_v01.py). Эта страница описывает, **что подключено и откуда вызывается**, а не назначает статус выпуска. Состояние приёмки — в [карточке v0.1](../versions/v0.1/acceptance.md).
 
+**Дополнительный opt-in маршрут F1.4.1,06.12.2026:** [Service lifecycle](service-lifecycle.md) — один owner Runtime с bounded Core outbox/control/wait, без Sleep/LLM/tools/auto_core. [Короткие результаты и оставшаяся qualification](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md), source36e2a7a. Основные профили ниже не включают его автоматически и не меняют принятую F1.3a.
+
 ## Принцип и границы
 
 ANIMA сохраняет Identity, State, первичные Events, Memory, Goals/Tasks и проверку отдельно от сменяемых FAST/DEEP. Наличие кода или успешного эксперимента не означает обязательное подключение механизма к базовому профилю.

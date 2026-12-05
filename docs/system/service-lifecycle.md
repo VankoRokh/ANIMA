@@ -1,0 +1,63 @@
+# Минимальное непрерывное обслуживание F1.4
+
+Реализовано как **явный opt-in**, implementation `36e2a7aea390d2cd9677b1b2574256787a725f7f`. Техническая квалификация не завершена: [отчёт F1.4.1](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md). Обычные `main`/CLI/`anima.release_v01` сохраняют прежний путь. Это не Standby, не Sleep consolidation и не автономный исполнитель целей.
+
+## Запуск и control
+
+Из корня репозитория, на отдельном совместимом приватном экземпляре:
+
+```bash
+.venv/bin/python -B -m anima.service --data-dir /home/vanko/ANIMA-Service-Instances/example-f14
+```
+
+Новый каталог получает обычный no-tools release profile. Несовместимый существующий sandbox profile отвергается, а не переписывается. Сохраняется прежний cooperative `.anima-v01.lock`; это не защита от доверенного локального кода, обходящего lock. Нужны Linux/POSIX и реальные stdin/stdout file descriptors. Никакого сетевого authentication API не добавлено.
+
+Протокол — UTF-8 JSONL, schema `anima.service/1`, один frame/команда в работе:
+
+```json
+{"op":"status"}
+{"op":"report","text":"Короткое наблюдение оператора"}
+{"op":"search_events","query":"наблюдение"}
+{"op":"context","query":"наблюдение"}
+{"op":"stop"}
+```
+
+Report/search/context переиспользуют существующий ReleaseSession; источник Core, Goal или Tool нельзя объявить control-командой. Status/ready содержат компактные service metadata, не вызывают Runtime.snapshot, Raw scan или index sync. Явные foreground search/context сохраняют свой прежний indexing/provenance маршрут. Default release имеет пустые source registries: service доставляет только уже admitted outbox, новых наблюдений не выдумывает. При отсутствии dispatcher metadata/turn сообщает `NOT_CONFIGURED`.
+
+Frame до JSON decode ограничен64KiB, незавершённый frame один, срок сборки5s с первого byte. Чтение конечными квантами не вызывает blocking readline и не забирает следующую команду заранее. Blank lines игнорируются. Повреждённые UTF-8/JSON дают `INVALID_FRAME`; JSON null/не-объект/нестроковый op — `INVALID_CONTROL`. Oversized, truncated EOF и timeout имеют отдельные terminal причины. Неизвестная команда/неверные поля дают `PROTOCOL_ERROR` без admission события. Ничего не обрезается в допустимом тексте report; его прежний лимит4096chars, query256 сохраняется.
+
+## Lifecycle и unit
+
+Один startup/recovery/wake → RUNNING ↔ WAITING → STOPPING → STOPPED. WAITING остаётся живой awake-сессией; нового persisted статуса AnimaState нет. Worker однопоточный. Ready control/stop проверяется до очередного due service turn. EOF, SIGINT и SIGTERM запрашивают остановку; handler не выполняет storage операции.
+
+`Runtime.service_turn` требует успешного awake startup/recovery и тот же owner thread. Reentrant service/writer вызовы во время unit отвергаются. Каждая unit вызывает существующий dispatch override с `max_events=1` и прежним reconciliation. Политики stop/deadline/CPU проверяются между units; `_ensure_recovered` не используется как polling primitive. Квота turn8, wall deadline100ms — cooperative: уже начатая операция завершается согласованно.
+
+Startup и normal shutdown сохраняют существующие lifecycle drains до32 и учитываются отдельно от service units. Foreground Runtime entries также могут дренировать outbox; их нельзя скрывать в счётчике background. Семантика Memory/Raw/provenance, acknowledgement и processor interfaces не менялась.
+
+## Бюджеты и наблюдаемость
+
+| Параметр | Реализация |
+| --- | --- |
+| Idle poll | Не чаще1Hz; между empty/NOT_CONFIGURED turns —1s |
+| Busy turns | Интервал не менее100ms после turn |
+| Control/stop wait | Не более250ms за ожидание |
+| SELF CPU allowance |100ms/1s monotonic window; foreground/control CPU учитываются; запрещается новая service unit после исчерпания |
+| Overshoot | Wall/CPU максимумы наблюдаемы; текущая unit/команда не прерывается. CPU spanning operation консервативно заряжается в заканчивающееся окно |
+| Resource admission | Проверки MemAvailable≥2GiB, свободного диска≥max(2GiB,20%), peak SELF RSS≤256MiB; кеш проверки не дольше1s |
+| Output | Конечный nonblocking write/wait, до5s; broken/blocked consumer не запускает новые storage попытки |
+
+Это не hard CPU/RAM cap и не общий Resource Governor. Длительность одной unit зависит от истории Raw; GAP-13 остаётся OPEN. Budget exhaustion останавливает admission с наблюдаемой причиной, данные не удаляются. У controller нет автоматического restart/retry loop.
+
+Runtime metadata `dispatch` считает все попытки/возвраты/ошибки helper, включая startup, foreground, service и shutdown. `returned` означает возврат dispatcher, а `failed` может включать последующую ошибку reconciliation; поля не являются непересекающимися исходами. Metadata `service` учитывает попытки turns/units, в том числе ошибочные; empty unit — тоже вызов. Controller counters/max_turn относятся к завершённым turns, failed attempts остаются в Runtime counters и failure markers. Возвращаемые metadata — независимые копии.
+
+CPU counters относятся к текущему process/service epoch, не сохраняются между перезапусками. Прежние DiagnosticMetrics success-only timings, retention512, coverage и clear не переопределялись; их retained-window percentiles не объявляются статистикой всех операций. Count cap не byte/RSS cap.
+
+## Stop и failure outcomes
+
+Stop request → safe point → один normal Runtime.sleep/save → lock released → `stopped`/STOPPED и exit0. Ответ stop не выдаёт освобождение lock до его фактического завершения. SIGINT/SIGTERM оставляют текущую непрерываемую операцию на safe boundary. Существующие foreground/lifecycle вызовы могут блокировать до своего завершения; конкретные latency гарантии проверяются в квалифицированном профиле, не обещаются для произвольного Raw.
+
+При известной unit/foreground/recovery ошибке cleanup **не вызывает sleep/recovery повторно**. Pending/uncertain и receipts сохраняются, lock освобождается, выдаются FAILED/BUDGET_EXHAUSTED и exit1. Следующее восстановление — только при новом ручном запуске. Ошибка normal sleep/save — STOP_FAILED, не STOPPED, без второй попытки. Durable awake после ошибки не означает живой процесс; service phase и exit code имеют приоритет над Runtime ready metadata. Общей транзакции всех файлов/БД и power-loss гарантии не добавлено.
+
+Sleep modules/jobs, auto_core, execution capabilities отвергаются этой сборкой. Нет LLM, новых источников, целей, persistent Standby, C0/R1 или продолжения F1.3b. [Решение F1.3b](../ROADMAP/ANIMA-F1.3b-Research-Conclusion-RU.md), GAP-11–13 и ограничения прежних owner acceptances сохраняются.
+
+Код: [service.py](../../anima/service.py), [Runtime](../../anima/runtime.py), [release composition](../../anima/release_v01.py). Проверки: [Runtime boundary](../../tests/test_service_runtime.py), [control/budgets](../../tests/test_service_control.py), [lifecycle/fault/signals](../../tests/test_service_lifecycle.py).

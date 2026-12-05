@@ -229,3 +229,7 @@ snapshot: "полный SHA проверенного commit"
 ## Подготовка испытаний F1.4
 
 [Предлагаемый протокол F1.4](ANIMA-F1.4-Verification-Plan-RU.md) — OWNER_DECISION_REQUIRED, future candidate и full plans отсутствуют. [Readiness](../RESEARCH/ANIMA-F1.4-Readiness-Report-RU.md) фиксирует8PASS коротких проверок существующей принятой основы, не проверку реализации F1.4. [Решение F1.3b](../ROADMAP/ANIMA-F1.3b-Research-Conclusion-RU.md) сохраняет C0 AC-06 FAIL, R1 AC-06 NOT_RUN,8MiB незавершёнными и GAP-12 OPEN.
+
+## F1.4.1 — service lifecycle
+
+[Канонический отчёт](ANIMA-F1.4-Service-Lifecycle-Report-RU.md) — **F1.4.1_PARTIAL_AWAITING_OWNER_RUNS**, exact implementation36e2a7a,127PASS targeted и3926collected IDs (3869baseline+57new). [Протокол](ANIMA-F1.4-Verification-Plan-RU.md) утверждён отдельным заданием;145immutable plans (143qualification/R-08/full regression) ещё NOT_RUN. Предыдущий раздел F1.4.0 отражает подготовку до разрешения реализации.

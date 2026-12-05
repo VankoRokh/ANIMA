@@ -1,3 +1,5 @@
+**Последующее решение владельца в задании F1.4.1, запись06.12.2026:** I-01–I-05, профиль и точные F14-AC01–12 утверждены. [Реализация36e2a7a и короткие результаты](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md) имеют статус **F1.4.1_PARTIAL_AWAITING_OWNER_RUNS**; full series/R-08/full regression NOT_RUN. Пороговые значения ниже не менялись. Исходный PROPOSED/NOT_STARTED текст сохраняет момент подготовки d0679af; актуальная матрица результатов находится в отчёте, приёмки реализации пока нет.
+
 # ANIMA — предлагаемый план реализации F1.4
 
 Дата: **05.12.2026**. **PROPOSED / OWNER_DECISION_REQUIRED.** Реализация NOT_STARTED. Основа — принятая F1.3a `7b36cacb4715e4a275c9efd9aea31ebab45c4e85`, без C0/R1. [Readiness](../RESEARCH/ANIMA-F1.4-Readiness-Report-RU.md), [протокол](../TESTING/ANIMA-F1.4-Verification-Plan-RU.md), [решение F1.3b и требования M1](ANIMA-F1.3b-Research-Conclusion-RU.md).
