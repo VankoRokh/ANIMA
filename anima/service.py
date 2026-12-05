@@ -141,6 +141,10 @@ class FDControl:
                     value = json.loads(raw.decode('utf-8'))
                 except (UnicodeError, ValueError, RecursionError) as error:
                     raise ServiceFailure('INVALID_FRAME') from error
+                # None is the wait/no-frame sentinel. A JSON null (or another
+                # non-command value) must never disappear as an idle wakeup.
+                if type(value) is not dict or type(value.get('op')) is not str:
+                    raise ServiceFailure('INVALID_CONTROL')
                 return value
             if len(self.buffer) == FRAME_LIMIT:
                 raise ServiceFailure('FRAME_TOO_LARGE')

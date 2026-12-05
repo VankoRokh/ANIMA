@@ -58,14 +58,14 @@ def test_invalid_utf8_json_and_nesting_are_classified(payload):
 
 def test_frame_boundary_and_no_prefetch_of_second_command():
     with tempfile.TemporaryFile() as f:
-        f.write(b'"'+b'a'*(FRAME_LIMIT-2)+b'"\n{"op":"stop"}\n');f.seek(0)
+        f.write(b'{"op":"'+b'a'*(FRAME_LIMIT-9)+b'"}\n{"op":"stop"}\n');f.seek(0)
         c=FDControl(f)
         try:
             value=None
             for _ in range(17):
                 value=c.read(0)
                 if value is not None:break
-            assert len(value)==FRAME_LIMIT-2 and c.peak_buffer==FRAME_LIMIT and not c.buffer
+            assert len(value['op'])==FRAME_LIMIT-9 and c.peak_buffer==FRAME_LIMIT and not c.buffer
             assert c.read(0)=={'op':'stop'}
         finally:c.close()
 
@@ -173,3 +173,12 @@ def test_broken_output_is_finite_and_does_not_operate_storage(monkeypatch):
         try:
             with pytest.raises(BrokenPipeError):out({'op':'ready'})
         finally:out.close()
+
+
+@pytest.mark.parametrize('payload',[b'null\n',b'true\n',b'[]\n',b'{}\n'])
+def test_json_values_cannot_be_mistaken_for_no_control_frame(payload):
+    with tempfile.TemporaryFile() as f:
+        f.write(payload);f.seek(0);c=FDControl(f)
+        try:
+            with pytest.raises(ServiceFailure,match='INVALID_CONTROL'):c.read(0)
+        finally:c.close()
