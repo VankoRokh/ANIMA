@@ -100,7 +100,12 @@ class StagedTextConsolidationProcessor(SleepProcessor):
     def _validate_envelope(self, work_item, state):
         _require(type(state) is dict and set(state) == CHECKPOINT_FIELDS,
                  "unknown or invalid checkpoint representation")
-        initial = self._initial_checkpoint(work_item)
+        self._validate_envelope_with_initial(state, self._initial_checkpoint(work_item))
+
+    @staticmethod
+    def _validate_envelope_with_initial(state, initial):
+        _require(type(state) is dict and set(state) == CHECKPOINT_FIELDS,
+                 "unknown or invalid checkpoint representation")
         for key in ("codec", "work_item_id", "source", "limits"):
             _require(state[key] == initial[key], "checkpoint binding/codec/limits mismatch")
         _require(type(state["source"]) is dict and set(state["source"]) == {"kind", "id"},
@@ -150,9 +155,23 @@ class StagedTextConsolidationProcessor(SleepProcessor):
         legacy = type(checkpoint) is dict and set(checkpoint) == LEGACY_FIELDS
         if legacy:
             self.canonical._validate_checkpoint(checkpoint)
-        else:
-            self._validate_envelope(work_item, checkpoint)
-        expected = self._initial_checkpoint(work_item)
+        # One call-local seed/binding, never a cross-call validation cache.
+        initial = self._initial_checkpoint(work_item)
+        validator = self._validate_envelope
+        plain_validator = getattr(validator, "__func__", None) is (
+            StagedTextConsolidationProcessor._validate_envelope
+        )
+
+        def validate_envelope(state):
+            if plain_validator:
+                self._validate_envelope_with_initial(state, initial)
+            else:
+                # Preserve specialized/instance overrides without new arguments.
+                validator(work_item, state)
+
+        if not legacy:
+            validate_envelope(checkpoint)
+        expected = initial
         fragments = [] if collect else None
         last_id = None
         last_state = None
@@ -163,8 +182,8 @@ class StagedTextConsolidationProcessor(SleepProcessor):
                      "reader WorkItem identity mismatch")
             for sequence, row in enumerate(rows):
                 _require(row["sequence"] == sequence, "non-contiguous checkpoint sequence")
-                state = _strict_json(row["checkpoint_json"])
                 if legacy:
+                    state = _strict_json(row["checkpoint_json"])
                     _require(type(state) is dict and set(state) == LEGACY_FIELDS,
                              "mixed checkpoint representations")
                     self.canonical._validate_checkpoint(state)
@@ -172,10 +191,35 @@ class StagedTextConsolidationProcessor(SleepProcessor):
                     if row["local_result_json"] is not None:
                         _strict_json(row["local_result_json"])
                 else:
-                    self._validate_envelope(work_item, state)
-                    batch = _strict_json(row["local_result_json"])
-                    self._validate_batch(work_item, batch, sequence)
-                    expected = self._advance(expected, batch)
+                    raw = row["checkpoint_json"]
+                    if not plain_validator:
+                        state = _strict_json(raw)
+                        validate_envelope(state)
+                    try:
+                        batch = _strict_json(row["local_result_json"])
+                        self._validate_batch(work_item, batch, sequence)
+                        next_expected = self._advance(expected, batch)
+                    except (ValueError, TypeError, KeyError):
+                        # Keep the former CP-before-batch diagnostic precedence.
+                        if plain_validator:
+                            validate_envelope(_strict_json(raw))
+                        raise
+                    if plain_validator:
+                        if isinstance(raw, str):
+                            try:
+                                encoded = raw.encode("utf-8")
+                            except UnicodeEncodeError:
+                                encoded = None  # let the original decoder decide
+                        else:
+                            encoded = raw if isinstance(raw, bytes) else None
+                        if encoded == canonical_bytes(next_expected):
+                            # Exact equality proves every CP field, not merely its
+                            # last digest. Every batch was strictly checked above.
+                            state = next_expected
+                        else:
+                            state = _strict_json(raw)
+                            validate_envelope(state)
+                    expected = next_expected
                     _require(state == expected, "checkpoint prefix counters/digest mismatch")
                     if collect:
                         fragments.extend(batch["fragments"])
