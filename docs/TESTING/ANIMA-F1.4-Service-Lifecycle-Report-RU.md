@@ -1,6 +1,8 @@
 # ANIMA — F1.4.1: минимальное непрерывное обслуживание
 
-**R1,06.12.2026: F1.4.1-R1_PARTIAL_CPU_LATENCY_CONFLICT**. CPU admission patch не реализован: модель не подтверждает совместимость AC04/AC07 при измеренной стоимости. Независимое исправление AC09 на4440fe0 проверено139targeted PASS, но strict real-time5s FAIL. Актуальные границы и матрица — раздел11; исходный verdict/отрицательные результаты раздела10 сохранены.
+**R2,06.12.2026: F1.4.1-R2_PARTIAL_AWAITING_OWNER_RUNS**. Owner revisionR2 зафиксирована до реализации. Exact d0ff3fa:149targeted PASS, positive burst/background/partial-frame preflight;139owner plans NOT_RUN. Текущая матрица и команда — раздел12; старые verdict не меняются.
+
+**Исторический R1,06.12.2026: F1.4.1-R1_PARTIAL_CPU_LATENCY_CONFLICT**. CPU admission patch не реализован: модель не подтверждает совместимость AC04/AC07 при измеренной стоимости. Независимое исправление AC09 на4440fe0 проверено139targeted PASS, но strict real-time5s FAIL. Актуальные границы и матрица — раздел11; исходный verdict/отрицательные результаты раздела10 сохранены.
 
 **Историческая регистрация исходного F1.4.1.** Дата актуализации: **06.12.2026**. Технический статус: **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**. Все145исполнений зарегистрированы; F14-AC04/07 FAIL, F14-AC09 BLOCKED. Полная регрессия3888PASS/0FAIL/0ERROR/38SKIP, R-08 PASS не отменяют этих ограничений. Приёмки владельца нет. Актуальные результаты — раздел10.
 
@@ -418,3 +420,105 @@ Implementation commit4440fe0 включает только `anima/service.py`/н
 ## 12. F1.4.1-R2 — решение владельца до реализации
 
 06.12.2026 владелец явно утвердил раздельный background CPU budget100ms/1s и измерение AC09 first-byte→newline; delay фактической timeout registration публикуется отдельно. Решение **F1.4.1-R2_PROTOCOL_APPROVED**, effective section6 [протокола](ANIMA-F1.4-Verification-Plan-RU.md), hash `0c64f9fd909a94c1eb2c78194db5cfb7f857a967a98e8dfa6885e92726827113`. При записи этого решения implementation R2 ещё не начата. Основа85ee4c4/R1implementation4440fe0. Исторические F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED, AC04/07FAIL/AC09BLOCKED и R1 CPU model/strict wall FAIL не пересматриваются.
+
+### 12.1. Реализация и новые границы учёта
+
+**Текущий технический статус: F1.4.1-R2_PARTIAL_AWAITING_OWNER_RUNS.** Short preflight положителен; полный набор gates ещё не выполнен и owner acceptance не объявлена. Это новая утверждённая редакция, не исправление исторических verdict путём пересчёта порогов после результатов.
+
+| Объект | SHA / назначение |
+| --- | --- |
+| Исходный documentation/R1 | `85ee4c4a74bcf4b0aea203d54949acbe364c2622` / `4440fe0c49199fa4c7f5f93cd5a8b9caaa3b14fb` |
+| Owner decision/protocol commit **до** реализации | `429487f31527594f24cc5e99ce3f54b433b2af03`; section6 [протокола](ANIMA-F1.4-Verification-Plan-RU.md), F1.4.1-R2_PROTOCOL_APPROVED |
+| **Implementation R2** | **`d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5`** |
+| Рабочая ветка | `codex/anima-f1-4-1-r2` |
+| Baseline B | `7b36cacb4715e4a275c9efd9aea31ebab45c4e85`, принятая F1.3a |
+| Immutable candidate checkout | `/home/vanko/Projects/ANIMA-F1.4-R2-d0ff3fa-20261206T123056Z` |
+| Новые Evidence / scratch | `/home/vanko/ANIMA-Evidence/development-sources/F1.4.1-R2-20261206T123056Z/` / `/home/vanko/ANIMA-Test-Scratch/F1.4.1-R2-20261206T123056Z/` |
+
+ServiceLoop использует `BackgroundCpuWindow`, совместимое расширение прежнего CpuWindow. Прежний публичный CpuWindow/его SELF sampling test не переопределены скрытно; новый service budget явно имеет `cpu_accounting.scope=background_units`. Допуск каждой unit проверяется перед началом; полный CPU scope включает dispatcher/ack/reconciliation/result checks, empty и failed units тоже учитываются. При переходе окна полная стоимость начатой unit консервативно заряжается в ending window; следующая после исчерпания ждёт. До/после units stop/deadline и прежние квоты сохраняются.
+
+Runtime.service_turn получил **необязательный** trusted local `unit_context`, default nullcontext. Generic dispatcher/processor signatures и JSON control не менялись; overrides drain и reconciliation сохранены. В проекте нет specialised service_turn overrides, которым передаётся новый обязательный аргумент. Runtime guards/failure propagation/ledger/Raw/provenance/recovery и транзакционные границы не изменены. В finally metering только CPU/metadata, без retry/sleep/ack. Все прежние service tests проходят.
+
+Скалярный CPU accounting: background_seconds (полные unit scopes), commands_seconds (handle/control command + response, включая ошибки/stop), epoch_self_seconds, process_self_seconds и other_epoch_seconds. Framing/control-policy CPU и shutdown в epoch относятся к other; startup входит в process SELF и имеет отдельные markers. На промежуточном status незавершённый command scope ещё не включён в completed commands total; поэтому это моментальный снимок, не точная финальная разметка каждой инструкции. Whole SELF RUSAGE после worker отдельно включает последующий observer overhead. Ничего не вычитается из опубликованного SELF, 100ms не объявляется hard overall CPU cap.
+
+FDControl R1 byte/newline guards и O(1) frame metadata сохранены. R2 измеряет assembly first-byte→newline; на deadline/после него отказ. Для incomplete frame FRAME_TIMEOUT и фактическая notice latency отдельно. Исторический R1 strict first-byte→reject FAIL не превращён задним числом в PASS. R1 CPU model также сохранена: её вывод относился к прежнему SELF budget, а не к R2 background-only scope.
+
+### 12.2. Short RED/GREEN, binding и методика
+
+До измерений frozen `before-implementation.json`/`measurement-freeze.json` фиксируют owner revision hash `0c64f9fd909a94c1eb2c78194db5cfb7f857a967a98e8dfa6885e92726827113`. Исходный section3/hash `a5b5c56a913a661d1fd5b65e9369d18405d9031bd908eb3f27241bcf72e22c50` не менялся. Новый observer **V11**, SHA-256 `a3258b2623677d754f893b2d3cef60cb426fc52fa182f3bdb828316cef44b273`, — versioned копия V10: те же workload/corpus/timing/semantic readback, добавлены R2 budget audit и partial-runtime case. Все свежие B/R2 пары используют один V11. Real-FD observer V2 имеет отдельный hash в frozen plan. V10/Sleep Observer V3, старые145cases и R1 модели/отрицательные Evidence не менялись.
+
+RED нового CPU набора:5FAIL/1PASS на прежнем коде, сохранены XML/stdout. Затем75PASS service checks и10PASS нового CPU модуля. Exact d0ff3fa short run `f141r2-short-20261206T123056Z`: **149PASS /0FAIL/0ERROR/0SKIP**, JUnit18,043s, плюс4real-FD cases. A2 COMPLETED, оба steps exit0; A3 CONSISTENT/authoritative/issues[],missing[],unsupported[]. Проверены CPU без foreground charge, exhaustion, spanning/multi-window unit, failed unit charged once, stop/EOF/SIGINT/SIGTERM при исчерпанном background, все прежние default/specialised/lifecycle/agent/EventRetrieval/Memory/provenance/recovery targets.
+
+Collected3948IDs=3938R1+10new, исходные test files не менялись. Collection не является full execution: полная регрессия3948 ещё **NOT_RUN**. Новые SourceRef/форматы/кэш/LLM/Sleep/tools не добавлены.
+
+Каждый primary run новый, source/tree clean/exact, fresh synthetic instance/seed131, scratch вне Evidence, RAM/free-disk guards, AS1GiB в probe family. Primary stdout/JUnit/artifacts/физические SQLite/Raw/state snapshots и A2/A3 сохранены. `preflight-summary.json` содержит10case runs+short plan, source/hashes/CPU/ID data; каждый case имеет native receipt. Служебная первая попытка подготовить длинный partial-backlog ID была отклонена штатным80-character guard **до** исполнения; сокращён только label pback, guard/нагрузка/observer не менялись. Пустой scratch и запись подготовки сохранены, completed workload не перезапускался.
+
+### 12.3. AC07: свежие matched burst B/R2
+
+Все128report commands и producer queue wait сохранены. По3fresh repeats, порядок B/C,C/B,B/C, одинаковые corpus hashes и meaningful Event/Memory/provenance readback; technical UUID/timestamps между instances отдельно. Все6144samples старой серии сохраняются отдельно и не смешаны с768samples этих6runs.
+
+| Repeat | B p95, ms | R2 p95, ms | B SELF CPU, s | R2 SELF CPU, s | R2 background / commands / other epoch CPU, s | R2 RSS, KiB |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| r1 | 1587.589615 | 1681.809843 | 1.740492 | 1.791729 | 0.001244365 / 1.426427094 / 0.028972488 | 36568 |
+| r2 | 1666.993481 | 1591.385661 | 1.799939 | 1.694763 | 0.001690328 / 1.333560911 / 0.028103653 | 36196 |
+| r3 | 1630.609158 | 1919.444492 | 1.783209 | 2.010619 | 0.002780927 / 1.645296012 / 0.032049618 | 36592 |
+
+Nearest-rank ceil(q*n)-1, затем median3 отдельных p95: B=**1630,609158ms**, R2=**1681,809843ms**, ratio=**1,031399729**, пределR2=**1956,730990ms**. **PASS этой группы**; ухудшение3,139973%, а не прежние20,3738%. Это новые измерения другой редакции/контролей, не исправление old36e2a7a FAIL и не опровержение R1 модели. Min/max/p50/p99 каждого повторa, raw samples/IDs — `preflight-burst-results.json` и artifacts. Все повторы сохранены; baseline variation учитывается свежими matched controls. Остальные7command/burst groups ещё требуют квалификации.
+
+Run IDs: `f141r2-pf-burst-{b|c}-b-burst-n128-b0-ordinary-r{1|2|3}-control-20261206T123056Z`; полные paths/hashes — `preflight-burst-plans.json` и per-run registrations. CPU audit не подмешан в ordinary p95.
+
+### 12.4. Реальное обслуживание, фон и AC09
+
+| Case (на d0ff3fa) | Итог / измерение | CPU background / commands / whole SELF, s | Pending / receipts | RSS, KiB |
+| --- | --- | --- | --- | ---: |
+| backlog/512/ordinary | ready→empty 23.066565s | 2.734513143 / 0.000009265 / 4.138177 | 0 / 128 | 46012 |
+| backlog/128/audit | ready→empty 12.023656s | 1.341312056 / 0.000008088 / 2.078081 | 0 / 128 | 45972 |
+| idle/512/ordinary | 2s idle, SELF 0.115922% | 0.001559527 / 0.000009372 / 0.380826 | 0 / 0 | 36048 |
+| partial-backlog/128/audit | FRAME_TIMEOUT | 0.618221921 / 0.000000000 / 1.387896 | 42 / 86 | 45744 |
+
+Native IDs: `f141r2-pf-runtime-c-b-idle-n512-b0-ordinary-r1-control-20261206T123056Z`; `f141r2-pf-backlog-c-t-backlog-n512-b128-ordinary-r1-control-20261206T123056Z`; `f141r2-pf-backlog-c-t-backlog-n128-b128-audit-r1-control-20261206T123056Z`; `f141r2-pf-pb-c-t-pback-n128-b128-audit-r1-control-partial-20261206T123056Z`.
+
+Ordinary128/history512: startup доставил32, service96,97unit calls с одной empty, total99dispatcher calls с shutdown. Все128receipts/pending0;23,066565s≤30s от ready, startup1,481472s/shutdown0,018252s отдельно. PeakRSS46012KiB<256MiB, retained trace≤391/timings≤130. Short idle Raw/state hashes неизменны, CPU0,115922%≤1%; **не** обязательные30s×3. Max normal safe в shortcases0,520229ms, max ordinary turn133,493284ms при cooperative100ms; начатая unit не прерывалась. Это short observations, не полные p95 gates.
+
+AC04: в representative audit подтверждён151service admission (97normal+54partial): до каждой unit fresh allowed=true, max_events1; каждый recorded overshoot=max(0,used−0,1)≤CPU соответствующей последней unit. Spanning/multi-window cases также явно покрыты управляемыми clocks. Ordinary backlog max background overshoot38,217288ms; audit backlog23,322327ms. Controller/foreground CPU не скрыты в другом budget и не выданы за background. Busy SELF не сравнивается с idle1% и не объявляется hard10% cap.
+
+Partial-runtime: first byte7598,210098450, deadline7603,210098450, rejected7603,223184034, **notice delay13,085584ms**. Deadline попал внутрь уже выполняемой service unit (подтверждено independent helper start/end); unit закончилась согласованно, затем явный FRAME_TIMEOUT/actor exit1, без sleep/retry. Startup32+service54=86receipts;42оставшихся IDs сохранены pending, receipt/pending sets disjoint и вместе равны128admitted. Raw/finalized ledger/events_processed/provenance согласованы; никаких автоматических ack/drop для42не произошло. Это ожидаемый negative control, A2 parent exit0 не выдаётся за успешный normal shutdown.
+
+Real-FD V2: до границы valid assembly<5s; at/after и incomplete дают FRAME_TIMEOUT, accepted_at=null; exact at5s/после5s newline внутри одного quantum дополнительно проверены controlled clocks. Фактические delays после deadline0,075460/0,268530/0,266259ms опубликованы в `artifacts/real-fd.json`, не округлены до нуля и не сравнены с новым выдуманным допуском. По R2 они отдельная метрика, не gate assembly. Runtime partial даёт дополнительный delay13,085584ms, также не скрыт. Ни один late-completed frame не принят. Исторический R1 strict wall FAIL остаётся исходным результатом.
+
+### 12.5. Матрица F14-AC01–12, редакция R2
+
+Все новые results ниже относятся только к **d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5**, protocolR2 и V11/V2. Baseline performance сравнивается с7b36. Old36e2a7a/R1SHA4440fe0 не получают новых PASS; их матрицы разделов10/11 сохраняются.
+
+| ID | Фактический статус R2 | Основание / область |
+| --- | --- | --- |
+| F14-AC01 | PASS targeted |149targeted, single owner/lock/reentrancy/lifecycle/failure/real signals; full repeated timing pending |
+| F14-AC02 | PASS targeted/audit |1event/unit,8/turn,deadline guards;151independent audited units, max turn overshoot опубликован; full repeats pending |
+| F14-AC03 | NOT_RUN полный gate |2s idle positive0,115922%, no Raw/state changes;12fresh30s cases остаются |
+| F14-AC04 | PASS short scoped |10new CPU tests включая spanning/multi-window/fail/stop;151actual audited admissions и per-unit charge bound; formal146case series pending |
+| F14-AC05 | NOT_RUN полный gate |ShortRSS≤46012KiB/trace391/timings130/frame cap tests PASS; все128/512repeats ещё не получены |
+| F14-AC06 | NOT_RUN полный gate |Short startup/shutdown/safe укладываются, targetstop tests PASS; p95/full signals qualification pending |
+| F14-AC07 | NOT_RUN весь gate |Burst/B128median3 PASS1,031399729; ordinary backlog128/history51223,066565s PASS одного repeat; remaining7groups/all backlog repeats pending |
+| F14-AC08 | PASS targeted/short |149targets,3matched semantic pairs, physical readback IDs/ledger/receipts; partial42pending preserved; full compatibility pending |
+| F14-AC09 | PASS short по R2 |12deadline tests controlled before/at/after;4real-FD и1Runtime partial expected timeout, notice delays отдельно; qualification repeats pending |
+| F14-AC10 | NOT_RUN отдельный R-08 |Default/noLLM/specialised target checks PASS; exact R2 R-08 plan prepared, не исполнен |
+| F14-AC11 | NOT_RUN full regression |3948collected=3938R1+10new, missing0;149targetedPASS не заменяют full JUnit/skip classification |
+| F14-AC12 | NOT_RUN полный gate |Short exact SHA/observer/corpus/inputs/A2/A3 verified, immutable full plans checked; оставшиеся primary results NOT_RUN |
+
+### 12.6. Самостоятельная квалификация и завершение
+
+**149 immutable plans =146qualification +1completed targeted/real-FD plan +отдельные R-08/full.** Уже завершённые10планов reused:6fresh burst pairs, ordinary backlog512, audit backlog128, partial Runtime и shorttarget/realFD; они не запускаются повторно. **139PREPARED/NOT_RUN.** Short2s idle вне formal30s gate, не подмена. Manifest `owner-series.json` содержит каждый полный ID/SHA/tree/spec/plan hash; sameV11 на всех matched B/C, fresh independent instances,3repeats/чередование порядка. Новые кейсы не являются повтором old145series на36e2a7a.
+
+Квалификация включает все72matched idle/commands/burst,30backlog0/1/8/32/128×hist128/512,6audit,30EOF/signals/partial-stop,5invalid,3partial-runtime; плюс completed real-FD/targets. R-08=`f141r2-r08-c-20261206T123056Z`; full=`f141r2-full-c-20261206T123056Z`. Full JUnit исполняет все3948, без deselection; headless child env очищает DISPLAY/WAYLAND_DISPLAY прежним способом. Будущие SKIP классифицируются по primary XML, не PASS; исходная headless область37desktop/1Tk остаётся ограничением, а не обещанием будущих counts.
+
+Команда (режим `--check` уже выполнен, без исполнения оставшихся139):
+
+```bash
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.4.1-R2-20261206T123056Z/run-owner-series.py
+```
+
+Runner валидирует149plans/inputs/provenance/scratch parents, пропускает COMPLETED, регистрирует A2/A3, останавливается на unexpected failed/incomplete execution и не объявляет criteria PASS по COMPLETED/CONSISTENT. После исполнения требуется отдельная регистрация фактических gates; если p95/resource gate не пройдёт, сохранится FAIL. Owner acceptance не вычисляется.
+
+Runtime/config/tests subtrees документационного HEAD должны остаться exactd0ff3fa; SHA/remote/clean state и посткоммитные static checks — новый `finalization.json`. Source tree/команда/tests не подменяются документационным SHA. Исторические F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED, AC04/07FAIL/AC09BLOCKED, R1 CPU model/strict5s FAIL, F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED, C0 AC-06FAIL, SleepR1 AC-06NOT_RUN и незавершённые8MiB сохранены. GAP-11–13 OPEN. Нет F1.5/Sleep8MiB/M/A/C, main merge, новых полномочий или семантической памяти. Окончательная приёмка остаётся за владельцем.
+
+Документационные проверки R2: **27 PASS /0 FAIL /0 ERROR /0 SKIP**, JUnit8,643s. Diff/generated/static до commit exit0:264pages/2064local links,512Python/21Bash/3JSON, architecture refs valid. Owner command `--check` проверил149immutable plans без исполнения. После commit три static checks повторяются на чистом final documentation SHA через A2/A3; `finalization.json` хранит source/subtree/remote identity.
