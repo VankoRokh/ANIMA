@@ -1,5 +1,7 @@
 # F1.5 — подготовка испытаний длительной устойчивости
 
+**Текущий статус, 06.12.2026: F1.5_PILOT60_PASS_AWAITING_OWNER_2H_RUN.** [Утверждённая редакция2 и пилот60с](#8-утверждённая-редакция-2-пилот-60-с-и-передача-7200-с--06122026). Status109,341ms≤200/report39,399ms≤100;32startup+96service,pending0до30с,A2/A3 CONSISTENT. План7200с проверен без исполнения;команда в разделе8.4. Записи ниже до раздела8 сохраняют прежний draft/отрицательное наблюдение,не текущий запрет передачи.2ч/24ч NOT_RUN.
+
 Дата: 06.12.2026. **F1.5_PREPARATION_READY_FOR_OWNER_REVIEW** — подготовка и короткий пилот зарегистрированы; **допуск к2ч не предоставлен**. [Проект протокола](../TESTING/ANIMA-F1.5-Endurance-Verification-Plan-RU.md) требует утверждения и решения по latency-наблюдению. **2ч/24ч NOT_RUN**; длительная устойчивость не подтверждена.
 
 ## 1. Основа и профиль
@@ -133,3 +135,95 @@ Nearest-rank p95/max **110,454180мс**,p50 **37,867585мс**. Предвари�
 После docs/static checks — документационный commit и рабочая ветка в origin без main merge. Final SHA,post-commit checks,source identity и hashes Evidence в новом finalization.json. **Остановиться до решения владельца; приёмка/допуск автоматически не вычисляются.**
 
 Документационные проверки подготовки: **27 PASS /0 FAIL /0 ERROR /0 SKIP**; diff/generated/static exit0,266страниц/2129локальных ссылок,архитектурные ссылки valid,512Python/21Bash/3JSON syntax. После документационного commit три static checks повторяются на точном чистом SHA через A2/A3. Семь исторических manifest, включая owner acceptance R2, проверены без изменений; подробности — verification.json.
+
+## 8. Утверждённая редакция 2, пилот 60 с и передача 7200 с — 06.12.2026
+
+**F1.5_PILOT60_PASS_AWAITING_OWNER_2H_RUN.** Владелец утвердил протокол с уточнением latency и прямо разрешил новый60с пилот. При положительном результате разрешены подготовка/проверка двухчасового плана и передача владельцу; агент не исполняет2ч. Суточный прогон рассматривается только после регистрации/разбора2ч. Это не приёмка длительной устойчивости.
+
+### 8.1. Решение до исполнения
+
+Основа415913dbb93370c262ca71abd8e1383781f47156, неизменный R2 d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5. [Протокол, редакция2](../TESTING/ANIMA-F1.5-Endurance-Verification-Plan-RU.md) зафиксирован **до пилота отдельным коммитом112917663032baafa0929327ebb82a8f89abb4ba**. Первая status с due5с≤200ms; для due≥30с eligible p95≤100ms в каждом полном300s окне. Первое окно: публикуются оба p95 — eligible9команд и все10; далее все10 eligible. Каждая команда≤500ms,lag≤250ms,pending0 к30с. Старое наблюдение110,454180ms против draft100ms в разделе5/прежнем Evidence не переименовано в PASS. R2 критерии не менялись.
+
+Пилот60с содержит status5/report45/stop60; формальные300s окна **NOT_RUN**. В отличие от старого40с пилота это новый frozen workload, отдельные fresh T data и Run ID; предыдущие испытания не повторялись как та же серия ради PASS.
+
+### 8.2. Frozen inputs и границы
+
+Новый Evidence: **/home/vanko/ANIMA-Evidence/development-sources/F1.5-Pilot60-20261206T164648Z/**. Scratch: /home/vanko/ANIMA-Test-Scratch/F1.5-Pilot60-20261206T164648Z/, раздельные pilot60/owner2h parents. Принятый worktree d0ff3fa чистый, все пять implementation subtrees идентичны принятой основе. Только synthetic trusted T registry,128исходныхRaw и128заранее admitted observations,никаких новых producers/LLM/tools/Sleep. Seed V11 неизменён.
+
+| Frozen материал | SHA256 |
+| --- | --- |
+| External endurance-adapter-v3.py |5a773ba3cceab870b1fd0782d7f2c5345ed4e69dd9f77a42c1278aaf2b0c42b8 |
+| Полный protocol-v2.md |1b3ec6edd5bda5983b3920c9636caf9da8ec7b1ca474b6c0252ee37962cb68a1 |
+| Approved criteria v2 |9f8dff6edef1f658938118ae1637e138888996643830183bcf41e2aa2f4177b2 |
+| Corpus192reports,неизменный |f452877061bc2a72b62417535a4c65071f55e000398d0461042c0c6e21472146 |
+| Pilot60 schedule |47c32fb421be22829629af907f16b4371b71d6d7591ecb5dfe452cb92b6e0ec1 |
+| Pilot A2 plan |448dfbd49348a6b3820d2a34fb90627311ea1f5e968486dd345f092a7667a384 |
+
+V3 переиспользует V2 seed/readback/worker и тот же production FDControl через service. Добавлены поддержка60/7200с, явный30с checkpoint, утверждённые gates/окна, точный measurement-file accounting и parent signal cleanup. Worker не отсоединяется от принадлежащей A2 process group; parent управляет только своим Popen PID, A2 сохраняет финальное владение группой. Нового framework/product cache нет.
+
+Selfchecks до исполнения: syntax,nearest-rank,eligible9 против total10 первого окна,сохранение total p95,partial-window NOT_RUN,accounting self-file/snapshot exclusion. После пилота офлайн проверены все24окна/240команд полного расписания; это тест логики агрегирования, не выполненная квалификация.
+
+Observer потоковый; стоимость включена в child. Parent/proc sampling1с,outbox/storage5с; read-only query после первого IDLE и отдельный checkpoint с плановым началом29,9с. Deadline строго≤30с без допуска; ниже фактические timestamps. CPU300s считается консервативно по enclosing samples+2CLK_TCK ticks, без интерполяции; native internal CPU и observer-bracketed CPU публикуются отдельно. Parent хранит конечный набор samples/corpus вне service SELF; его ресурсы также зарегистрированы. Measurement-files boundary — direct artifacts,включая result/readback/qualification/self-accounting; snapshots и A2 bookkeeping отдельно. Live storage — sampled files/closed snapshots,не непрерывный physical-I/O peak.
+
+### 8.3. Первичный результат пилота
+
+**Run ID: f15-pilot60-t-20261206T164648Z.** A2 COMPLETED,step exit0,termination_reason=null,63,910867с вместе с setup/readback/reopen. A3 **CONSISTENT,authoritative_final=true**,issues/missing/unsupported пусты; проверка receipt повторена без изменения primary artifacts.44artifact specifications:43обязательных,один optional cleanup.90с timeout обоснован прямо разрешёнными60с плюс подготовка/закрытие, а не изменением runtime timeout.
+
+| Команда | Due от ready,с | Начало записи,с | Полная запись,с | Ответ,с | Due→reply,мс | Lag,мс | Предел |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| status-first |5 |5,024656 |5,024665 |5,109341 |109,340874 |24,656454 |≤200ms, PASS |
+| report-000 |45 |45,023454 |45,023465 |45,039399 |39,399369 |23,453625 |индивидуальный≤100ms, PASS;formal window NOT_RUN |
+
+Обе команды≤500ms,lag≤250ms. Proposed/offered/written/accepted/completed **2/2/2/2/2**,uncertain0. Event ID report: ev_3b08ca0b-b8fa-4401-835e-ef41fb4902db. Queue delay и producer lag не исключались. Отдельные два samples не объявлены квалификацией300s p95.
+
+| Свойство | Результат |
+| --- | --- |
+| Startup receipts /ready pending /service delivered |**32/96/96**, не смешаны с foreground |
+| Checkpoint start/finish относительно ready |29,924992/29,925507с, оба≤30с |
+| Pending/receipts checkpoint |**0/128**; first IDLE тоже проверен read-only до30с |
+| Total observed background units |145,включая empty polls;delivered96;budget issues0 |
+| Max observed BG overshoot |12,372346ms,≤соответствующей последней полной unit |
+| Native BG/commands/other epoch CPU |1,289191477/0,013648185/0,055548343с |
+| Полный worker SELF CPU /peak RSS |2,051197с /46140KiB |
+| Parent SELF CPU /peak RSS |0,277754386с /32296KiB,отдельно от worker |
+| Quiet10s conservative CPU bounds |0,3%/0,3%/0,511970% одного ядра;300s CPU NOT_RUN |
+| Trace/timings retained /input peak |138/3 приlimit512;145bytes |
+| Stop request /terminal received от ready |60,010293/60,022100с |
+| Request→safe /normal shutdown /lock release |0,342844/11,149550/11,656335ms;actor exit0 |
+| Startup launch-return→ready |0,812760с;полный startup upper bound с seed3,134783с |
+| Reopen native startup/shutdown |36,567738/10,610504ms,imports вне native boundary;process→ready≤5с проверяется source assertion |
+| Raw до/после reopen |**259/261**,ровно expected lifecycle+2 |
+| Live final/sampled peak storage |945603bytes,seed805163bytes |
+| Measurement files,включая accounting самого себя |686753bytes,snapshots отдельно |
+
+Independent SQL/Raw readback до/после reopen: identity unchanged,session+1; prior events/ledger entries/Memory/Knowledge/source rows exact; все128canonical Core observations совпали с Raw source/producer/occurrence/kind/full payload,все receipts forwarded; report Event присутствует ровно один раз, source links разрешены к полным Raw Events. SQLite integrity/foreign keys и finalized count/state.events_processed согласованы. Это readback отдельным путём, не независимый аудит. Общая power-loss/crash durability здесь не проверялась.
+
+### 8.4. Готовый план самостоятельного запуска
+
+**Run ID: f15-owner2h-t-20261206T164648Z — PREPARED / NOT_RUN.** Snapshot exact d0ff3fa,тот же adapter v3/protocol/corpus; новый fresh instance ещё не создан.7200с от ready,192reports+48status,затем stop/readback/reopen;expected450Raw после stop/452послеreopen. Timeout7300с/grace3с,без24ч/LLM/Sleep8МиБ/F1.6.
+
+Plan SHA256 **972901117a905537fae1f60f1eb21de14dea6330159092b425e7ed243bc94858**. Launcher SHA256 **6e8388d815ee7c20c16a48a1160f29ddf64e34b32df307c9a7647c54d90d4bf3**. Owner2h-handoff.json содержит все bindings/hashes. Native validate/preflight PASS:source SHA/tree/clean,inputs hashes,executable,scratch parent,empty output paths;44artifact specifications. Launcher --check PASS без workload. Он отказывается от повторного запуска начатого Run ID. Native A2 resources={} не hard OS limit; существующие guards сохраняются.
+
+Одна команда владельца:
+
+~~~bash
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.5-Pilot60-20261206T164648Z/run-owner-2h.py
+~~~
+
+Launcher вызывает существующие A2/A3, сохраняет primary outputs в run directory и печатает итог, требующий отдельной регистрации результатов. COMPLETED/CONSISTENT не означает приёмку владельца. Не повторять Run ID; при отклонении сохранить данные и разобрать причину. Условия допуска24ч в протоколе сохранены: после регистрации/разбора2ч и отдельного решения, не автоматически после exit0.
+
+### 8.5. Матрица и границы передачи
+
+| Область | Фактический статус |
+| --- | --- |
+| Протокол/owner decision до запуска |PASS,коммит1129176/frozen hashes |
+| 60с pilot и две latency точки |PASS в утверждённой пилотной области |
+| Startup32/service96/pending0 к30с |PASS,первичные IDs/readback |
+| Stop/readback/reopen/identity/provenance |PASS в коротком сценарии |
+| Immutable7200с plan/one-command check |PASS подготовки,execution NOT_RUN |
+| Formal300s windows /7200с F15-AC01–09 |**NOT_RUN**,полного длительного gate ещё нет |
+| 24ч |**NOT_RUN**,допуск после разбора2ч |
+
+Прежние разделы1–7 фиксируют историческую подготовку до решения владельца. Наблюдение110,454180ms/old100ms и все отрицательные Evidence сохранены; оно не пересчитывается по новой редакции. F1.4.1-R2_ACCEPTED_SCOPED/F1.2 scoped сAC-03FAIL/F1.3a/F1.3b research deferred не пересматриваются. GAP-11–13 OPEN. Runtime/tests/config/scripts/labs неизменны; в Git только docs. Длительные прогоны,Sleep8МиБ,оптимизации,F1.6,M/A/C не выполнялись. После docs/static checks и push ветки работа останавливается на передаче владельцу.
+
+Проверки передачи: **27 PASS /0 FAIL /0 ERROR /0 SKIP** documentation tests;diff/generated/static exit0,266pages/2141local links,architecture refs valid,512Python/21Bash/3JSON syntax. Статические проверки протокольного commit1129176 выполнены до пилота. После финального документационного commit checks повторяются на точном чистом SHA через A2/A3. Сохранность281файла восьми исторических manifest подтверждена;owner7200с run остаётся PREPARED,instance отсутствует. Итоговые SHA/remote/clean и hashes в новом finalization.json/manifest.json,без изменения старых Evidence.
