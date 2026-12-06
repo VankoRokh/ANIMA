@@ -414,3 +414,7 @@ PASS targeted не означает formal acceptance всех профилей.
 Implementation commit4440fe0 включает только `anima/service.py`/новый `tests/test_service_frame_deadline.py`. Документационный SHA, соответствие subtrees, чистота и origin фиксируются после отдельного commit в новом Evidence `finalization.json`; короткие документационные/static checks повторяются на exact final docs SHA. Полная квалификация нового implementation не заявляется по успешным docs checks. Окончательная приёмка остаётся за владельцем.
 
 Документационные проверки R1: **27 PASS /0 FAIL /0 ERROR /0 SKIP**, JUnit8.132s; до коммита штатные diff/generated/static checks exit0 (264pages/2049local links,511Python/21Bash/3JSON). После документационного commit три static checks повторяются через A2/A3 на чистом exact SHA; результаты и hash-манифест — в новом Evidence.
+
+## 12. F1.4.1-R2 — решение владельца до реализации
+
+06.12.2026 владелец явно утвердил раздельный background CPU budget100ms/1s и измерение AC09 first-byte→newline; delay фактической timeout registration публикуется отдельно. Решение **F1.4.1-R2_PROTOCOL_APPROVED**, effective section6 [протокола](ANIMA-F1.4-Verification-Plan-RU.md), hash `0c64f9fd909a94c1eb2c78194db5cfb7f857a967a98e8dfa6885e92726827113`. При записи этого решения implementation R2 ещё не начата. Основа85ee4c4/R1implementation4440fe0. Исторические F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED, AC04/07FAIL/AC09BLOCKED и R1 CPU model/strict wall FAIL не пересматриваются.
