@@ -4,6 +4,7 @@ Local operator JSONL, not a remote authentication boundary. No Sleep, tools,
 model or autonomous goals. The ordinary release_v01 server is unchanged.
 """
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import resource
@@ -56,6 +57,26 @@ class CpuWindow:
 
     def next_window(self):
         return self.started + 1.0
+
+
+class BackgroundCpuWindow(CpuWindow):
+    """Explicit full-unit charges; legacy CpuWindow SELF sampling stays intact."""
+    def _advance(self, now):
+        if now - self.started >= 1.0:
+            self.started += int(now - self.started)
+            self.used = 0.0
+
+    def allowed(self):
+        self._advance(self.clock())
+        self.last = self.cpu()  # An observable process sample, never a charge.
+        return self.used < .1
+
+    def charge(self, seconds, finished_at):
+        self._advance(finished_at)
+        self.used += seconds  # A spanning unit is charged in full to ending window.
+        self.total += seconds
+        self.peak_window = max(self.peak_window, self.used)
+        self.max_overshoot = max(self.max_overshoot, self.used - .1)
 
 
 class ResourceCheck:
@@ -230,7 +251,9 @@ class ServiceLoop:
         self.session, self.runtime = session, session.core.runtime
         self.control, self.emit, self.clock = control, emit, clock
         self.resource_check, self.observer = resource_check, observer
-        self.cpu = CpuWindow(clock, cpu)
+        self.cpu = BackgroundCpuWindow(clock, cpu)
+        self.epoch_cpu_started = cpu()
+        self.command_cpu_total = 0.0
         self.phase = 'STARTING'
         self.counters = dict(turns=0, units=0, processed=0, commands=0,
                              command_failures=0, wall_overruns=0)
@@ -242,16 +265,36 @@ class ServiceLoop:
             self.observer(name, self.clock(), fields)
 
     def status(self):
+        sample = self.cpu.cpu()
+        epoch = max(0.0, sample - self.epoch_cpu_started)
+        accounting = dict(scope='background_units', background_seconds=self.cpu.total,
+                          commands_seconds=self.command_cpu_total,
+                          epoch_self_seconds=epoch, process_self_seconds=sample,
+                          other_epoch_seconds=max(0.0, epoch-self.cpu.total-self.command_cpu_total))
         return dict(schema=PROTOCOL, phase=self.phase,
                     runtime=self.runtime.service_status(), counters=dict(self.counters),
                     max_turn_seconds=self.max_turn_seconds,
                     input_peak_bytes=self.control.peak_buffer,
+                    cpu_accounting=accounting,
                     cpu_window_seconds=self.cpu.used,
                     cpu_max_overshoot_seconds=self.cpu.max_overshoot)
 
     def allowed(self):
         self.resource_check()
         return self.cpu.allowed()
+
+    @contextmanager
+    def background_unit(self):
+        started, cpu_start = self.clock(), self.cpu.cpu()
+        try:
+            yield
+        finally:
+            cost = max(0.0, self.cpu.cpu() - cpu_start)
+            finished = self.clock()
+            self.cpu.charge(cost, finished)
+            self.mark('background_unit', started=started, finished=finished,
+                      cpu_seconds=cost, used_seconds=self.cpu.used,
+                      window_started=self.cpu.started)
 
     def run(self):
         self.phase = 'RUNNING'
@@ -268,6 +311,7 @@ class ServiceLoop:
             if self.control.stop_reason is not None:
                 break
             if request is not None:
+                command_cpu_started = self.cpu.cpu()
                 self.mark('command_start')
                 try:
                     if type(request) is not dict or type(request.get('op')) is not str:
@@ -290,6 +334,7 @@ class ServiceLoop:
                     self.counters['command_failures'] += 1
                     raise
                 finally:
+                    self.command_cpu_total += max(0.0, self.cpu.cpu()-command_cpu_started)
                     self.cpu.allowed()
                     self.mark('command_end')
             now = self.clock()
@@ -299,6 +344,7 @@ class ServiceLoop:
                     outcome = self.runtime.service_turn(
                         should_stop=lambda: self.control.stop_reason is not None,
                         cpu_allowed=self.allowed, monotonic=self.clock,
+                        unit_context=self.background_unit,
                     )
                     self.mark('turn_end', status=outcome['status'],
                               units=outcome['units'], processed=outcome['processed'])

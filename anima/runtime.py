@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import threading
 import time
 
@@ -105,7 +106,7 @@ class Runtime:
         }
 
     def service_turn(self, *, should_stop=None, cpu_allowed=None,
-                     monotonic=None):
+                     monotonic=None, unit_context=None):
         """Opt-in awake service; eight one-event units, 100ms safe-point budget.
 
         Callbacks are trusted local policy, never values from the control JSON.
@@ -120,7 +121,8 @@ class Runtime:
         should_stop = should_stop if should_stop is not None else lambda: False
         cpu_allowed = cpu_allowed if cpu_allowed is not None else lambda: True
         clock = monotonic if monotonic is not None else time.monotonic
-        if not all(callable(x) for x in (should_stop, cpu_allowed, clock)):
+        if (not all(callable(x) for x in (should_stop, cpu_allowed, clock))
+                or (unit_context is not None and not callable(unit_context))):
             raise TypeError("Service policy must be callable")
         self._service_active = True
         self._service_counts["turns_attempted"] += 1
@@ -144,11 +146,12 @@ class Runtime:
                         break
                     units += 1
                     self._service_counts["units_attempted"] += 1
-                    unit = self._drain_core_events(max_events=1)
-                    self._service_counts["units_returned"] += 1
-                    if len(unit) > 1:
-                        raise RuntimeError("Dispatcher exceeded one-event service unit")
-                    turns.extend(unit)
+                    with unit_context() if unit_context is not None else nullcontext():
+                        unit = self._drain_core_events(max_events=1)
+                        self._service_counts["units_returned"] += 1
+                        if len(unit) > 1:
+                            raise RuntimeError("Dispatcher exceeded one-event service unit")
+                        turns.extend(unit)
                     if not unit:
                         status = "IDLE"
                         break
