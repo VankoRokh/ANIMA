@@ -1,5 +1,7 @@
 # F1.5 — подготовка испытаний длительной устойчивости
 
+**Текущий результат,06.12.2026: F1.5_2H_READY_FOR_OWNER_REVIEW.** ВсеF15-AC01–09 PASS в утверждённом T2h профиле;[регистрация и24окна](#10-регистрация-двухчасового-прогона--06122026). Runtime d0ff3fa,240/240commands,0errors/uncertain;24ч NOT_GRANTED/NOT_RUN. Run f15-owner2h-t-20261206T164648Z завершён — старые команды ниже не повторять. Предыдущие PREPARED/NOT_RUN записи сохраняют исторический момент.
+
 **Launcher R1,06.12.2026:** исправлена ошибка предварительного создания output directories;[правильная команда владельцу](#93-исправленная-команда-владельцу). Run f15-owner2h-t-20261206T164648Z и план сохранены,PREPARED/NOT_RUN;после --check artifacts/steps пусты. Исторический launcher раздела8.4 не использовать. Runtime/A2/protocol неизменны.
 
 **Текущий статус, 06.12.2026: F1.5_PILOT60_PASS_AWAITING_OWNER_2H_RUN.** [Утверждённая редакция2 и пилот60с](#8-утверждённая-редакция-2-пилот-60-с-и-передача-7200-с--06122026). Status109,341ms≤200/report39,399ms≤100;32startup+96service,pending0до30с,A2/A3 CONSISTENT. План7200с проверен без исполнения;команда в разделе8.4. Записи ниже до раздела8 сохраняют прежний draft/отрицательное наблюдение,не текущий запрет передачи.2ч/24ч NOT_RUN.
@@ -261,3 +263,139 @@ A2,runtime d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5,adapter v3,approved protocol
 Агент7200с не запускал. После начала запуска этот Run ID нельзя повторять; результаты сначала зарегистрировать и разобрать.24ч,Sleep8МиБ,F1.6 вне ремонта,GAP-11–13 OPEN. Исправление не является приёмкой длительной устойчивости. Итоговые hashes/checks/branch SHA и состояние Run ID фиксируются в новом finalization.json/manifest.json.
 
 Проверки ремонта:8targeted PASS и27documentation PASS,0FAIL/ERROR;diff/generated/static exit0,266страниц/2143local links,architecture refs valid,512Python/21Bash/3JSON syntax. Исходный Evidence manifest полностью проверен;все его файлы неизменны. После документационного commit static checks повторяются на точном SHA;новые результаты вне исходного Run ID.
+
+## 10. Регистрация двухчасового прогона — 06.12.2026
+
+**F1.5_2H_READY_FOR_OWNER_REVIEW.** Все F15-AC01–09 PASS в утверждённом synthetic/headless T-профиле редакции2. Это технический результат одного прогона, **не приёмка владельца и не допуск к24ч**. Полезная background доставка была в начале; дальнейший awake service чередовал команды и ожидание пустого outbox. Непрерывный ingress/произвольная нагрузка не проверялись.
+
+### 10.1. Идентичность, первичные источники и A2/A3
+
+Run **f15-owner2h-t-20261206T164648Z**, первичный каталог **/home/vanko/ANIMA-Evidence/runs/f15-owner2h-t-20261206T164648Z/**. Runtime **d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5**, tree **bb0a41bcffa804a7923022a56093b5d22b26921d**, clean checkout до/после. Документационная основа регистрации fd5d85f22e99f6e6eda76a7a61023a564dc2fe35. Результаты не приписываются последующему docs SHA.
+
+| Материал | Проверенный SHA256 |
+| --- | --- |
+| Immutable plan |972901117a905537fae1f60f1eb21de14dea6330159092b425e7ed243bc94858 |
+| Approved protocol v2 |1b3ec6edd5bda5983b3920c9636caf9da8ec7b1ca474b6c0252ee37962cb68a1 |
+| Approved criteria v2 |9f8dff6edef1f658938118ae1637e138888996643830183bcf41e2aa2f4177b2 |
+| Launcher R1/v2 |ebff43927f6f043078a7fc642db49a049fc01c05a0197abc3c010ae113ebe729 |
+| Adapter v3 |5a773ba3cceab870b1fd0782d7f2c5345ed4e69dd9f77a42c1278aaf2b0c42b8 |
+| Corpus |f452877061bc2a72b62417535a4c65071f55e000398d0461042c0c6e21472146 |
+| Full schedule |dcec362a75e9d2e39338081279a1fc59c1b1afed3aae9960da3906ca17c5a781 |
+
+Все11declared inputs проверены по bytes/hash; result.config совпал с frozen config,расписание с корпусом. Native A2 terminal: **COMPLETED,step exit0,signal=null,termination_reason=null**, execution7203,481419с/step7203,388595с. A3 **CONSISTENT,authoritative_final=true,issues/missing/unsupported=[]**, все43required artifacts присутствуют,optional cleanup отсутствует штатно. Существующий receipt проверен в check mode; primary Evidence не перегенерировались и не менялись. Generic A2 criterion UNKNOWN не подменяет ручные gates ниже.
+
+Launcher hash проверен по сохранённому repair manifest/self-check source; **сам argv launcher в native A2 не записан**, в отличие от adapter argv и SHA/tree. Это предел аттестации запуска, не объявляется независимым доказательством команды владельца. A2 producer PID74591/PGID74591;service PID74614 иreopen PID78990,UID1000,их parent/group/start ticks согласованы с ownership/processes и A2 identity. Seed синхронно выполняется frozen argv в той же owned group; отдельный seed PID не сохранён.
+
+Производные результаты регистрации отдельно: **/home/vanko/ANIMA-Evidence/development-sources/F1.5-2h-Registration-20261206T192449Z/**. Здесь primary-inventory-before.json,primary-validation.json,independent-summary.json,ac-matrix.json,raw-command-timings.csv,raw-command-records.json,window-metrics.csv,background-units.csv,service-turns.csv,storage-samples.json,idle-cpu-windows.json,snapshot-table-digests.json. Канонические таблицы ниже отобраны из первичных журналов; qualification.json использован только для сверки пересчёта.
+
+### 10.2. Полнота команд, ожидание и начальная доставка
+
+192reports+48status: proposed/offered/written/accepted/completed **240/240/240/240/240**. У каждого ID ровно по одному offered/written/ack;721records commands.jsonl=720рабочих записей+один stop. Output242строки=ready+240положительных ответов+stopped. FIFO/type/request/due/payload/Event IDs сверены, все192report IDs уникальны и присутствуют ровно один раз в Raw. Пропусков/дубликатов/unexpected errors/uncertain **0**. Native command_failures/failed_turns/dispatch.failed=0,stderr пусты. Никаких отказов не исключали ради PASS.
+
+Startup: **32receipts**,ready **96pending**;sets disjoint и вместе дают все128seed admitted IDs. Service доставил **96**, до первого report45с; foreground/shutdown доставки0. Первое IDLE на **9,094000с**, read-only empty query завершён на9,094418с. Checkpoint start **29,907990с**,finish **29,908531с**≤30:pending0,receipts128по тем же IDs,всеforwarded. Outbox history rows не удалялись:pending означает отсутствие receipt,а не пустую физическую таблицу.
+
+Native dispatcher calls7471:7277service units,остальные194 согласованы с1startup+192foreground report+1shutdown по неизменному source call graph; это обычные measurements,не audit-spies. Полные per-call durations для lifecycle/foreground drains не записаны отдельно. Всего7199turns:IDLE7181,QUOTA4,CPU_BUDGET9,DEADLINE5. Это ограниченный finite backlog,не независимые постоянные поступления.
+
+### 10.3. Все окна задержек и сырые samples
+
+Первый status due5с: due→reply **112,350269ms≤200**,first-write→reply106,321849ms,lag6,028420ms. Он остаётся в total первого окна,исключается только из заранее утверждённого eligible p95. Frozen due≥30с выбирает239команд:9в первом окне,по10в остальных. В каждом окне nearest-rank p95;при n9/10 это максимум выборки. Все24eligible p95≤100ms. Нет усреднения p95 между окнами или исключения queue time.
+
+| Окно,с от ready | n all/eligible | p95 all,ms | p95 eligible,ms | p99/max all,ms | max lag,ms | SELF CPU upper,% | max sampled RSS,MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+|0–300|10/9|112,350|44,949|112,350|30,896|0,706667|45,809|
+|300–600|10/10|48,252|48,252|48,252|34,877|0,173333|45,812|
+|600–900|10/10|46,470|46,470|46,470|27,312|0,176667|45,926|
+|900–1200|10/10|52,048|52,048|52,048|37,301|0,170000|45,934|
+|1200–1500|10/10|52,778|52,778|52,778|39,089|0,173333|45,945|
+|1500–1800|10/10|39,227|39,227|39,227|24,485|0,170000|45,949|
+|1800–2100|10/10|43,914|43,914|43,914|29,506|0,170000|45,961|
+|2100–2400|10/10|36,993|36,993|36,993|22,247|0,173333|45,977|
+|2400–2700|10/10|47,405|47,405|47,405|32,675|0,173333|46,020|
+|2700–3000|10/10|39,025|39,025|39,025|23,838|0,173333|46,027|
+|3000–3300|10/10|47,797|47,797|47,797|31,290|0,176667|46,031|
+|3300–3600|10/10|38,565|38,565|38,565|23,623|0,176667|46,031|
+|3600–3900|10/10|45,213|45,213|45,213|24,461|0,180000|46,035|
+|3900–4200|10/10|56,845|56,845|56,845|40,857|0,180000|46,035|
+|4200–4500|10/10|68,593|68,593|68,593|49,342|0,176667|46,039|
+|4500–4800|10/10|52,300|52,300|52,300|37,018|0,180000|46,047|
+|4800–5100|10/10|41,075|41,075|41,075|23,881|0,180000|46,051|
+|5100–5400|10/10|44,248|44,248|44,248|28,931|0,183333|46,102|
+|5400–5700|10/10|61,915|61,915|61,915|36,284|0,180000|46,109|
+|5700–6000|10/10|44,897|44,897|44,897|27,848|0,186667|46,109|
+|6000–6300|10/10|49,705|49,705|49,705|32,256|0,186667|46,117|
+|6300–6600|10/10|53,552|53,552|53,552|36,840|0,183333|46,176|
+|6600–6900|10/10|59,628|59,628|59,628|42,069|0,183333|46,184|
+|6900–7200|10/10|53,857|53,857|53,857|27,723|0,197667|46,207|
+
+First-window total p95 **112,350269ms**,eligible p95 **44,949289ms**. Global240: min/median/p95/p99/max **1,419269/28,137071/49,705191/61,915037/112,350269ms**;это справочные агрегаты,не замена24gates. Максимум eligible68,592756ms,каждая команда≤500ms;max schedule lag49,342338ms≤250. Written→handler_start максимум106,169184ms включает ожидание service/FD parsing и не объявляется отдельной чистой queue metric.
+
+Все240сырых due/offered/write_start/write_complete/reply/handler_start/end и ID сохранены без округления в raw-command-timings.csv/json. Raw записи первично в commands/output/observer.jsonl. Первая/вторая половина eligible global p95:46,469625/52,658746ms;по одной серии это не закон деградации. Старое110,454180ms против draft100ms и pilot60 status109,340874ms сохранены на своих workloads,не пересчитаны задним числом.
+
+### 10.4. Admission, CPU, RSS, retention и storage
+
+Пересчитаны все7277native BG unit records:admission после исчерпания прежнего окна не обнаружен;max used110,127360ms включает последнюю unitCPU11,010896ms,pre-used99,116464ms<100. Overshoot **10,127360ms≤11,010896ms**. В7units,пересёкших native CPU boundary,полная стоимость отнесена к ending window;никакой стоимости не стёрто. Window base native CpuWindow не подменён границей ready. Детали всех7277строк и7spanning cases в background CSV/JSON. Unit max_events=1 обеспечен exact accepted R2 source;turn units≤8 подтверждены всеми7199records. Все наблюдаемые unit-start offsets относительно внешнего turn_start<100ms;internal Runtime checks/turn-start не логируются покомандно,но internal start следует за внешним и source guard неизменён.
+
+Native max turn **112,393347ms**,wall-overrun count7 — завершение уже начатой unit разрешено cooperative contract. Max unit wall19,184916ms/CPU15,953873ms. Это не новый hard wall limit и не основание считать допустимый overshoot FAIL. Stop/deadline/budget policy не менялась.
+
+Native epoch CPU:background **6,658722419с**,commands **2,638055087с**,other **4,035534439с**,sum13,332311945с;полный SELF worker13,913000с с startup/imports. Observer-bracketed commands2,639142410с имеют чуть более широкую границу и не суммируются с native commands повторно. Parent15,658167829с отдельно;в SELF сервиса не включён. Все24консервативных300s CPU bounds в таблице≤2%,max0,706667%. Idle eligible10s окон504из720,остальные216исключены **заранее заданным** пересечением command/busy interval;maxupper0,530000%≤1%.
+
+/Proc7157samples,интервалы min/median/max **1,000057/1,005858/1,025070с**,средний1,006182с;gaps>1,05с=0. Меньше7200samples обусловлено next_sample=now+1 и scheduler drift,не пропуском команд или неизвестными потерянными строками. Это номинальный1Hz,не фиксированная сетка tick. Conservative CPU использует enclosing endpoints+2ticks приCLK_TCK100;last endpoint—worker.ru_usage/sample_at после shutdown,поэтому границы включают лишнюю стоимость и не интерполируются.
+
+Worker ru_maxrss **46804KiB**,максимум /proc sample **48451584B**,после30с минимум47656960B;reopen ru_maxrss97780KiB,parent peak122432KiB отдельно. Все измеренные actor значения<256MiB. RUSAGE иstatm разные kernel/time accounting,их не приравниваем и пики процессов не складываем как измеренный aggregate peak. Небольшой рост service RSS вместе с полезной историей не доказывает leak;parent time series отсутствует,его peak phase/причина полностью не изолированы.
+
+Trace retained512,total711,evicted199,coverage200…711;timings retained194,total194,evicted0,coverage1…194;limit512,epoch0. Reopen новые независимые counters:trace7/timings2,не продолжение старой epoch. Counters/range oracle согласован;count cap не bytes/RSS cap. Input peak145bytes,корпус короткий,универсальный decoded JSON bound не проверялся заново.
+
+Live seed805163B→sampled peak/final **1108083B**,рост **302920B**≤32MiB,absolute≤64MiB.1432storage samples включают runtime files/sidecars при наличии. Raw bytes (initial128 /450доreopen /452после):42873/197926/198337;всеfile sizes отдельно в storage-files.csv. Measurement files с самим accounting **20197893B≤33554432B**;samples.jsonl15675604B входит полностью,не спрятан вне budget. Closed snapshots **2215755B** отдельно;A2 bookkeeping/reports отдельно от live runtime. Logical bytes/file allocation не физические write_bytes/износ SSD;краткие transient peaks между samples не наблюдались непрерывно.
+
+### 10.5. Stop, readback и reopen
+
+| Интервал | Результат / граница |
+| --- | --- |
+| Ready→stop request |**7200,000295160с**,полный7200с горизонт выполнен |
+| Ready→terminal received |7200,016248550с |
+| Request→safe |0,415865ms≤500 |
+| Native shutdown→state_saved |15,169768ms≤5000 |
+| Request→lock_released /serve exit |15,746525/15,861830ms;serve exit не реальный timestamp выхода OS process |
+| Startup launch-return→ready |0,669419с;conservative upper с seed2,338955с≤5 |
+| Reopen native startup/shutdown |44,396756/14,787262ms |
+| Reopen process-start→ready |Точное начало Popen не сохранено;bounds360,407778…442,956470ms,upper≤5с |
+| Reopen ready→terminal |16,491092ms |
+| Exact readback до reopen |**NOT_MEASURED**;upper82,548692ms включает actor wait/копию snapshot/Popen |
+| Exact readback после reopen |**NOT_MEASURED**;upper431,126735ms включает wait/копии/разбор/qualification |
+| Весь producer tail после stop request |0,906528с,включая обаreadback/reopen/snapshot/анализ;≤60сreserve |
+
+Отдельного quantitative gate на exact readback latency в редакции2 нет;верхние границы не выдаются за измеренную чистую длительность. Actor/reopen exit0 подтверждены producer.wait/assertions,worker outputs и переходами;actual OS exit timestamp отдельно не сохранён. Верхняя граница request→завершение первого process98,502082ms включает последующий readback/copy/Popen. Normal shutdown не смешан с фактом stop flag:state sleeping, saved marker,lock release,exit0 и успешный новый lock acquisition при reopen сверены отдельно.
+
+Оба closed snapshots прочитаны independently,SQLite URI mode=ro&immutable=1,чтобы не создавать sidecars. Все6DB×2 integrity_check=ok,foreign_key_check пуст. Identity **37f79d81-b8ff-4c09-84fa-16d240af86d1** сохранена;session2→3. Raw450→452,старый prefix exact,добавлены только system.wake/system.sleep;первые128seed Raw bytes hash совпали. Ledger450→452,все прежние entries/attempts/timestamps exact,attempts1,finalized set=Raw IDs=state.events_processed. Core128 canonical hashes и полные payload/source/producer/occurrence/received_at совпали с Raw;receipts128forwarded,pending0,без повторной доставки.
+
+Memory2/Knowledge0/318source links unchanged после reopen;все126seed+192report источника найдены в полных Raw Events,каждый report ack Event проверен по exact тексту. SQL semantic hashes всех таблиц до/после совпали,кроме ожидаемых+2event_processing rows. Index enabled,но full retrieval/index synchronization этим workload не квалифицировались. Здесь нет tools/external effects/автономных goals;не заявляется универсальная exactly-once/power-loss гарантия.
+
+### 10.6. Матрица утверждённых F15-AC01–09
+
+Общий primary Run ID f15-owner2h-t-20261206T164648Z,в колонке источников пути относительно его artifacts/,кроме engine/plan. Machine-readable matrix и полные значения — ac-matrix.json регистрации.
+
+| ID | Статус | Порог | Фактическое основание | Primary source |
+| --- | --- | --- | --- | --- |
+| F15-AC01 |PASS |7200s/240commands/0errors/uncertain |7200,000295160s;192report+48status,240на каждом этапе;0ошибок/потерь/дубликатов |commands/output/observer.jsonl,result.json |
+| F15-AC02 |PASS |ready pending>0,delivery>0,pending0≤30s,128receipts |32startup/96service;firstIDLE9,094000s;checkpoint29,907990…29,908531s,pending0/128sameIDs |seed.json,observer.jsonl,checkpoint30.json,core_state.db snapshots |
+| F15-AC03 |PASS |unit1/turn8/deadline100ms/BG100ms per1s;overshoot≤lastunit |7277units/7199turns,7CPUspans;issues0;10,127360ms≤11,010896ms;R2source guard |observer.jsonl,output.jsonl,exactd0ff3fa source |
+| F15-AC04 |PASS |idle≤1%,300s≤2%,RSS≤256MiB,retained≤512 |504idle,max0,53%;24CPUwindows,max0,706667%;worker46804KiB/reopen97780KiB;512/194retained |samples/observer.jsonl,worker/reopen-worker.json |
+| F15-AC05 |PASS |first≤200ms;due≥30 eligiblep95≤100ms/window;each≤500ms;lag≤250ms |first112,350269ms;eligiblewindowmax68,592756ms;allmax112,350269ms;lagmax49,342338ms;firstall/eligible112,350269/44,949289ms |commands/output/observer.jsonl |
+| F15-AC06 |PASS |startup/reopen/shutdown≤5s,safe≤500ms,saved/lock/exit0 |startupupper2,338955s,reopenupper0,442956s;shutdown15,169768ms/reopen14,787262ms;safe0,415865ms |observer/reopen-observer/ownership/output.jsonl,state snapshots,worker outputs |
+| F15-AC07 |PASS |exactIDs/content/identity/provenance,no replay |450→452Raw/ledger,prior rows exact;identity stable,session+1;128receipts/318sources verified |bothclosed snapshots,readback JSON |
+| F15-AC08 |PASS |growth≤32MiB,absolute≤64MiB,logs≤32MiB |growth302920B/live1108083B/logs20197893B;copies2215755B separately |samples.jsonl,measurement-accounting.json,result snapshots |
+| F15-AC09 |PASS |mandatorytiming/count/hash/ownership/A2/A3,historypreserved |11inputs/43required verified,authoritative CONSISTENT,raw240/24tables;knownnon-gated measurement limits explicit |plan/terminal/receipt;commands/samples/ownership/processes;registration inventory |
+
+PASS ограничен frozen методикой:exact readback clocks не зарегистрированы,launcher execution argv не аттестован A2,seed PID не сохранён отдельно,physical continuous peaks/OS exit timestamp не измерены. Эти пробелы не скрыты и не превращены в численные PASS;для gated startup/reopen и reserve достаточны консервативные границы. Пороги/агрегация/выборка не изменены,готовый qualification PASS не использован как единственное доказательство.
+
+### 10.7. Рассмотрение24ч и ограничения
+
+**Технические предварительные основания для рассмотрения24ч получены:**2ч зарегистрированы,F15-AC01–09 PASS,stop/reopen/identity/provenance/pending/storage проверены,аномалии и sampling drift раскрыты. **Это не полный допуск к24ч:NOT_GRANTED/NOT_RUN**,owner acceptance двухчасового результата ещё NOT_DECIDED. Решение остаётся за владельцем.
+
+До будущего допуска нужны отдельные owner decision/frozen24h plan и выбор минимального fixed-total192report/≤452Raw профиля,а не прежний темп2304reports. Existing adapter v3 разрешает только60/7200с и не является командой24ч. Изменения адаптера/методики или resource envelope отдельно согласуются;сейчас ничего не реализуется.
+
+Observer review:workerI/O включён в timings/CPU,parentCPU15,658s/peak122432KiB раскрыты,но родитель хранит samples и outbox snapshots в списке O(duration). Его RAM trend и вклад отдельных этапов не измерены;нельзя обещать24h parent cap или линейно пересчитать peak RSS. Логи2ч20,198MB дают грубый12×ориентир242,375MB<предложенных384MiB,**не доказательство**24h resource gate. Поэтому24h размер логов/память observer следует разобрать до утверждения отдельного плана. Service RSS после30с вырос менее1MiB в рамках накопления history;это не доказанная утечка и не закрытие GAP-11.
+
+Длительная самостоятельная обработка **непрерывного** outbox,большие histories,desktop/Tk,LLM,Sleep8МиБ,crash/power-loss/concurrency и F1.6 не выполнялись. GAP-11–13 OPEN. Принятые F0/F1.2 scoped сAC-03FAIL/F1.3a/F1.4.1-R2 и F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED,C0AC-06FAIL/R1-A Sleep AC-06NOT_RUN сохранены. Первичные и отрицательные Evidence не переписываются;рабочий runtime/тесты/config/критерии не меняются. Старые owner commands разделов8–9 — история передачи;этот завершённый Run ID **не запускать повторно**.
+
+Проверки регистрации: **27 PASS /0 FAIL /0 ERROR /0 SKIP** documentation tests;diff/generated/static exit0,266pages/2149local links,architecture refs valid,512Python/21Bash/3JSON syntax. Все63primaryfiles byte/hash unchanged,334файла10исторических manifest проверены. Runtime/A2/tests/config/scripts/labs и оба утверждённых протокола неизменны. После отдельного документационного commit static checks повторяются на точном чистом SHA;finalization.json/manifest.json нового Evidence содержат итоговыйSHA/remote/state. Новый runtime/24h run не запускался.
