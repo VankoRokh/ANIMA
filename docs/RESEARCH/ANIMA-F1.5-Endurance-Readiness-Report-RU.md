@@ -1,5 +1,7 @@
 # F1.5 — подготовка испытаний длительной устойчивости
 
+**Launcher R1,06.12.2026:** исправлена ошибка предварительного создания output directories;[правильная команда владельцу](#93-исправленная-команда-владельцу). Run f15-owner2h-t-20261206T164648Z и план сохранены,PREPARED/NOT_RUN;после --check artifacts/steps пусты. Исторический launcher раздела8.4 не использовать. Runtime/A2/protocol неизменны.
+
 **Текущий статус, 06.12.2026: F1.5_PILOT60_PASS_AWAITING_OWNER_2H_RUN.** [Утверждённая редакция2 и пилот60с](#8-утверждённая-редакция-2-пилот-60-с-и-передача-7200-с--06122026). Status109,341ms≤200/report39,399ms≤100;32startup+96service,pending0до30с,A2/A3 CONSISTENT. План7200с проверен без исполнения;команда в разделе8.4. Записи ниже до раздела8 сохраняют прежний draft/отрицательное наблюдение,не текущий запрет передачи.2ч/24ч NOT_RUN.
 
 Дата: 06.12.2026. **F1.5_PREPARATION_READY_FOR_OWNER_REVIEW** — подготовка и короткий пилот зарегистрированы; **допуск к2ч не предоставлен**. [Проект протокола](../TESTING/ANIMA-F1.5-Endurance-Verification-Plan-RU.md) требует утверждения и решения по latency-наблюдению. **2ч/24ч NOT_RUN**; длительная устойчивость не подтверждена.
@@ -227,3 +229,35 @@ Launcher вызывает существующие A2/A3, сохраняет pri
 Прежние разделы1–7 фиксируют историческую подготовку до решения владельца. Наблюдение110,454180ms/old100ms и все отрицательные Evidence сохранены; оно не пересчитывается по новой редакции. F1.4.1-R2_ACCEPTED_SCOPED/F1.2 scoped сAC-03FAIL/F1.3a/F1.3b research deferred не пересматриваются. GAP-11–13 OPEN. Runtime/tests/config/scripts/labs неизменны; в Git только docs. Длительные прогоны,Sleep8МиБ,оптимизации,F1.6,M/A/C не выполнялись. После docs/static checks и push ветки работа останавливается на передаче владельцу.
 
 Проверки передачи: **27 PASS /0 FAIL /0 ERROR /0 SKIP** documentation tests;diff/generated/static exit0,266pages/2141local links,architecture refs valid,512Python/21Bash/3JSON syntax. Статические проверки протокольного commit1129176 выполнены до пилота. После финального документационного commit checks повторяются на точном чистом SHA через A2/A3. Сохранность281файла восьми исторических manifest подтверждена;owner7200с run остаётся PREPARED,instance отсутствует. Итоговые SHA/remote/clean и hashes в новом finalization.json/manifest.json,без изменения старых Evidence.
+
+## 9. Ремонт launcher без запуска нагрузки — 06.12.2026
+
+**F1.5_LAUNCHER_R1_READY / owner7200с NOT_RUN.** После передачи раздела8 владелец получил Existing execution outputs до начала испытания. Причина — ошибка launcher: main безусловно вызывал dev_runner.preflight(plan,step,run) перед dev_runner.execute(run), в том числе в --check. Native preflight создаёт p.parent.mkdir для expected artifacts; затем A2._execute отклоняет эти каталоги на входном empty-output gate. Поэтому удаление пустых каталогов перед старым launcher не помогало: он создавал их снова. Прежние проверки --check доказали binding, но не отсутствие этого побочного действия. Исторические записи раздела8 сохранены с данным уточнением.
+
+Run **f15-owner2h-t-20261206T164648Z** проверен под штатным lock: PREPARED,нет execution.json/terminal.json,steps пуст; journal содержит только исходный PREPARED. Нулевой run.lock от неуспешной попытки сохранён. Снята инвентаризация, затем через rmdir удалены **только два подтверждённо пустых** snapshot-before-reopen/snapshot-after-reopen. Непустые каталоги/файлы не удалялись. Run ID,plan.json,plan.sha256,state/events/lifecycle сохранены; SHA256 плана остаётся **972901117a905537fae1f60f1eb21de14dea6330159092b425e7ed243bc94858**. Испытание не начиналось.
+
+### 9.1. Версии и минимальное исправление
+
+Исходный launcher сохранён на прежнем месте без изменения: SHA256 **6e8388d815ee7c20c16a48a1160f29ddf64e34b32df307c9a7647c54d90d4bf3**. Его копия и прежний handoff зарегистрированы в новом Evidence **/home/vanko/ANIMA-Evidence/development-sources/F1.5-Launcher-R1-20261206T171250Z/**. Старый manifest не переписан.
+
+Новая versioned копия **run-owner-2h-v2.py**, SHA256 **ebff43927f6f043078a7fc642db49a049fc01c05a0197abc3c010ae113ebe729**. Вместо создающего каталоги preflight выполняются read-only checks: native load/lifecycle/provenance/safe,plan/launcher/input hashes/bytes,SHA/tree/clean,preconditions/executable,resources и существующие output paths. Дополнительно явно отклоняются execution.json,terminal.json и любые entries в steps/artifacts. Никакого mkdir до execute. Каталоги expected artifacts создаёт **только A2 внутри _execute после проверки пустого output**. Нет автоматической очистки при каждом запуске.
+
+A2,runtime d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5,adapter v3,approved protocol/criteria/corpus/schedule и immutable7200с план не менялись. Новый handoff относится к тому же Run ID/плану; расходящиеся execution records привели бы к отказу с сохранением материалов.
+
+### 9.2. Проверки без нагрузки
+
+**8 PASS /0 FAIL /0 ERROR.** Два настоящих --check с file-hash инвентаризацией до/после; default path до execute с sentinel в отдельном тестовом процессе; воспроизведение старого mkdir только на dummy scratch; read-only validation; отказ при bad input hash,bad plan hash,missing precondition,symlink output. Sentinel не вызывал настоящий execute/_execute и не запускал workload; A2 source не менялся. Результаты и исходник тестов — launcher-tests.json/test-launcher-repair.py нового Evidence.
+
+После --check: **artifacts/ пуст,steps/ пуст,execution.json/terminal.json отсутствуют,PREPARED**. Все существовавшие файлы Run ID имеют прежние hashes; удалены только два пустых каталога. Fresh instance по-прежнему не создан. Старый110,454ms negative,60с pilot PASS и первичные Evidence сохранены; никаких дополнительных runtime проб нет.
+
+### 9.3. Исправленная команда владельцу
+
+Команда раздела8.4 остаётся исторической; для этого Run ID использовать **только новую версию**:
+
+~~~bash
+/home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/F1.5-Launcher-R1-20261206T171250Z/run-owner-2h-v2.py
+~~~
+
+Агент7200с не запускал. После начала запуска этот Run ID нельзя повторять; результаты сначала зарегистрировать и разобрать.24ч,Sleep8МиБ,F1.6 вне ремонта,GAP-11–13 OPEN. Исправление не является приёмкой длительной устойчивости. Итоговые hashes/checks/branch SHA и состояние Run ID фиксируются в новом finalization.json/manifest.json.
+
+Проверки ремонта:8targeted PASS и27documentation PASS,0FAIL/ERROR;diff/generated/static exit0,266страниц/2143local links,architecture refs valid,512Python/21Bash/3JSON syntax. Исходный Evidence manifest полностью проверен;все его файлы неизменны. После документационного commit static checks повторяются на точном SHA;новые результаты вне исходного Run ID.
