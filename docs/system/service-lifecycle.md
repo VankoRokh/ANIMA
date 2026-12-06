@@ -1,3 +1,5 @@
+**Регистрация полной серии F1.4.1,06.12.2026:** [Отчёт F1.4.1](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md) — **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**. 145/145 исполнений,3888 PASS /0 FAIL /0 ERROR /38 SKIP, отдельный R-08 PASS; F14-AC04/07 FAIL, F14-AC09 BLOCKED. Приёмка владельца не объявлена. Записи ниже о handoff/NOT_RUN сохраняют исторический момент; текущая матрица — раздел10 отчёта. Runtime, tests, configs и критерии при регистрации не менялись; GAP-11–13 OPEN.
+
 # Минимальное непрерывное обслуживание F1.4
 
 Реализовано как **явный opt-in**, implementation `36e2a7aea390d2cd9677b1b2574256787a725f7f`. Техническая квалификация не завершена: [отчёт F1.4.1](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md). Обычные `main`/CLI/`anima.release_v01` сохраняют прежний путь. Это не Standby, не Sleep consolidation и не автономный исполнитель целей.
@@ -61,3 +63,7 @@ Stop request → safe point → один normal Runtime.sleep/save → lock rele
 Sleep modules/jobs, auto_core, execution capabilities отвергаются этой сборкой. Нет LLM, новых источников, целей, persistent Standby, C0/R1 или продолжения F1.3b. [Решение F1.3b](../ROADMAP/ANIMA-F1.3b-Research-Conclusion-RU.md), GAP-11–13 и ограничения прежних owner acceptances сохраняются.
 
 Код: [service.py](../../anima/service.py), [Runtime](../../anima/runtime.py), [release composition](../../anima/release_v01.py). Проверки: [Runtime boundary](../../tests/test_service_runtime.py), [control/budgets](../../tests/test_service_control.py), [lifecycle/fault/signals](../../tests/test_service_lifecycle.py).
+
+## Зарегистрированные ограничения полной серии
+
+На36e2a7a foreground CPU учитывается, но новые foreground commands продолжают приниматься при исчерпанном allowance. Только service admission блокируется; overshoot на серии превысил CPU одной операции (F14-AC04 FAIL). Burst/B/history128 также не прошёл p95 gate (F14-AC07 FAIL). Для точного real-time frame age нет first-byte marker (F14-AC09 BLOCKED). Это регистрация фактов, без изменения протокола/порогов или runtime; детали и все повторы в отчёте.

@@ -1,3 +1,5 @@
+**Регистрация полной серии F1.4.1,06.12.2026:** [Отчёт F1.4.1](ANIMA-F1.4-Service-Lifecycle-Report-RU.md) — **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**. 145/145 исполнений,3888 PASS /0 FAIL /0 ERROR /38 SKIP, отдельный R-08 PASS; F14-AC04/07 FAIL, F14-AC09 BLOCKED. Приёмка владельца не объявлена. Записи ниже о handoff/NOT_RUN сохраняют исторический момент; текущая матрица — раздел10 отчёта. Runtime, tests, configs и критерии при регистрации не менялись; GAP-11–13 OPEN.
+
 # Проверки и наблюдаемость
 
 **F1.3a:** [Решение владельца](ANIMA-F1.3a-Diagnostic-Retention-Report-RU.md#11-решение-владельца-по-f13a-05122026) — **F1.3a_ACCEPTED_SCOPED** на6d5b433. Все AC PASS;3831 PASS / 0 FAIL / 0 ERROR / 38 SKIP, прежние IDs/исходы сохранены. GAP-11 OPEN / частично адресован, count cap не absolute bytes/RSS cap; desktop/Tk/concurrency/endurance не подтверждены. Причина роста длительности suite не установлена; наблюдение сохранено для последующего анализа, в частности Sleep. Повторов без новых оснований нет, F1.3b требует отдельного задания.

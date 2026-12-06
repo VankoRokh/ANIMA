@@ -1,6 +1,8 @@
 # ANIMA — F1.4.1: минимальное непрерывное обслуживание
 
-Дата актуализации: **06.12.2026**. Статус: **F1.4.1_PARTIAL_AWAITING_OWNER_RUNS**. Реализация и короткие проверки завершены; полная квалификация, отдельный R-08/128 и full regression **NOT_RUN**. Технический PASS и owner acceptance не объявлены.
+Дата актуализации: **06.12.2026**. Текущий статус: **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**. Все145исполнений зарегистрированы; F14-AC04/07 FAIL, F14-AC09 BLOCKED. Полная регрессия3888PASS/0FAIL/0ERROR/38SKIP, R-08 PASS не отменяют этих ограничений. Приёмки владельца нет. Актуальные результаты — раздел10.
+
+**Исторический handoff:** Дата актуализации: **06.12.2026**. Статус: **F1.4.1_PARTIAL_AWAITING_OWNER_RUNS**. Реализация и короткие проверки завершены; полная квалификация, отдельный R-08/128 и full regression **NOT_RUN**. Технический PASS и owner acceptance не объявлены.
 
 ## 1. Решение, snapshots и scope
 
@@ -126,3 +128,185 @@ GAP-11 OPEN / частично адресован: один owner и budgets т�
 ## 9. Документационные проверки
 
 Короткие `tests/test_documentation.py`: **27 PASS /0 FAIL/0 ERROR/0 SKIP**, JUnit в новом Evidence. До коммита generated blocks,264pages/2023local links,510Python files/21Bash/3JSON проверены штатными средствами. После отдельного documentation commit static checks повторяются на его чистом SHA; implementation subtrees должны остаться exact36e2a7a. Run IDs несут origin даты подготовки, реальные UTC исполнения определяются native terminal/environment artifacts. Это не перенос runtime результатов на docs HEAD.
+
+## 10. Регистрация полной серии — 06.12.2026
+
+**Технический статус: F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED.** Все145 запланированных исполнений завершены и A3 согласованы, но F14-AC04 и F14-AC07 — **FAIL**; точная временная граница F14-AC09 имеет **BLOCKED / UNKNOWN** по имеющейся наблюдаемости. READY_FOR_OWNER_REVIEW как выполненный набор обязательных критериев не объявляется. Приёмка владельца не вычислялась. Implementation, tests, configs и критерии при регистрации не изменены; повторных испытаний нет.
+
+Разделы1–9 выше сохраняют **исторический handoff на399454e27aa2daf8a5ad270b1ce9e7c5655cd34e** и его NOT_RUN/целевые PASS. Они не являются текущим итогом полной серии. Ни этот, ни последующий документационный commit не получает runtime результаты вместо **36e2a7aea390d2cd9677b1b2574256787a725f7f**.
+
+### 10.1. Inventory, binding и происхождение результатов
+
+Проверены143 qualification cases, отдельный `f141-r08-c-20261205T173545Z` и `f141-full-c-20261205T173545Z`: **145/145**, unique IDs,145 plan hashes совпадают с `owner-series-v2.json`,145 A2 COMPLETED, все внешние step exits0, signal/termination_reason=null, без timeout. A3 повторно проверены штатным read-only `dev_report.generate(check=True)`: **145 CONSISTENT, authoritative_final=true; issues=[], missing=[], unsupported=[]**. Generic producer UNKNOWN сам по себе не PASS; ниже выполнен содержательный разбор artifacts. Пять ожидаемых negative cases имеют **actor exit1**, их parent assertion/step exit0; неожиданных actor errors не найдено.
+
+Whole SHA/tree до/после каждого step совпали с frozen plans: B=`7b36cacb4715e4a275c9efd9aea31ebab45c4e85` / tree=`9b6e2a1569602bd1895a7087a388e50c75baf79a`, C=`36e2a7aea390d2cd9677b1b2574256787a725f7f` / tree=`9c380cd63b2be559000d767595fb370be5f4657c`; checkouts clean. Сверены inputs/plan/artifact/snapshot SHA-256,143 inventory физических снимков, corpus hashes (seed131, реальные размеры/параметры из manifest), observer V10=`41c9b7852e0ee6ed878c0959be1e2e55aad77ee63069c0517cb8f01438593d27`. Criteria section3 hash неизменен: `a5b5c56a913a661d1fd5b65e9369d18405d9031bd908eb3f27241bcf72e22c50`.
+
+Среда исполнения: Linux7.0.0-44-generic x86-64, Python3.14.4, GL65-Leopard-10SDK, PYTHONHASHSEED=131. A2 duration суммы145 случаев2260,141s включает setup/packaging/gates, это не SELF CPU. Idle/commands/burst ordinary и шесть backlog audit-spies рассматриваются раздельно. Stage-specific V10 и старый Sleep Observer V3 сохраняют разные идентичности.
+
+Новые производные материалы: `/home/vanko/ANIMA-Evidence/development-sources/F1.4.1-Registration-20261206T112335Z/`. `v2/inventory.json` содержит каждый полный Run ID, snapshot, hash, исходные отчёты и A3; `v2/measurements.json` — каждый повтор, все raw timing samples, отметки lifecycle, unit/CPU markers, ID accounting; `v2/command-raw-samples.csv` —6144 latency samples; `v2/case-metrics.csv`, `v2/case-ledger.md`, `v2/latency-groups.json`, `v2/aggregates.json`, `v2/regression-comparison.json` позволяют проверить таблицы без отбора длинных логов. Новые checksums фиксируются в registration manifest. Первые derived файлы анализа сохранены: начальная версия parser неверно ожидала structured candidate result от legacy baseline STOP_REQUESTED; v2 исправляет только анализатор, не primary Evidence и не испытания.
+
+Для компактной трассировки таблиц ниже: `f141-qual10-{role}-{profile}-{case}-n{history}-b{backlog}-{ordinary|audit}-r{repeat}-{stop}{-partial|-invalidkind}-20261205T173545Z`. `role=b/c`, `profile=b/t` в ID (B/T в таблицах), repeat=r1/r2/r3; для ordinary control нет дополнительного suffix, для partial добавляется `-partial`, для negatives `-utf8/-truncated/-oversized/-timeout/-null`. Полное раскрытие каждого множества без wildcard — в case-ledger/inventory. Все ссылки на исходные Run IDs относятся к существующим native runs, а не к новым исполнениям.
+
+### 10.2. Idle, lifecycle, ресурсы и control
+
+Idle: три свежих30s повтора на каждую группу, ни одна ниже не заменена коротким signal-case. Hashes Raw/state между ready и stop неизменны; background не создавал wake/sleep/state saves.
+
+| Profile/history | SELF CPU%, r1 / r2 / r3 | Turns за30s, r1/r2/r3 | Минимум end→next start, s | Предел |
+| --- | --- | --- | ---: | --- |
+| B/128 | 0.099 / 0.107 / 0.105 | 30 / 30 / 30 | 1.000056 | ≤1% CPU; poll≤1Hz |
+| B/512 | 0.110 / 0.111 / 0.119 | 30 / 30 / 30 | 1.000082 | ≤1% CPU; poll≤1Hz |
+| T/128 | 0.106 / 0.102 / 0.109 | 30 / 30 / 30 | 1.000043 | ≤1% CPU; poll≤1Hz |
+| T/512 | 0.122 / 0.111 / 0.137 | 30 / 30 / 30 | 1.000052 | ≤1% CPU; poll≤1Hz |
+
+Run sets: `c-{b|t}-idle-n{128|512}-b0-ordinary-r{1|2|3}-control`. У baseline idle CPU0,00022–0,00039% относится к блокирующему legacy input, а не к реализации фонового обслуживания. Отдельные max250ms wait arguments/отсутствие busy-loop подтверждены исполнившимися deterministic tests; wall jitter отдельного select не экспортировался как распределение.
+
+В102 normal candidate случаях (96ordinary+6audit) каждый успешный startup/reopen имеет один wake, session=2 после seeded session1, identity неизменна. По первичным markers во всех102: safe→state_saved→lock_released→exit, worker exit0 и sleeping readback. Дубли пар shutdown/state_saved markers происходят от вложенных observer wrappers одной операции, а не от второго shutdown; wake_start один.
+
+| Candidate cohort / metric | min | median | p95 | max | Предел / граница |
+| --- | ---: | ---: | ---: | ---: | --- |
+| ordinary96 / startup/reopen, s | 0.275756 | 0.384386 | 1.218897 | 1.659541 | каждый≤5s; spawn/assembly/recovery/wake |
+| ordinary96 / shutdown/save, s | 0.006997 | 0.010780 | 0.022457 | 0.026077 | каждый≤5s; до state_saved |
+| ordinary96 / request→safe, ms | 0.039166 | 0.082634 | 50.187982 | 52.377596 | p95≤500ms |
+| ordinary96 / request→exit, ms | 24.900221 | 64.385278 | 108.451191 | 121.506486 | отдельный наблюдаемый исход |
+| audit6 / startup/reopen, s | 0.748656 | 0.985498 | 1.221886 | 1.221886 | каждый≤5s; spawn/assembly/recovery/wake |
+| audit6 / shutdown/save, s | 0.011520 | 0.014025 | 0.018525 | 0.018525 | каждый≤5s; до state_saved |
+| audit6 / request→safe, ms | 0.060283 | 0.070326 | 0.077346 | 0.077346 | p95≤500ms |
+| audit6 / request→exit, ms | 53.729390 | 63.708854 | 83.168657 | 83.168657 | отдельный наблюдаемый исход |
+
+Каждый raw timing и run в case-metrics; ordinary96 и audit6 не объединяются в timing aggregates; эти descriptive p95 не подменяют профильные repeats. В каждой группе signal/control все individual safe samples также<500ms. Baseline normal startup0,277129–0,666626s/shutdown0,007121–0,022428s — отдельный legacy путь. Lock release/exit markers проверены отдельно, независимый process return не равен одному status STOPPED. Поля safe→saved, saved→lock и lock→exit по каждому run сохранены в aggregates.lifecycle.
+
+Peak SELF RSS candidate во всей квалификации **46096KiB (45,016MiB)<256MiB**; input peak≤65536bytes, retained trace≤391/timings≤130 при лимите512. Предел65536 достигнут oversized negative; одновременное хранение одной незавершённой frame и отсутствие prefetch подтверждены исполненными boundary tests. Номинальные performance texts фиксированы; object bytes декодированного max-size JSON отдельно в ordinary series не измерялись. RSS не объявляется математическим cap любого payload, count cap не bytes/RSS cap. Seed/setup в отдельном процессе; SELF includes interpreter/observer, не всю память системы.
+
+### 10.3. Service, outbox и CPU: факты и FAIL
+
+Ordinary backlog — время **от ready**, ниже три независимых повтора и median/min/max; startup стоимость выше учитывается отдельно. Небольшие backlogs≤32 доставлены startup drain, а не service. Для128: startup32 + service96;97 service units включают одну empty unit; shutdown не доставляет дополнительных events.
+
+| History/backlog | Ready→empty, s: r1 / r2 / r3 | median [min; max], s | Startup / service delivered | Service units, r1/r2/r3 |
+| --- | --- | --- | --- | --- |
+| 128/0 | 0.000 / 0.001 / 0.001 | 0.000506 [0.000370; 0.000763] | 0 / 0 | 1 / 1 / 1 |
+| 128/1 | 0.001 / 0.000 / 0.001 | 0.000553 [0.000414; 0.000802] | 1 / 0 | 1 / 1 / 1 |
+| 128/8 | 0.001 / 0.000 / 0.001 | 0.000521 [0.000444; 0.000556] | 8 / 0 | 1 / 1 / 1 |
+| 128/32 | 0.000 / 0.001 / 0.001 | 0.000508 [0.000009; 0.000972] | 32 / 0 | 1 / 1 / 1 |
+| 128/128 | 12.216 / 11.001 / 11.056 | 11.056248 [11.000783; 12.216428] | 32 / 96 | 97 / 97 / 97 |
+| 512/0 | 0.000 / 0.000 / 0.001 | 0.000375 [0.000008; 0.000920] | 0 / 0 | 1 / 1 / 1 |
+| 512/1 | 0.000 / 0.001 / 0.001 | 0.000539 [0.000208; 0.001001] | 1 / 0 | 1 / 1 / 1 |
+| 512/8 | 0.000 / 0.001 / 0.001 | 0.000569 [0.000308; 0.000938] | 8 / 0 | 1 / 1 / 1 |
+| 512/32 | 0.001 / 0.000 / 0.001 | 0.000547 [0.000014; 0.000698] | 32 / 0 | 1 / 1 / 1 |
+| 512/128 | 23.092 / 25.203 / 22.035 | 23.091761 [22.035164; 25.202569] | 32 / 96 | 97 / 97 / 97 |
+
+Run sets: `c-t-backlog-n{128|512}-b{0|1|8|32|128}-ordinary-r{1|2|3}-control`. Максимум ordinary128 —25,202612s≤30s, без новых requests. Нет вывода о independent arrivals или произвольной большой истории.
+
+Audit отдельными6 runs `c-t-backlog-n{128|512}-b128-audit-r{1|2|3}-control`: фактический CoreDispatcher и Runtime helper учтены раздельно по фазам. В каждом startup1call/max32/32IDs; service97calls/max1/96IDs; shutdown1call/max32/0IDs, total99calls/128IDs. Лишние вызовы через polling recovery не найдены. Foreground accounting в ordinary commands/burst:128 прежних Runtime entries, startup1 и shutdown1 плюс наблюдаемое число service units; terminal dispatch attempted точно равен128+2+service_units. Это не97 событий service сверх startup.
+
+| Audit history/repeat | Ready→empty, s | Max units/turn | Max turn, ms (instrumented) | Max CPU overshoot, ms | Max unit CPU, ms | Budget denials |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128/r1 | 14.054018 | 8 | 123.587150 | 18.722746 | 32.518899 | 84 |
+| 128/r2 | 12.090084 | 7 | 115.727851 | 18.317157 | 23.240681 | 72 |
+| 128/r3 | 12.000747 | 7 | 116.874734 | 16.598450 | 22.346821 | 72 |
+| 512/r1 | 23.000654 | 4 | 140.780223 | 34.310898 | 41.771004 | 138 |
+| 512/r2 | 24.089125 | 5 | 140.053669 | 33.854524 | 46.088037 | 144 |
+| 512/r3 | 22.041188 | 4 | 133.376225 | 29.336726 | 40.860287 | 132 |
+
+Во всех582audit service units последний fresh allowed=true, max_events=1; начало unit после turn deadline100ms не найдено, turn≤8units, busy spacing≥100,095611ms. Max end-to-end turn marker140,780223ms включает observer overhead; внутренний max_turn140,746242ms. Это cooperative overshoot завершаемой unit, не нарушение hard timeout, которого контракт не обещает. Функциональные tests дополнительно покрывают stop/reentrancy и отсутствие admission после budget=false.
+
+**F14-AC04 FAIL:** запрет admission новых service units после allowance соблюдается, однако его второе обязательное условие overshoot≤CPU последней операции не выполняется при непрерывных foreground commands. Во всех24candidate commands/burst cases peak overshoot687,819949–829,270169ms, хотя максимальная отдельная command CPU не более38,799ms. Самый наглядный run `f141-qual10-c-t-burst-n512-b0-ordinary-r1-control-20261205T173545Z`: overshoot**829,270169ms**, max отдельной outer command**35,764029ms**. В `f141-qual10-c-b-commands-n128-b0-ordinary-r1-control-20261205T173545Z`: **687,819949ms** против **18,067912ms**; здесь нет queue-inclusive burst смешения.
+
+Причина по фактическому control flow: CpuWindow учитывает каждую foreground команду, но ServiceLoop продолжает принимать следующие команды при отрицательном allowance; только service admission заблокирован. Поэтому накопленный peak превышает стоимость одной непрерываемой операции. Markers command_start/end позволяют отделить outer ServiceLoop command от вложенного ReleaseSession observer; их CPU разности сохранены в measurements.commands_cpu. Это несоответствие утверждённому условию, а не доказательство неправильного счётчика или разрешение изменить приоритет control. Данные observer не являются profiling-free абсолютной CPU характеристикой; разница на порядок и более не скрывается округлением. Исправление/изменение scope требует отдельного решения; в регистрации код не меняется.
+
+### 10.4. Matched latency и F14-AC07
+
+Одинаковые corpus/seed/observer, fresh B/C processes, r2 порядок C/B; nearest-rank ceil(q*n)-1. Gate — **median трёх per-case p95**, как зафиксировано до серии в `measurement-v8-before-preflight.json`. Burst p95 включает ожидание в finite producer queue; это отдельный workload, не individual service-unit latency. Burst состоит из тех же128 report commands и не исключается из command latency gate после получения отрицательного результата.
+
+| Workload/profile/history | B p95 r1/r2/r3, ms | C p95 r1/r2/r3, ms | median B→C, ms | C/B | Предел C, ms | Gate |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| commands/B/128 | 16.037 / 18.772 / 13.389 | 16.088 / 18.371 / 14.633 | 16.036610→16.087833 | 1.003194129 | 19.243932 | PASS |
+| burst/B/128 | 1361.142 / 1386.105 / 1376.363 | 1656.781 / 1450.856 / 1720.666 | 1376.363221→1656.780706 | 1.203737996 | 1651.635865 | FAIL |
+| commands/B/512 | 27.578 / 28.121 / 29.361 | 29.852 / 27.208 / 27.789 | 28.121485→27.788629 | 0.988163641 | 33.745782 | PASS |
+| burst/B/512 | 2455.582 / 2543.207 / 2723.140 | 2890.950 / 2623.997 / 3136.360 | 2543.206519→2890.950428 | 1.136734436 | 3051.847823 | PASS |
+| commands/T/128 | 13.789 / 17.657 / 17.627 | 14.724 / 16.497 / 16.639 | 17.626611→16.497030 | 0.935916155 | 21.151933 | PASS |
+| burst/T/128 | 1472.633 / 1578.117 / 1436.189 | 1430.441 / 1501.897 / 1517.433 | 1472.632668→1501.896965 | 1.019872095 | 1767.159202 | PASS |
+| commands/T/512 | 28.042 / 31.447 / 33.956 | 33.749 / 32.123 / 30.233 | 31.446977→32.122924 | 1.021494817 | 37.736372 | PASS |
+| burst/T/512 | 3382.803 / 3177.510 / 3091.621 | 3146.347 / 3165.052 / 2949.650 | 3177.510086→3146.346950 | 0.990192593 | 3813.012103 | PASS |
+
+**F14-AC07 FAIL:** backlog conjunct проходит, но burst/B/history128 ratio**1,203737996>1,20**:1656,780706ms>1651,635865ms, превышение предела5,144841ms. Доля ухудшения20,373800%; малая величина превышения не отменяет frozen gate. C r1/r2/r3=1656,780706 /1450,855642 /1720,665815ms; spread и минимум не используются для выбора удачного repeat. Исходные runs: `f141-qual10-{b|c}-b-burst-n128-b0-ordinary-r{1|2|3}-control-20261205T173545Z`, шесть точных IDs в latency-groups/case-ledger. Доказанной причины burst ухудшения не установлено: **UNKNOWN**; host variation и framing overhead — гипотезы, не установленный root cause. Остальные7групп проходят median gate; результаты каждой пары также сохранены без исключения отрицательных repeats.
+
+Полные per-case p50/p95/p99/max, min/max всех6144 raw samples, SELF CPU/RSS и latency всех повторов — case-ledger/measurements/command-raw-samples. Эти снимки не смешаны с прежними6c87b88/V5–V9 пилотами.
+
+### 10.5. IDs, acknowledgement, provenance и остановка
+
+В143 qualification случаях6144 offered report commands =6144 accepted IDs =6144 completed IDs;1782 отдельно заранее admitted Core IDs =1782 receipts, все disposition=forwarded. Pending=0, uncertain=0 для **этих завершённых контролируемых случаев**. Offered здесь локальный finite workload, не producer с независимым расписанием. Invalid frames не являются accepted Events. Каждый ID независимо найден ровно один раз в Raw и finalized done/skipped ledger, events_processed согласован с finalized, Memory source refs разрешаются к существующим Raw IDs. Snapshot memory.db/core_state.db quick_check=ok, physical Raw/SQLite/state readback побайтно/значимо согласован с artifact readback; старые источники не заменены summaries.
+
+Содержимое Events, Memory status/content/importance/merge targets/source contents в24matched B/C report/burst парах совпало. Технические UUID/timestamps не сравниваются между независимыми instances, но проверены внутри каждого. Existing effects/recovery/agent/negative guards дополнительно подтверждены full regression; service profile не производит автономных Tool effects. Это не exactly-once гарантия для неподтверждённых requests при произвольном SIGKILL/power-loss.
+
+30fresh EOF/SIGINT/SIGTERM случаев: profile B/T, history128, r1/r2/r3; partial отдельно. Ниже каждый safe stop sample, ms. State saved, lock released, exit0 и readback подтверждены во всех случаях; startup/unit signal boundaries и fault save/recovery дополнительно проверены57новыми тестами.
+
+| Profile / stop / partial | request→safe r1/r2/r3, ms | request→exit r1/r2/r3, ms |
+| --- | --- | --- |
+| B/eof/False | 0.605 / 0.680 / 0.059 | 34.862 / 39.995 / 24.900 |
+| B/sigint/False | 49.894 / 50.199 / 50.005 | 88.927 / 98.893 / 93.021 |
+| B/sigint/True | 50.040 / 49.922 / 49.989 | 78.402 / 79.240 / 78.567 |
+| B/sigterm/False | 49.985 / 49.985 / 50.007 | 81.964 / 85.934 / 78.374 |
+| B/sigterm/True | 50.190 / 50.040 / 49.614 | 75.511 / 79.304 / 80.979 |
+| T/eof/False | 0.064 / 0.103 / 0.067 | 46.403 / 59.995 / 59.958 |
+| T/sigint/False | 49.485 / 50.011 / 50.215 | 100.264 / 99.586 / 96.239 |
+| T/sigint/True | 49.950 / 52.378 / 49.494 | 101.050 / 115.814 / 96.296 |
+| T/sigterm/False | 49.977 / 49.855 / 49.835 | 96.614 / 100.147 / 108.451 |
+| T/sigterm/True | 50.146 / 50.188 / 49.995 | 118.616 / 106.154 / 114.493 |
+
+Run sets: `c-{b|t}-idle-n128-b0-ordinary-r{1|2|3}-{eof|sigint|sigterm}{-partial}`; полный suffix и native paths в inventory. Short0,2s wait сигналов не считается30s idle measurement.
+
+| Expected negative suffix | Actor phase/reason | Actor exit | input→failure, s | Peak input bytes | State saved |
+| --- | --- | ---: | ---: | ---: | --- |
+| utf8 | FAILED/INVALID_FRAME | 1 | 0.000445459 | 1 | нет, durable awake сохранён |
+| truncated | FAILED/TRUNCATED_FRAME | 1 | 0.000430097 | 1 | нет, durable awake сохранён |
+| oversized | FAILED/FRAME_TOO_LARGE | 1 | 0.064741923 | 65536 | нет, durable awake сохранён |
+| timeout | FAILED/FRAME_TIMEOUT | 1 | 5.000866013 | 6 | нет, durable awake сохранён |
+| null | FAILED/INVALID_CONTROL | 1 | 0.000514610 | 4 | нет, durable awake сохранён |
+
+Эти5runs имеют prefix `f141-qual10-c-b-invalid-n128-b0-ordinary-r1-control-...-20261205T173545Z`. No fake STOPPED, no sleep/finally retry, данные/ledger/pending сохранены, lock release и ненулевой actor exit наблюдаемы. A2 parent success означает только совпадение ожидаемого negative outcome.
+
+**F14-AC09 BLOCKED / UNKNOWN только для точного real-time assembly≤5s:** FRAME_TIMEOUT наблюдён через**5,000866013s** от parent input_sent до failure marker. Timestamp первого фактически прочитанного byte/FDControl.started не экспортирован, поэтому эту величину нельзя ни объявить exact assembly duration, ни округлить до5,000s и выдать за PASS. Исполненный fake-clock test подтверждает deadline/expiry policy в5s; остальные отказные сценарии/bounded buffer/finiteness проходят. Первичные данные не позволяют установить строгое wall-time выполнение всего conjunct≤5s. Порог не меняется, новый timing тест в регистрацию не добавляется. Это пробел наблюдаемости текущей серии, не установленная ошибка ledger/recovery.
+
+### 10.6. Отдельный R-08 и полная регрессия
+
+`f141-r08-c-20261205T173545Z`: A2 COMPLETED/exit0, A3 CONSISTENT/authoritative. `artifacts/r08.json` source_sha=36e2a7a, checkout_clean=true,128reports, model_calls0, identity_reopen=true, event_index_complete=true, source_links=ALL_ACCOUNTED, sandbox_effects1, FUNCTIONAL_GATE_PASS. Ресурсный вердикт R-08 **PASS в штатном ограниченном профиле**: p50**6,021ms**, p95**7,937ms<100ms**, p99**10,080ms**, peakRSS**34732KiB<262144KiB**, throughput165,02reports/s. A2 duration2,740709s; primary performance_status остаётся MEASURED_NOT_SLO_GATED, поле JSON не переписано. Sandbox/effect gate — отдельный прежний release маршрут, не включение Tools в service.
+
+| Full regression | PASS | FAIL | ERROR | SKIP | Всего IDs | JUnit time, s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Принятая F1.3a,6d5b433 (`f13a-full-c-20261204T192220Z`) |3831|0|0|38|3869|535,283|
+| Candidate36e2a7a (`f141-full-c-20261205T173545Z`) |**3888**|**0**|**0**|**38**|**3926**|**523,050**|
+
+Все3869 существовавших **исполненных** IDs/исходов/причин SKIP сохранены, missing0/changed0. Новых57, все PASS:22control+22lifecycle+13Runtime tests. Сравнение идёт по classname+parameterized name из JUnit; различия duration не считаются изменением исхода. Полный список57новых и38SKIP — regression-comparison.json. Не используется collection3926 вместо execution.
+
+Пропуски:31 `desktop unavailable`,6 `Desktop unavailable`,1 `Tk display unavailable`. Это37desktop/1Tk headless ограничения с теми же ID и причинами baseline; **не PASS**. Owned headless gate запускается с очищенными DISPLAY/WAYLAND_DISPLAY, без deselection. pytest stdout и XML сверены: stdout `3888 passed, 38 skipped in 523.23s`, JUnit time523,050s; A2 total524,277081s включает runner overhead. Результат не характеризует2h/24h устойчивость или произвольную concurrency. Старое наблюдение F1.3a421,797→535,283s и его UNKNOWN root cause сохраняется: нынешняя длительность не устанавливает причину прошлой разницы.
+
+### 10.7. Итоговая матрица F14-AC01–12
+
+| ID | Статус | Исходные runs / факты | Предел и ограничения |
+| --- | --- | --- | --- |
+| F14-AC01 | PASS |102normal C,30signals/EOF,57new full tests; wake1/session2, safe→saved→lock→exit0, failure/save/lock/reentrancy tests PASS | Один owner/lifecycle, без доказательства произвольной concurrency/power-loss |
+| F14-AC02 | PASS |6audit backlog128 + runtime tests;582service calls max_events1; turn≤8, late deadline admissions0, stop/failure guards | Cooperative100ms; max internal turn140,746ms, начатая unit завершена |
+| F14-AC03 | PASS |12C idle30s,3/group B/T×128/512; CPU0,099006–0,136626%,30turns, gap≥1,000043s, Raw/state unchanged; wait-policy test PASS | CPU≤1%, idle≤1Hz; requested wait≤250ms; не endurance |
+| F14-AC04 | **FAIL** | Все24C command/burst runs; конкретные B128commands-r1 и T512burst-r1 выше; overshoot687,820–829,270ms, individual command≤38,799ms | CPU100ms/1s, запрет новых service units соблюдён; conjunct overshoot≤последней операции не выполнен |
+| F14-AC05 | PASS, квалифицированная область |107C including negatives; peak46096KiB, input≤65536, retained391/130; max-frame/no-prefetch tests PASS |≤256MiB,≤64KiB+overhead,1frame,512records; parsed JSON bytes отдельно не измерены, arbitrary payload не квалифицирован |
+| F14-AC06 | PASS |102normal C, all groups safe max52,378ms, ordinary p95=50,187982ms, audit p95=0,077346ms; startup max1,659541s/shutdown0,026077s; lock/exit markers | p95safe≤500ms, каждый startup/shutdown≤5s; failure paths отдельно |
+| F14-AC07 | **FAIL** |30ordinary backlog runs проходят≤30s; matched6B128burst runs median1656,780706>1651,635865ms, ratio1,203737996 |1,20×B приB≥5ms; burst не исключён; remaining7groups PASS |
+| F14-AC08 | PASS, проверенная область |143physical readbacks,6144/6144reports,1782/1782receipts,pending0;24semantic matched pairs; full recovery/provenance/fault tests | Нет потери/дублирования accepted ID; не exactly-once unacknowledged kill |
+| F14-AC09 | **BLOCKED** |5negative outcomes correct/finite, control/EOF/partial tests PASS; timeout5,000866013s input→failure, first-byte timestamp отсутствует | Exact wall-time assembly≤5s UNKNOWN; округление/новый slack не применены |
+| F14-AC10 | PASS | Отдельный R-08/128 PASS7,937ms/34732KiB; full legacy/specialized/default tests PASS, noLLM/noSleep service composition | R-08 отдельный gate, не перенос на произвольный service workload |
+| F14-AC11 | PASS | Full3926executed IDs:3888PASS/0FAIL/0ERROR/38SKIP;3869prior unchanged+57newPASS | Headless37desktop/1TkSKIP не PASS; experimental C0/R1 tests не baseline |
+| F14-AC12 | PASS, заявленная область |145exact manifest entries, allplans/inputs/artifacts checked; A3 consistent/authoritative/issues0/missing0/unsupported0; allrepeats/raw retained | Недостаточная temporal coverage AC09 явно зарегистрирована; A2/A3 не semantic/performance verdict |
+
+Каждый run/значение/ограничение раскрыты в таблицах10.2–10.6 и новом immutable derived inventory. Критерии не ослаблены; FAIL не заменён scoped PASS по собственной инициативе разработчика.
+
+### 10.8. Ограничения, Git и передача владельцу
+
+Серия завершена; **повторная команда запуска не требуется и не предлагается**. Для дальнейшей работы нужно отдельное решение владельца по несоответствию CPU overshoot, burst gate и недостаточной временной наблюдаемости. Нельзя исправлять их, менять thresholds или принимать реализацию в этой регистрации. Если будет дано scoped owner acceptance, нынешний технический verdict/FAIL/BLOCKED сохраняются как исторический факт.
+
+GAP-11–13 OPEN, F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED, C0 AC-06 FAIL, R1 AC-06 NOT_RUN/negative preflight и незавершённые8MiB сохранены. No F1.5, Sleep8MiB, M/A/C, C0/R1 integration или повтор измерений. Desktop/Tk, endurance, произвольные источники/история/нагрузка и защита от обходящего cooperative lock кода не подтверждены.
+
+Документационная регистрация выполняется в текущей ветке `codex/anima-f1-4-service-lifecycle`, без merge/main/переписывания истории. Implementation/tests/config/scripts/labs должны оставаться точным36e2a7a subtree; это и новый documentation SHA/remote/clean state фиксируются в новом `registration-finalization.json`. Short documentation/static checks относятся только к этому документационному изменению; результаты серии закреплены за исходными B/C, не за документационным SHA. Окончательная приёмка остаётся за владельцем.
+
+### 10.9. Проверки документационной регистрации
+
+`tests/test_documentation.py`: **27 PASS /0 FAIL /0 ERROR /0 SKIP**, JUnit8,317s (stdout8,32s), отдельный scratch вне Evidence. До commit: `git diff --check`, `scripts/update_docs.py --check`, `scripts/check.sh` — exit0;264страницы/2036local links,510Python/21Bash/3JSON, architecture refs valid. После commit эти три штатных static checks повторяются на чистом exact documentation SHA через A2/A3, с первичными логами в новом native run. Полная серия не повторяется: изменения ограничены README/docs, implementation subtrees идентичны испытанному36e2a7a. Финальные SHA и результаты post-commit checks — registration-finalization.json нового Evidence.
