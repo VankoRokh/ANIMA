@@ -1,6 +1,8 @@
 # ANIMA — F1.4.1: минимальное непрерывное обслуживание
 
-**Регистрация R2,06.12.2026: F1.4.1-R2_PARTIAL_EVIDENCE_GAP**. Все149запусков зарегистрированы; R-08 PASS,3910PASS/0FAIL/0ERROR/38SKIP. Численные gates проходят, но AC05 BLOCKED: не измерен отдельный materialized parsed JSON size. Текущая матрица — раздел13; owner acceptance не объявлена.
+**AC05 supplement,06.12.2026: F1.4.1-R2_READY_FOR_OWNER_REVIEW**. На неизменном d0ff3fa выполнены8отдельных graph measurements, AC05PASS; совокупно все12AC PASS в frozenR2 synthetic/headless области. Приёмка владельца не объявлена. Текущие результаты/матрица — section14; прежние PARTIAL/BLOCKED сохранены как история.
+
+**Историческая регистрация R2 до AC05 supplement,06.12.2026: F1.4.1-R2_PARTIAL_EVIDENCE_GAP**. Все149запусков зарегистрированы; R-08 PASS,3910PASS/0FAIL/0ERROR/38SKIP. Численные gates проходят, но AC05 BLOCKED: не измерен отдельный materialized parsed JSON size. Текущая матрица — раздел13; owner acceptance не объявлена.
 
 **Исторический handoff R2,06.12.2026: F1.4.1-R2_PARTIAL_AWAITING_OWNER_RUNS**. Owner revisionR2 зафиксирована до реализации. Exact d0ff3fa:149targeted PASS, positive burst/background/partial-frame preflight;139owner plans NOT_RUN. Текущая матрица и команда — раздел12; старые verdict не меняются.
 
@@ -696,3 +698,89 @@ SKIP те же38IDs и те же причины:31`desktop unavailable`,6`Deskto
 Первая docs-проверка получила0PASS/0FAIL/27ERROR/0SKIP **на fixture setup**: не существовал scratch parent. Тела тестов не исполнились; исходные documentation.xml/stdout сохранены. Подготовлен отдельный scratch вне Evidence и новый output: `documentation-v2.xml`, **27PASS/0FAIL/0ERROR/0SKIP**, JUnit7,832s. Это разрешённые documentation checks, не повтор R2 runtime series; продуктовые исходы3910/38 не смешиваются с этой инфраструктурной ошибкой подготовки.
 
 После успешной docs-проверки diff/generated/static exit0:264pages/2077local links,512Python/21Bash/3JSON; architecture refs valid. После отдельного documentation commit эти3static checks повторяются через A2/A3 на чистом exact SHA. Никакой код/тест/config/criteria/source Evidence не изменён. Finalization и манифест новой регистрации фиксируют документационный SHA, origin/clean state и точное совпадение implementation subtrees. Дополнительно проверен порядок response IDs относительно физических Raw command IDs во всех48report/burst cases; environment platform/Python/host одинаковы во всех149receipts.
+
+## 14. Дополнительный замер AC05 и завершение технической регистрации R2 — 06.12.2026
+
+**Текущий технический статус: F1.4.1-R2_READY_FOR_OWNER_REVIEW.** AC05 теперь PASS: отдельно измерен граф decoded JSON на exactR2implementation, прежние RSS/buffer/retention gates остаются PASS на своих первичных данных. Все F14-AC01–12 PASS **в утверждённой synthetic/headless области §6**. Это не owner acceptance, не закрытие GAP-11–13 и не разрешение F1.5. Исторический F1.4.1-R2_PARTIAL_EVIDENCE_GAP/AC05BLOCKED в разделе13 сохраняет состояние **до** дополнительного замера; никакие прежние Evidence или verdict не переписаны.
+
+### 14.1. Методика, зафиксированная до исполнения
+
+Source implementation: **`d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5`**; documentation base `3e147885d2997a8e71f1289d91f2dd3a4c88257c`. Чистый detached checkout `/home/vanko/Projects/ANIMA-F1.4-R2-d0ff3fa-20261206T123056Z`, целостность Git/source SHA/tree/clean before/after подтверждена A2. Продуктовый код/tests/configs и штатный V11 observer не изменялись. Внешний process-local адаптер `graph-probe-v1.py` и методика frozen **до запуска**: `methodology.md` SHA-256 `47d3df72bb9ef2fb84d9fb78fbb23dd1e25cf9701d4495949e08d7bfa4ad472f`, adapter SHA-256 `90ae376056100eba951e5a7063a3e9674d552323796ee80f603696798f73e3ab`, frozen cases/inputs/планы в `/home/vanko/ANIMA-Evidence/development-sources/F1.4.1-R2-AC05-20261206T153533Z/`. Каждый8случай имеет новый Run ID, новый Python process и настоящий os.pipe/FDControl; рабочий scratch `/home/vanko/ANIMA-Test-Scratch/F1.4.1-R2-AC05-20261206T153533Z/` вне Evidence. Нет Runtime, Raw ingestion/бизнес-handler, LLM, пользовательских данных или повторения149серии.
+
+Граница измерения: wrapper вызывает **оригинальный stdlib json.loads** с теми же аргументами; сразу после возврата результата, **до возврата того же объекта в FDControl для type/op validation**, снимает RSS, обходит graph и возвращает original root identity без копирования/мутаций. В конце wrapper восстановлен. В каждом case decode_calls=1, same_root_identity_returned/content_equivalent=true, normal FDControl outcome=ACCEPTED и completed_at<deadline. Отдельно pure validators подтверждают существующую форму команды/лимиты, но handler не вызывается. Патч живёт только в процессе probe, не в source/штатном observer.
+
+Метод размера — **sum(sys.getsizeof(obj))** по всем уникальным `id(obj)` достижимым из root. Для dict обходятся каждый key и value; для list/tuple — элементы; native JSON scalars — leaves. Включены root/контейнеры/ключи/значения и shallow allocation, сообщаемая интерпретатором. Каждый shared/interned объект, реально достижимый в этом root, учтён один раз. Не обходятся type/module/global/stack/allocator arenas; недостижимые decoder temporaries не включены. Метод проверен независимым явным8-object oracle с повторной ссылкой на один list: unique8 и duplicate1, сумма shallow sizes совпала. Breakdown типов и root size сохранены в каждом primary artifact.
+
+Интерпретатор **CPython3.14.4**,64-bit, cache_tagcpython-314, Linux7.0.0-44-generic x86-64; полный sys.version/platform/UID/PID/PGID в artifacts. Размеры зависят от реализации/сборки Python и identity sharing, это не переносимые константы JSON. Input payload bytes **до newline**, wire bytes **включая newline**, reachable graph bytes и process RSS — отдельные поля. Current RSS=/proc/self/statm resident pages×SC_PAGE_SIZE; peak RSS=Linux resource.getrusage(RUSAGE_SELF).ru_maxrss KiB. RSS_at_decode снят перед graph traversal, RSS_after_walk отдельно; эти kernel counters/моменты выборки не эквивалентны sys.getsizeof и не используются как точная разность выделенных байт. RSS включает interpreter/imports/адаптер/producer/FD buffers/fixture, graph — только reachable root. Измерительные allocations могут использовать имеющиеся страницы; неизменный statm до/после walk не означает нулевую стоимость измерителя.
+
+### 14.2. Корпус, фактические размеры и исходы
+
+Report0000/0063/0127 — точные text/serialization представители R2seed131 corpus. Status/search_events/context/stop — существующие формы локального control. Максимальный payload — **65536bytes** до newline/**65537wire bytes**: допустимый report с4096символами text и legal trailing JSON whitespace до границы. Он валиден и по FDControl, и по pure command validators; не используется неизвестный op/лишнее поле/недопустимый длинный text. Пробелы не входят в decoded graph. Это верхняя **входная** граница, не утверждение о наибольшем графе любого64KiBJSON.
+
+| Case | Payload bytes | Wire bytes | Reachable graph bytes | Root shallow bytes | Unique objects | RSS_at_decode bytes | Peak SELF RSS KiB | FDControl |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| report-000 | 146 | 147 | 481 | 184 | 5 | 34648064 | 33784 | ACCEPTED |
+| report-063 | 146 | 147 | 481 | 184 | 5 | 34582528 | 33716 | ACCEPTED |
+| report-127 | 146 | 147 | 481 | 184 | 5 | 34631680 | 33484 | ACCEPTED |
+| status | 15 | 16 | 274 | 184 | 3 | 34615296 | 33676 | ACCEPTED |
+| search-events | 44 | 45 | 379 | 184 | 5 | 34324480 | 33468 | ACCEPTED |
+| context | 38 | 39 | 373 | 184 | 5 | 34381824 | 33416 | ACCEPTED |
+| stop | 13 | 14 | 272 | 184 | 3 | 34684928 | 33736 | ACCEPTED |
+| max-frame-report | 65536 | 65537 | 4456 | 184 | 5 | 34385920 | 33336 | ACCEPTED |
+
+Триreport graphs по481bytes: dict184+4str297. Upper-frame graph4456bytes: dict184+4str4272. Status/stop —3unique objects, остальные —5. В каждом artifact — полный by_type/unique count, checksum input, buffer peak, frame timestamps, RSS_after_walk и oracle. Все8A2COMPLETED/step exit0/signal=null/termination_reason=null; A3CONSISTENT/authoritative_final=true/issues[],missing[],unsupported[]. Содержательная проверка выполнена отдельно: COMPLETED/CONSISTENT не приняты автоматически за измерительную корректность. Процессы/producer thread принадлежат probe и завершены; native timeout20s/case, AS1GiB и prechecks≥2GiBavailable/free disk≥max(2GiB,20%). Защиты FDControl не ослаблялись.
+
+Точные Run IDs и первичные `artifacts/graph.json`:
+
+- `f141r2-ac05-report-000-20261206T153533Z`
+- `f141r2-ac05-report-063-20261206T153533Z`
+- `f141r2-ac05-report-127-20261206T153533Z`
+- `f141r2-ac05-status-20261206T153533Z`
+- `f141r2-ac05-search-events-20261206T153533Z`
+- `f141r2-ac05-context-20261206T153533Z`
+- `f141r2-ac05-stop-20261206T153533Z`
+- `f141r2-ac05-max-frame-report-20261206T153533Z`
+
+Каждый исходный план/вход/методика/адаптер имеет SHA-256 в `run-manifest.json` и native A2 receipt; сводка без замены primary — `results.json`. Новый замер не используется для latency/RSS сравнения с обычной R2 работой: instrumentation и отсутствие Runtime меняют условия. Для production qualification RSS остаётся исходный Runtime measurement, а не меньший RSS probe.
+
+### 14.3. Закрытие AC05 без нового порога
+
+Применяется **исходный §6R2**, hash `0c64f9fd909a94c1eb2c78194db5cfb7f857a967a98e8dfa6885e92726827113`, старый section3 также неизменен. Новый численный предел для graph не введён: требовалось его отдельно измерить. Измерение теперь присутствует на том же d0ff3fa. Сводные основания:
+
+| Часть AC05 | Первичное основание | Итог |
+| --- | --- | --- |
+| SELF peak RSS≤256MiB |149series,110C cases: max46432KiB<262144KiB; Run IDs в section13/inventory | PASS; это Runtime RSS, не RSS адаптера |
+| Input buffer≤64KiB,1incomplete frame |149series/исполненные boundary/no-prefetch tests + supplement maxpayload65536 ACCEPTED, peakbuffer65536 | PASS; wire newline отдельно |
+| Trace/timings≤512 |149series max391/130; прежние bounded diagnostic tests и full JUnit | PASS; count cap не bytes/RSS cap |
+| Отдельный materialized parsed JSON graph |8newruns, actual standard decode boundary, identity-dedup getsizeof;481bytes corpus reports/4456upper input frame | PASS; не universal maximum/exclusive heap/allocator peak |
+
+AC05 **PASS** в заявленной области. Нельзя превращать4456bytes в обязательный byte cap для произвольных unknown-field/nested/Unicode JSON или в доказательство абсолютной ограниченности RAM. Штатный parser, формат, input caps, семантика, source authority и budgets остались неизменными; дополнительный эксперимент закрывает только отсутствовавшую метрику.
+
+### 14.4. Текущая совокупная матрица R2
+
+Все результаты закреплены за **d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5**. Для AC01–04/06–12 основания и все исходные Run IDs из section13/его ac-matrix.json остаются без изменения; AC05 добавляет8IDs выше. Сводная machine-readable матрица в новом `ac-matrix.json`, owner_acceptance=null.
+
+| ID | Статус | Основание / область |
+| --- | --- | --- |
+| F14-AC01 | PASS |149series и full lifecycle/lock/reentrancy/failure tests; synthetic/headless |
+| F14-AC02 | PASS |1832units,766audit;unit1/turn8/deadline/stop checks, cooperative overshoot раскрыт |
+| F14-AC03 | PASS |12×30s Cidle,SELF≤0,119251%/poll≤1Hz/wait≤250ms/noidleRaw/state changes |
+| F14-AC04 | PASS |1832per-unit checks/580window rolls +forced spanning/multi-window tests, background-only CPU |
+| F14-AC05 | **PASS** |Прежние RSS/buffer/retention +новые8object-graph measurements, без нового graph threshold |
+| F14-AC06 | PASS |Normal startup/shutdown<5s,safe p95<500ms;phase/lock/exit отдельно |
+| F14-AC07 | PASS |8matched median3p95 groups проходят;128burst+queue сохранены;maxbacklog23,066565s≤30 |
+| F14-AC08 | PASS |6144completed reports;2166admitted=2062ack+104expectedpending;provenance/readback/semantic/recovery |
+| F14-AC09 | PASS |R2first-byte→newline strict at/after reject;partialFRAME_TIMEOUT,actual delay отдельно |
+| F14-AC10 | PASS |Отдельный R-08p95=6,758ms/RSS35088KiB,functionalPASS;noLLM/default/specialised |
+| F14-AC11 | PASS |3910PASS/0FAIL/0ERROR/38SKIP,3948executed IDs;prior outcomes/reasons сохранены |
+| F14-AC12 | PASS |149original+8supplemental new plans,exact source/corpus/hash/A2/A3;history/model retained |
+
+38SKIP остаются37desktop/1Tk, не PASS. Полная149series/R-08/full regression **не повторялась**. Пределы/агрегация/эффективный протокол не изменялись; прежний PARTIAL_EVIDENCE_GAP и BLOCKED не переписаны, а дополнены новой записью. Old36e2a7a/R1/AC04/07FAIL/AC09BLOCKED/strictwallFAIL и модельR1 остаются историческими результатами своих SHA/редакций.
+
+### 14.5. Завершение и ограничения
+
+**F1.4.1-R2_READY_FOR_OWNER_REVIEW**, приёмка остаётся за владельцем. Это не independent audit/owner acceptance и не универсальный resource guarantee. GAP-11–13 OPEN; count cap не bytes cap, desktop/Tk/endurance/arbitrary larger history/concurrency/power-loss не подтверждены. F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED, C0/R1Sleep negatives/непройденные8MiB сохраняются; F1.5/Sleep8MiB/M/A/C не начаты.
+
+Рабочая ветка `codex/anima-f1-4-1-r2`. В Git меняются только README/docs; producer adapter/inputs/методика/первичные файлы вне репозитория по политике Evidence. Штатный V11 неизменен, implementation/tests/config/scripts/labs exact d0ff3fa; новые runtime results не приписываются последующему documentation SHA. После документационных/static checks commit/push без main merge; final SHA/remote/clean/hash preservation записываются в новом `finalization.json`. Никакой команды повторного запуска149series не требуется.
+
+Документационные проверки AC05 supplement: **27PASS/0FAIL/0ERROR/0SKIP**, JUnit7.777s. Diff/generated/static exit0:264pages/2090local links,512Python/21Bash/3JSON; architecture refs valid. После отдельного documentation commit три static checks повторяются на чистом final SHA через A2/A3, результаты — post-commit-static.json/finalization.json нового Evidence.
