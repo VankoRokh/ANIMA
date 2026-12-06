@@ -1,3 +1,5 @@
+**07.12.2026 — текущее решение владельца:** **F1.5_2H_ACCEPTED_SCOPED** на R2. Суточный прогон **DEFERRED_BY_OWNER / NOT_RUN**. [Отдельная запись решения](#11-решение-владельца-07122026) дополняет техническую регистрацию ниже; её прежние вердикты и Evidence сохранены. [Итоговая сверка F1.6](../TESTING/ANIMA-F1-Completion-Report-RU.md) имеет отдельную область и приёмку.
+
 # F1.5 — подготовка испытаний длительной устойчивости
 
 **Текущий результат,06.12.2026: F1.5_2H_READY_FOR_OWNER_REVIEW.** ВсеF15-AC01–09 PASS в утверждённом T2h профиле;[регистрация и24окна](#10-регистрация-двухчасового-прогона--06122026). Runtime d0ff3fa,240/240commands,0errors/uncertain;24ч NOT_GRANTED/NOT_RUN. Run f15-owner2h-t-20261206T164648Z завершён — старые команды ниже не повторять. Предыдущие PREPARED/NOT_RUN записи сохраняют исторический момент.
@@ -399,3 +401,18 @@ Observer review:workerI/O включён в timings/CPU,parentCPU15,658s/peak122
 Длительная самостоятельная обработка **непрерывного** outbox,большие histories,desktop/Tk,LLM,Sleep8МиБ,crash/power-loss/concurrency и F1.6 не выполнялись. GAP-11–13 OPEN. Принятые F0/F1.2 scoped сAC-03FAIL/F1.3a/F1.4.1-R2 и F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED,C0AC-06FAIL/R1-A Sleep AC-06NOT_RUN сохранены. Первичные и отрицательные Evidence не переписываются;рабочий runtime/тесты/config/критерии не меняются. Старые owner commands разделов8–9 — история передачи;этот завершённый Run ID **не запускать повторно**.
 
 Проверки регистрации: **27 PASS /0 FAIL /0 ERROR /0 SKIP** documentation tests;diff/generated/static exit0,266pages/2149local links,architecture refs valid,512Python/21Bash/3JSON syntax. Все63primaryfiles byte/hash unchanged,334файла10исторических manifest проверены. Runtime/A2/tests/config/scripts/labs и оба утверждённых протокола неизменны. После отдельного документационного commit static checks повторяются на точном чистом SHA;finalization.json/manifest.json нового Evidence содержат итоговыйSHA/remote/state. Новый runtime/24h run не запускался.
+
+## 11. Решение владельца 07.12.2026
+
+Источник — прямое задание владельца F1.6 от 07.12.2026. Приёмка зарегистрирована отдельно от технического вердикта §10:
+
+| Решение | Область и основание |
+| --- | --- |
+| **F1.5_2H_ACCEPTED_SCOPED** | Implementation `d0ff3fae8beb7f1dd7d9004d668fec8b21bdb6f5`; документационная основа регистрации `3f48618915b28d613a726a88a997d0ca3cfda31d`; run `f15-owner2h-t-20261206T164648Z`; F15-AC01–09 PASS в §10.6 |
+| **24 ч: DEFERRED_BY_OWNER / NOT_RUN** | Суточный прогон перенесён, не считается PASS и не выполняется в сокращённом F1.6 |
+| Сокращённый F1.6 | Итоговая сверка F0/F1, актуальность recovery, открытые ограничения и подготовка перехода; новые продуктовые возможности не реализуются |
+| Уточнённая последовательность | [A1 и параллельный C1.1, затем M1/A2/M2; C2 по потокам](../roadmap.md#порядок-amc). Точные архитектуры, модели, контракты и критерии утверждаются отдельно |
+
+Принят только испытанный синтетический headless T-профиль 2 ч: 128 исходных Raw и 128 admitted outbox, 192 report / 48 status, штатные stop/readback/reopen. Технические результаты, отрицательный ранний пилот и ограничения измерения из §10 не изменены. Произвольные длительные нагрузки, desktop/Tk, аппаратная переносимость, Sleep 8 МиБ и новые источники не приняты этим решением. GAP-11–13 OPEN; F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED, C0 AC-06 FAIL и R1 AC-06 NOT_RUN сохранены.
+
+Новый [итоговый отчёт F1](../TESTING/ANIMA-F1-Completion-Report-RU.md) регистрирует отдельную короткую service SIGKILL-проверку. Она не приписывается двухчасовому прогону или исходному техническому отчёту F1.5. Решение F1.5 не является автоматической приёмкой F1.6 или разрешением начать A/M/C.
