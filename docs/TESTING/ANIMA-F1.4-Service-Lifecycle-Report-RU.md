@@ -1,6 +1,8 @@
 # ANIMA — F1.4.1: минимальное непрерывное обслуживание
 
-Дата актуализации: **06.12.2026**. Текущий статус: **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**. Все145исполнений зарегистрированы; F14-AC04/07 FAIL, F14-AC09 BLOCKED. Полная регрессия3888PASS/0FAIL/0ERROR/38SKIP, R-08 PASS не отменяют этих ограничений. Приёмки владельца нет. Актуальные результаты — раздел10.
+**R1,06.12.2026: F1.4.1-R1_PARTIAL_CPU_LATENCY_CONFLICT**. CPU admission patch не реализован: модель не подтверждает совместимость AC04/AC07 при измеренной стоимости. Независимое исправление AC09 на4440fe0 проверено139targeted PASS, но strict real-time5s FAIL. Актуальные границы и матрица — раздел11; исходный verdict/отрицательные результаты раздела10 сохранены.
+
+**Историческая регистрация исходного F1.4.1.** Дата актуализации: **06.12.2026**. Технический статус: **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**. Все145исполнений зарегистрированы; F14-AC04/07 FAIL, F14-AC09 BLOCKED. Полная регрессия3888PASS/0FAIL/0ERROR/38SKIP, R-08 PASS не отменяют этих ограничений. Приёмки владельца нет. Актуальные результаты — раздел10.
 
 **Исторический handoff:** Дата актуализации: **06.12.2026**. Статус: **F1.4.1_PARTIAL_AWAITING_OWNER_RUNS**. Реализация и короткие проверки завершены; полная квалификация, отдельный R-08/128 и full regression **NOT_RUN**. Технический PASS и owner acceptance не объявлены.
 
@@ -310,3 +312,105 @@ GAP-11–13 OPEN, F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED, C0 AC-06 FAI
 ### 10.9. Проверки документационной регистрации
 
 `tests/test_documentation.py`: **27 PASS /0 FAIL /0 ERROR /0 SKIP**, JUnit8,317s (stdout8,32s), отдельный scratch вне Evidence. До commit: `git diff --check`, `scripts/update_docs.py --check`, `scripts/check.sh` — exit0;264страницы/2036local links,510Python/21Bash/3JSON, architecture refs valid. После commit эти три штатных static checks повторяются на чистом exact documentation SHA через A2/A3, с первичными логами в новом native run. Полная серия не повторяется: изменения ограничены README/docs, implementation subtrees идентичны испытанному36e2a7a. Финальные SHA и результаты post-commit checks — registration-finalization.json нового Evidence.
+
+## 11. F1.4.1-R1 — совместимость бюджета/задержки и независимый AC09, 06.12.2026
+
+**Текущий статус R1: F1.4.1-R1_PARTIAL_CPU_LATENCY_CONFLICT.** При измеренных затратах узкий admission-only путь к совместному AC04/AC07 не обоснован. CPU throttling foreground **не реализован**, новая полная квалификация/команда её запуска **не подготовлены**. Независимо исправлен дефект deadline FDControl и добавлена наблюдаемость, но строгая фактическая граница отказа5s в real-FD измерении дала **FAIL**, а не округлённый PASS. Дальнейшие изменения остановлены до решения владельца.
+
+Исходный **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**, AC04 FAIL, AC07 FAIL и AC09 BLOCKED на36e2a7a сохраняются в разделе10 без изменения. R1 не является его приёмкой. Успешные tests/старый R-08 не отменяют model conflict и отрицательный real-time result.
+
+### 11.1. Snapshots, scope и Evidence
+
+| Объект | Идентичность / область |
+| --- | --- |
+| Исходная ветка/документационный SHA | `codex/anima-f1-4-service-lifecycle` / `81cb37db9bb3f0544614a988967c50cd064d18fa`, исходное дерево чистое |
+| Измеренный CPU/latency snapshot | `36e2a7aea390d2cd9677b1b2574256787a725f7f`; matched baseline `7b36cacb4715e4a275c9efd9aea31ebab45c4e85` |
+| Новая ветка от81cb37d | `codex/anima-f1-4-1-r1`; исходная ветка/история сохранены |
+| **Implementation R1, только AC09** | **`4440fe0c49199fa4c7f5f93cd5a8b9caaa3b14fb`** |
+| Short exact run | `f141r1-targeted-20261206T121117Z` |
+| Новое Evidence / scratch | `/home/vanko/ANIMA-Evidence/development-sources/F1.4.1-R1-20261206T120310Z/` / `/home/vanko/ANIMA-Test-Scratch/F1.4.1-R1-20261206T120310Z/`, scratch вне Evidence |
+
+Все128команд/очередь/первичные профили/порог/median3 неизменны. Criteria section3 SHA-256 `a5b5c56a913a661d1fd5b65e9369d18405d9031bd908eb3f27241bcf72e22c50` проверен до изменений/измерений и после документационной актуализации. Старые145исполнений не повторялись. Старый observer V10 и Sleep Observer V3 не изменены; новый short observer `real-fd-v1.py` имеет отдельный SHA-256 `1aac60210d3f5fb416adcacac82094a947078198a69e258989ac1dcb1a26ed4e` в frozen plan/`measurement-freeze.json`.
+
+### 11.2. Что восстановлено из первичных данных, а что является моделью
+
+Исходные runs: `f141-qual10-c-b-burst-n128-b0-ordinary-r{1|2|3}-control-20261205T173545Z`, matched B с `qual10-b-b-burst`, все точные paths/hashes в `cpu-compatibility-v3.json`. В каждом128report operations;129-й outer marker относится к stop и не выдан за report. Использованы outer ServiceLoop command_start/end, вложенные ReleaseSession markers исключены из двойного CPU учёта. Каждый command CPU — разность process_time, execution wall — разность monotonic. Во всех384operations исходные CPU/latency/markers и порядок сохранены в `cpu-operations-v3.csv`/JSON.
+
+**Измерено:** process CPU каждой команды и суммарная стоимость; исходная latency каждого ответа, peak CpuWindow overshoot; monotonic markers ready/start/end. CPU init лежит между startup_end и ready: ширина18,709 /16,277 /16,829µs по r1/r2/r3. В ordinary burst нет exported allowed() samples; точные промежуточные CPU-window values не называются измеренными.
+
+**Восстановление с ограничением:** parent absolute offer/receipt timestamps не были экспортированы. Оценка offer=`outer_command_end − recorded_latency`, queue wait=`command_start − offer_est`. Transport/parent scheduling lag неизвестен; estimate может даже оказаться чуть раньше ready, это не реальная pre-ready подача. Поэтому exact waiting/window timeline из старых artifacts недоступна. Оценённый разброс offers0,247 /1,051 /1,970ms поддерживает сценарий быстро поставленного burst, но не является доказанным пределом parent lag. В модели исполнение не начинается до ready. Нового CPU-burst испытания не потребовалось для решения о продолжении: разрыв модели/gate на порядок больше этой временной неоднозначности; результат не объявляется доказательством невозможности для любой будущей архитектуры.
+
+**Модель admission:** FIFO128 без отказов и сокращений, использует измеренные CPU costs/длительности и оценённые offers; до очередной операции проверяется used<100ms, при исчерпании ожидание следующего1s window, начатая операция заканчивается. Spanning operation консервативно заряжается в заканчивающееся окно, как текущий CpuWindow; queue waiting остаётся в latency. Setup/empty service/control/другая SELF работа отброшены в пользу выполнимости. Отдельная CPU-only модель убирает I/O/wall stalls и считает offers вt0; это **благоприятная оценка, не математическая нижняя граница latency**. Непрерывная оптимальность фазы не доказывается; дополнительно проверены100фаз с шагом10ms. Все эти значения — **MODEL_NOT_MEASUREMENT**, не candidate benchmark.
+
+| Повтор | Измеренный CPU128, s | Max CPU одной команды, ms | Измеренный p95 C, ms | Max queue wait estimate, ms | Модель p95, ms | CPU-only p95, ms | Минимум100проверенных фаз CPU-only, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| r1 | 1.438529223 | 17.741757 | 1656.780706 | 1730.262523 | 12106.047144 | 12091.675158 | 11182.165269 |
+| r2 | 1.247513488 | 15.967969 | 1450.855642 | 1513.638042 | 11023.943473 | 11020.991520 | 10131.069753 |
+| r3 | 1.491830671 | 21.163531 | 1720.665815 | 1788.359181 | 13075.250438 | 13061.421871 | 12140.521816 |
+
+Frozen aggregation: nearest-rank `ceil(0,95×128)-1` (122-я порядковая статистика), затем **median трёх per-repeat p95**; не pooled quantile и не выбор лучшего повтора. Baseline median1376,363221ms, исходный C median1656,780706ms. GateAC07=**1651,635865ms**. Admission model median=**12106,047144ms**, favorable CPU-only median=**12091,675158ms** (в7,321раза выше gate). Даже минимум в100проверенных фазах по каждому повтору10,131–12,141s существенно выше1,652s. Нельзя спрятать этот разрыв исключением queue waiting или сокращением burst.
+
+Модель не учитывает будущие изменения CPU cost, caching, I/O, планировщик ОС, новую обратную связь producer/backpressure или новую service композицию. Включение пропущенных расходов обычно удорожает исполнение, но формальный закон/универсальное impossibility proof не заявляется. Совместная выполнимость для нынешней стоимости не подтверждена; простое добавление ожидания allowance не является реалистичным исправлением обоих gates. Для другого решения нужен выбор владельца: сохранить требования с более существенным сокращением стоимости либо отдельно пересмотреть границу бюджетирования/workload/latency. Никакой из этих вариантов не утверждён этой работой; пороги/агрегация не менялись.
+
+Пункт2 задания условный: совместный реалистичный путь не найден, поэтому CPU admission patch, runtime burst preflight, новые idle/backlog/stop-under-exhaustion measurements **NOT_RUN**. Это не их PASS и не испытание несуществующего CPU candidate. AC04 и AC07 сопоставлены на одном **исходном измеренном36e2a7a**; модель гипотетического throttling не получает SHA нового product candidate. Новая implementation4440fe0 ниже относится только к независимому AC09.
+
+### 11.3. Независимое изменение FDControl и RED/GREEN
+
+Обнаруженный по RED фактический дефект36e2a7a: expiry проверялся перед select и после него, но newline внутри4096-byte read quantum принимался без новой проверки deadline; затем started сбрасывался. При переводе управляемых часов на5,000/5,001s непосредственно в os.read(newline) прежний маршрут принимал кадр. Это не только отсутствующий timestamp.
+
+В4440fe0 изменён только FDControl и добавлен `tests/test_service_frame_deadline.py` (12tests). `CpuWindow`, `ServiceLoop`, Runtime, session, budgets/dispatch/recovery и прочие определения service.py **AST-identical81cb37d**. Прежние tests/configs не менялись.
+
+- Timestamp `read_at=clock()` снимается сразу после успешного os.read; первый byte задаёт first_byte_at/deadline_at=first+5. Одна и та же внедряемая monotonic clock используется для всех внутренних отметок.
+- Expiry проверяется для каждого прочитанного byte/newline **до** buffer reset/JSON decode/принятия. При `read_at>=deadline_at` — FRAME_TIMEOUT; ровно на границе отказ. Нет нового epsilon/slack.
+- `frame_status()` возвращает независимую копию O(1) metadata **только последнего** frame: first_byte_at, deadline_at, completed_at (newline), accepted_at (после decode), expired_at (логический срок), rejected_at (фактическая регистрация), outcome/reason. Не создаётся история/counter framework/экспорт на диск. Assembly completion и конец JSON decode различаются.
+- Content/UTF8/JSON/size/error semantics сохранены; old constructor signature/ServiceLoop status не получили новых обязательных аргументов. FDControl subclasses/overrides в проекте не найдены. Default service/release, lock/stop handlers и input order не изменены.
+
+RED: **12 FAIL**, XML/stdout сохранены; четыре failures демонстрируют принятие позднего newline, остальные относятся к отсутствующей новой metadata API. RED запуск использует исходную FDControl implementation с добавленными ещё незакоммиченными tests, не выдаётся за clean candidate measurement. Первый local GREEN69PASS сохранён отдельно; затем exact4440fe0 native GREEN: **139PASS /0FAIL/0ERROR/0SKIP**, JUnit12,627s. Это127прежних целевых tests+12новых, включая все57tests F1.4.1. New-module exact boundary before/at/after × within/between quantum, late detection5,2s, invalid UTF8/JSON/null, copy/latest-frame/blank input проходят.
+
+Собрано3938IDs=3926предыдущих+12новых, missing0; новые12исполнены PASS в targeted. Collection не заменяет full regression: исходы всех3938на4440fe0 ещё **NOT_RUN**. Старые3888PASS/38SKIP и R-08 относятся к36e2a7a. Функциональная целевая проверка не объявляется performance/полной квалификацией новой ветки.
+
+### 11.4. Реальные FD: expiry отдельно от регистрации отказа
+
+Native A2 `f141r1-targeted-20261206T121117Z`, producer `real-fd-v1.py`, exact4440fe0. Четыре свежих owned child processes, обычные pipes, реальный time.monotonic; без Runtime/Raw/user data, AS1GiB, precheck RAM≥2GiB/free disk≥max(2GiB,20%), finite input/observer/cleanup, children наследуют A2 group. Internal times ниже сняты **внутри child FDControl**. Parent send time сохранён отдельно. Targeted+real-FD aggregate duration33,935059s, оба внешних step exit0; A3 CONSISTENT/authoritative/issues[],missing[],unsupported[].
+
+Режимы «at/after» — запрошенное время отправки newline, не утверждение точного попадания ОС в boundary. В них control успел зарегистрировать timeout до чтения newline (completed_at=null); точный newline внутри одного quantum доказан отдельными controlled-clock тестами. До deadline accepted frame содержит неизменённый status request. Expected FRAME_TIMEOUT обработан измерительным child; его exit0 означает совпадение ожидаемого отказа, не service STOPPED и не PASS строгого wall gate.
+
+| Case | first_byte_at | deadline_at (expired_at равен ему при timeout) | completed_at | rejected_at | first→completion/reject, s | parent send→registration, s | deadline→reject, ms | Строгий5s wall gate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| before | 5642.881759909 | 5647.881759909 | 5647.781893137 | — | 4.900133228 | 4.900223097 | — | PASS |
+| at | 5647.966975030 | 5652.966975030 | — | 5652.967076551 | 5.000101521 | 5.000140942 | 0.101521000 | FAIL |
+| after | 5653.156110559 | 5658.156110559 | — | 5658.156392429 | 5.000281870 | 5.000326590 | 0.281870000 | FAIL |
+| partial | 5658.353739737 | 5663.353739737 | — | 5663.354011633 | 5.000271896 | 5.000350520 | 0.271896000 | FAIL |
+
+**R1 AC09 FAIL в строгой real-time области**: фактическая регистрация отказа произошла через5,000101521 /5,000281870 /5,000271896s от прочитанного первого byte. Это превышение0,101521–0,281870ms не округляется до PASS, не списывается на новый допуск. Expired_at=deadline — запланированная граница, **не свидетельство**, что процесс физически зарегистрировал отказ ровно в этот момент. Причина задержки между expiry и reject не разложена по wakeup/scheduling/interpreter (**UNKNOWN**). Защита от принятия позднего newline проходит; строгая граница всей реальной регистрации отказа — нет. Исторический AC09 BLOCKED на36e2a7a не заменён этим результатом: это новая измеренная область на4440fe0.
+
+Если владелец определит требование как запрет **acceptance после deadline** с отдельно наблюдаемой registration latency, это будет отдельное решение. Настоящая работа не меняет ни текста5s, ни его прежней строгой трактовки; hard real-time обещание для Linux/Python не добавлено. Измерения не повторялись ради удачного исхода.
+
+### 11.5. Матрица F14-AC01–12: исходное состояние отдельно от R1
+
+| ID | История36e2a7a (не меняется) | R1/4440fe0, фактический статус | Область результата / остающееся |
+| --- | --- | --- | --- |
+| F14-AC01 | PASS | PASS, targeted | Lock/lifecycle/reentrancy/normal/failure/signal tests в139PASS; full timing qualification не повторялась |
+| F14-AC02 | PASS | PASS, targeted | Существующие quota/deadline/unit tests проходят; CPU/service admission code не менялся; нового ordinary/audit backlog run нет |
+| F14-AC03 | PASS | NOT_RUN полный gate | Idle policy test PASS; обязательные30s×3 на R1 не запускались |
+| F14-AC04 | FAIL | BLOCKED совместная квалификация | CPU patch не выполнялся из-за модели; старый измеренный FAIL сохранён, численные результаты не переносятся на новый SHA |
+| F14-AC05 | PASS | NOT_RUN полный gate | Buffer/no-prefetch/copy tests PASS, last-frame metadata O(1); весь RSS/retention128/512 workload на R1 не измерялся |
+| F14-AC06 | PASS | NOT_RUN полный gate | Lifecycle tests PASS, новой серии safe-stop/startup/shutdown timing нет |
+| F14-AC07 | FAIL | BLOCKED совместная квалификация | Модель median12,106s противgate1,652s; это model, не candidate timing; старый burst FAIL остаётся |
+| F14-AC08 | PASS | PASS, targeted | Прежний event/agent/Memory/provenance/recovery target набор PASS; Raw/Memory/effects код не менялся; full R1 NOT_RUN |
+| F14-AC09 | BLOCKED | **FAIL строгий wall gate** |12new deadline tests PASS;4real-FD functional outcomes expected; three actual timeout ages>5s; no late acceptance |
+| F14-AC10 | PASS | NOT_RUN отдельный R-08 | Legacy/release/noLLM targeted PASS, tiny existing gate не заменяет отдельный R-08 для4440fe0 |
+| F14-AC11 | PASS | NOT_RUN full regression |3938collected/missing0,139targetedPASS; старые3888PASS/38SKIP относятся только к36e2a7a |
+| F14-AC12 | PASS | PASS, short scoped Evidence | Exact4440fe0, frozen criteria/observer/plan, A2/A3 short run,384primary-operation reconstruction/model and negatives retained; full plans intentionally absent |
+
+PASS targeted не означает formal acceptance всех профилей. BLOCKED по совместной квалификации — остановка по отрицательной оценке, не отсутствие разрешения на уже выполненный независимый AC09. Для условных CPU changes критерии не проверялись на вымышленном candidate; все model/measurement/SHA явно разделены.
+
+### 11.6. Передача владельцу, проверки и Git
+
+Нужны отдельные решения по совместимости CPU/latency и по строгой границе реального отказа. Минимальная вставка ожидания CPU решает перерасход ценой многосекундной очереди; релаксация gate/исключение burst/отказы от команд/перенос начала timing не выполнены. Область большего сокращения CPU не открывается автоматически. По отрицательному результату **никакая полная owner series/команда её запуска не подготовлена**. Старая145series/R-08/full не повторяется; новая отдельная полная регрессия/R-08 не запускается до положительного preflight/решения.
+
+Сохранены F1.3b_RESEARCH_COMPLETED_IMPLEMENTATION_DEFERRED, C0 AC-06 FAIL, R1 Sleep AC-06 NOT_RUN и его отрицательный preflight, все Evidence, GAP-11–13 OPEN. Нет F1.5/Sleep8MiB/M/A/C, изменений Raw/Memory/Sleep/diagnostic retention, новых потоков/полномочий/версий релиза.
+
+Implementation commit4440fe0 включает только `anima/service.py`/новый `tests/test_service_frame_deadline.py`. Документационный SHA, соответствие subtrees, чистота и origin фиксируются после отдельного commit в новом Evidence `finalization.json`; короткие документационные/static checks повторяются на exact final docs SHA. Полная квалификация нового implementation не заявляется по успешным docs checks. Окончательная приёмка остаётся за владельцем.
+
+Документационные проверки R1: **27 PASS /0 FAIL /0 ERROR /0 SKIP**, JUnit8.132s; до коммита штатные diff/generated/static checks exit0 (264pages/2049local links,511Python/21Bash/3JSON). После документационного commit три static checks повторяются через A2/A3 на чистом exact SHA; результаты и hash-манифест — в новом Evidence.

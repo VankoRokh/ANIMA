@@ -1,3 +1,5 @@
+**F1.4.1-R1,06.12.2026:** [F1.4.1-R1_PARTIAL_CPU_LATENCY_CONFLICT](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md). CPU/latency admission-only conflict по модели; CPU policy не менялась. Независимое AC09 исправление4440fe0:139targeted PASS, strict5s real-time FAIL. Полная квалификация не подготовлена; исходные AC04/07 FAIL, AC09 BLOCKED и GAP-11–13 OPEN сохранены в истории.
+
 **Регистрация полной серии F1.4.1,06.12.2026:** [Отчёт F1.4.1](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md) — **F1.4.1_PARTIAL_ACCEPTANCE_GATES_FAILED**. 145/145 исполнений,3888 PASS /0 FAIL /0 ERROR /38 SKIP, отдельный R-08 PASS; F14-AC04/07 FAIL, F14-AC09 BLOCKED. Приёмка владельца не объявлена. Записи ниже о handoff/NOT_RUN сохраняют исторический момент; текущая матрица — раздел10 отчёта. Runtime, tests, configs и критерии при регистрации не менялись; GAP-11–13 OPEN.
 
 # Минимальное непрерывное обслуживание F1.4
@@ -67,3 +69,9 @@ Sleep modules/jobs, auto_core, execution capabilities отвергаются э�
 ## Зарегистрированные ограничения полной серии
 
 На36e2a7a foreground CPU учитывается, но новые foreground commands продолжают приниматься при исчерпанном allowance. Только service admission блокируется; overshoot на серии превысил CPU одной операции (F14-AC04 FAIL). Burst/B/history128 также не прошёл p95 gate (F14-AC07 FAIL). Для точного real-time frame age нет first-byte marker (F14-AC09 BLOCKED). Это регистрация фактов, без изменения протокола/порогов или runtime; детали и все повторы в отчёте.
+
+## R1: точные отметки кадра и граница применимости
+
+Implementation4440fe0 добавляет `FDControl.frame_status()` — независимую копию отметок **последнего** кадра: first_byte_at/deadline_at/completed_at/accepted_at/expired_at/rejected_at/outcome/reason. Все внутренние времена — один monotonic clock. Первый byte измеряется сразу после os.read; newline/любой byte проверяется до acceptance даже внутри текущего read quantum. На deadline (>=5s) — FRAME_TIMEOUT, без нового допуска. completed_at относится к newline, accepted_at — к окончанию JSON decode. Логический expiry и фактическая регистрация отказа различаются.
+
+Ни ServiceLoop, ни CpuWindow в R1 не изменены: модель из старой измеренной серии показывает неприемлемый рост очереди при одном admission-only CPU throttling. Real-FD timeout registration5,000102–5,000282s не проходит строгий5s wall gate; late newline acceptance исправлено. Полный профиль на4440fe0 ещё не квалифицирован. Details/матрица в разделе11 отчёта; исторические результаты36e2a7a не переносятся на R1.
