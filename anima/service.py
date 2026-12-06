@@ -95,14 +95,42 @@ class FDControl:
         self.eof = False
         self.peak_buffer = 0
         self.waits = 0
+        # Only the latest frame; timestamps use the same injected monotonic clock.
+        self._frame = self._empty_frame()
+
+    @staticmethod
+    def _empty_frame():
+        return dict(first_byte_at=None, deadline_at=None, completed_at=None,
+                    accepted_at=None, expired_at=None, rejected_at=None,
+                    outcome=None, reason=None)
+
+    def frame_status(self):
+        """Independent O(1) metadata; expiry and failure registration differ."""
+        return dict(self._frame)
+
+    def _begin_frame(self, read_at):
+        if self.started is None:
+            self.started = read_at  # Sampled immediately after the first os.read byte.
+            self._frame = self._empty_frame()
+            self._frame.update(first_byte_at=self.started,
+                               deadline_at=self.started + 5.0)
+
+    def _reject(self, reason, *, at=None):
+        at = self.clock() if at is None else at
+        self._frame.update(rejected_at=at, outcome='REJECTED', reason=reason)
+        if reason == 'FRAME_TIMEOUT':
+            self._frame['expired_at'] = self._frame['deadline_at']
+        raise ServiceFailure(reason)
 
     def request_stop(self, reason):
         if self.stop_reason is None:
             self.stop_reason, self.requested_at = reason, self.clock()
 
-    def expired(self):
-        if self.started is not None and self.clock() - self.started >= 5.0:
-            raise ServiceFailure('FRAME_TIMEOUT')
+    def expired(self, now=None):
+        if self.started is not None:
+            now = self.clock() if now is None else now
+            if now >= self._frame['deadline_at']:
+                self._reject('FRAME_TIMEOUT', at=now)
 
     def read(self, timeout):
         self.expired()
@@ -125,31 +153,38 @@ class FDControl:
                 data = os.read(self.fd, 1)
             except BlockingIOError:
                 break
+            read_at = self.clock()
             if not data:
                 self.eof = True
                 if self.buffer:
-                    raise ServiceFailure('TRUNCATED_FRAME')
+                    self._reject('TRUNCATED_FRAME')
                 self.request_stop('EOF')
                 return None
+            self._begin_frame(read_at)
+            if data == b'\n':
+                self._frame['completed_at'] = read_at
+            # A byte/newline can cross the deadline inside this read quantum.
+            # Check before clearing started or decoding/accepting the frame.
+            self.expired(read_at)
             if data == b'\n':
                 raw = bytes(self.buffer)
                 self.buffer.clear()
                 self.started = None
                 if not raw.strip():
+                    self._frame['outcome'] = 'IGNORED'
                     return None
                 try:
                     value = json.loads(raw.decode('utf-8'))
-                except (UnicodeError, ValueError, RecursionError) as error:
-                    raise ServiceFailure('INVALID_FRAME') from error
+                except (UnicodeError, ValueError, RecursionError):
+                    self._reject('INVALID_FRAME')
                 # None is the wait/no-frame sentinel. A JSON null (or another
                 # non-command value) must never disappear as an idle wakeup.
                 if type(value) is not dict or type(value.get('op')) is not str:
-                    raise ServiceFailure('INVALID_CONTROL')
+                    self._reject('INVALID_CONTROL')
+                self._frame.update(accepted_at=self.clock(), outcome='ACCEPTED')
                 return value
             if len(self.buffer) == FRAME_LIMIT:
-                raise ServiceFailure('FRAME_TOO_LARGE')
-            if self.started is None:
-                self.started = self.clock()
+                self._reject('FRAME_TOO_LARGE')
             self.buffer.extend(data)
             self.peak_buffer = max(self.peak_buffer, len(self.buffer))
         self.expired()
