@@ -56,3 +56,7 @@
 ```bash
 /home/vanko/Projects/ANIMA/.venv/bin/python -B /home/vanko/ANIMA-Evidence/development-sources/C1.1.1-R1-20261207T101832Z/series-v2.py main execute
 ```
+
+## Последовательная редакция C1.1.2
+
+Решение владельца от 07.12.2026 задаёт поэтапный допуск. Команда основной серии выше сохраняет исторический handoff. Для нового исполнения применяется [launcher C1.1.2](ANIMA-C1.1.2-Staged-Experiment-Report-RU.md), который проверяет все обязательные критерии после каждого повтора.

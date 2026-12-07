@@ -140,3 +140,5 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 [28 пар](e2-6-r95-e3-pairs-v02.md), [56 семантических разборов](e2-6-r95-e3-semantic-register-v02.md).
 
 [Историческая подготовка R9.5 F](../AUDITS/E2.6/R9.5/F/README.md); переданные результаты Stage F — в реестре источников F0.
+
+[C1.1.2 — последовательное проведение основного эксперимента](ANIMA-C1.1.2-Staged-Experiment-Report-RU.md). Подготовлены решения допуска между повторами. Все main-повторы NOT_RUN.
