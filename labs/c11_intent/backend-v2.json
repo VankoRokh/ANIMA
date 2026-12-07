@@ -1,0 +1,13 @@
+{
+  "revision": "a919179942157e0554f92c1c6f31ac874f50b40a",
+  "executable_sha256": "6d108b77c9897d1b4aa552168efcabd8963aa24b0258c5a7ebb295ddbcbbbac3",
+  "libraries": {
+    "libggml-base.so.0.27.0": "d4190ff134f8a7e4db0e7efc2eb7444165f8be6476727fe712d52630fbe61dfb",
+    "libggml-cpu.so.0.27.0": "6ba757fe5fd58f3425c01938fb330c8a525cc54ef2dc145f34a4c4701f466fb5",
+    "libggml.so.0.27.0": "a712b6f748f0236f2fa27c8c8bd8d4a5449e207866068df749a6ed72175d80f9",
+    "libllama-common.so.0.7.0": "9b51db046a1307bd8e42862740b731366618fd395030f6ed6eb927d622ba27ba",
+    "libllama-server-impl.so": "9acbdc8d78024899c2e75cd88e9ca7eaf495f242bfd175a504050cb4a24419c6",
+    "libllama.so.0.7.0": "74bcea703779d6e2e256beee5290caf47a3ff0686d028d17bbaae435eaea4863",
+    "libmtmd.so.0.7.0": "7443fcaf1c7ffe45feefc2aed52a4a5660977cf24f91fc64596d8c26790a6135"
+  }
+}

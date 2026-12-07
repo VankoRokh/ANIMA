@@ -3,7 +3,6 @@ import argparse
 import hashlib
 import http.client
 import json
-import math
 import os
 from pathlib import Path
 import platform
@@ -16,7 +15,7 @@ import sys
 import threading
 import time
 
-from intent_lab import ROOT, baseline, decode, evaluate, rows
+from intent_lab import ROOT, baseline, evaluate, rows
 
 HOME_DIR = Path.home()
 EVIDENCE = HOME_DIR / 'ANIMA-Evidence'
@@ -50,6 +49,15 @@ def inputs():
         digest, name = row.split(maxsplit=1)
         identity[name] = hash_file(Path(name))
         check(identity[name] == digest, 'Backend/model/template identity: '+name)
+    backend = json.loads((ROOT/'backend-v2.json').read_bytes())
+    check(identity[str(SERVER)] == backend['executable_sha256'], 'Backend manifest mismatch')
+    for name, digest in backend['libraries'].items():
+        path = SERVER.parent/name
+        check(path.resolve(strict=True) == path and path.parent == SERVER.parent,
+              'Unexpected library path: '+name)
+        actual = hash_file(path)
+        check(actual == digest, 'Backend library identity: '+name)
+        identity[str(path)] = actual
     prep = json.loads((PREP/'manifest.json').read_bytes())
     for name, expected in prep['inputs'].items():
         if name.startswith('labs/') or 'Intent-Contract' in name:
@@ -116,7 +124,19 @@ def sequence(mode):
     return ['Q01'] + keys
 
 
-def session(mode, out, scratch):
+def success_files(order):
+    files = ['binding.json','cold.json','props.json','models.json','libraries.json',
+             'shutdown.json','server.log','samples.jsonl','predictions.jsonl','baseline.json','score.json']
+    return files + [f'{i:02}-{key}.{kind}.json' for i,key in enumerate(order)
+                    for kind in ('request','response','metrics')]
+
+
+class PreflightStop(Exception):
+    """Deliberate metadata-only stop before generation."""
+
+
+def session(mode, out, scratch, preflight_stop=False):
+    exclusive()
     profile = inputs()
     cases = rows(ROOT/'cases.jsonl')
     order = sequence(mode)
@@ -193,12 +213,24 @@ def session(mode, out, scratch):
                   props['default_generation_settings']['n_ctx']==4096, 'Server configuration')
             check(hashlib.sha256(props['chat_template'].encode()).hexdigest()==
                   profile[str(EVIDENCE/'v0.2/E2.6/C1-C2/embedded-template.jinja')], 'Effective template')
-            libraries = sorted({line.split()[-1] for line in (Path('/proc')/str(server.pid)/'maps').read_text().splitlines()
-                                if '/' in line and any(s in line for s in ('libggml','libllama','libmtmd','libcuda','libvulkan','libhip'))})
-            save(out/'libraries.json',libraries)
-            check(all(str(Path(s).resolve()) in profile for s in libraries) and
-                  any('libggml-cpu' in s for s in libraries), 'Unexpected inference libraries')
-            check('CPU' in log.read_text(errors='replace') and not cold['gpu'].get('owned_pid_rows'), 'CPU device check')
+            loaded = set()
+            for line in (Path('/proc')/str(server.pid)/'maps').read_text().splitlines():
+                fields = line.split(maxsplit=5)
+                if len(fields) != 6 or not fields[-1].startswith('/'):
+                    continue
+                path = Path(fields[-1])
+                if (path.parent == SERVER.parent and '.so' in path.name) or any(
+                        key in path.name.lower() for key in ('libggml','libllama','libmtmd',
+                            'libcuda','libvulkan','libamdhip','libhip','libsycl')):
+                    loaded.add(str(path))
+            save(out/'libraries.json',sorted(loaded))
+            expected = {str(SERVER.parent/name) for name in
+                        json.loads((ROOT/'backend-v2.json').read_bytes())['libraries']}
+            check(loaded == expected, 'Inference library set/path mismatch')
+            check('no usable GPU found' in log.read_text(errors='replace') and
+                  not cold['gpu'].get('owned_pid_rows'), 'CPU device check')
+            if preflight_stop:
+                raise PreflightStop('Controlled stop before generation')
             for index,key in enumerate(order):
                 tag = f'{index:02}-{key}'
                 data = dict(settings, messages=[{'role':'system','content':prompt},{'role':'user','content':cases[key]['text']}])
@@ -285,9 +317,16 @@ if __name__=='__main__':
     parser.add_argument('mode',choices=('pilot','0','1','2'))
     parser.add_argument('output',type=Path)
     parser.add_argument('scratch',type=Path)
+    parser.add_argument('--preflight-stop', action='store_true')
     config=parser.parse_args()
     try:
-        print(session(config.mode,config.output,config.scratch),flush=True)
+        counts = session(config.mode,config.output,config.scratch,config.preflight_stop)
+        expected = set(success_files(sequence(config.mode)))
+        check({p.name for p in config.output.iterdir()} == expected, 'Incomplete success inventory')
+        save(config.output/'outcome.json', dict(state='finished', counts=counts))
+        print(counts,flush=True)
     except Exception as error:
         save(config.output/'failure.json',dict(error=repr(error)))
+        save(config.output/'outcome.json', dict(state='stopped', error_type=type(error).__name__,
+             prepared_requests=len(list(config.output.glob('*.request.json')))))
         raise
