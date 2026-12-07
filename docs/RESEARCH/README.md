@@ -141,4 +141,4 @@ R9.4.5b: [Targeted Remediation](e2-6-r945b-targeted-remediation-v02.md), separat
 
 [Историческая подготовка R9.5 F](../AUDITS/E2.6/R9.5/F/README.md); переданные результаты Stage F — в реестре источников F0.
 
-[C1.1.2 — последовательное проведение основного эксперимента](ANIMA-C1.1.2-Staged-Experiment-Report-RU.md). Подготовлены решения допуска между повторами. Все main-повторы NOT_RUN.
+[C1.1.2 — последовательное проведение основного эксперимента](ANIMA-C1.1.2-Staged-Experiment-Report-RU.md). Первый повтор зарегистрирован как FAIL качества; последующие два NOT_RUN. [Результаты и варианты C1.1.3](ANIMA-C1.1.2-Intent-Experiment-Report-RU.md) готовы к рассмотрению владельцем.
