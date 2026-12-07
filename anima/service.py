@@ -247,11 +247,12 @@ class ServiceLoop:
     """Stage-specific cooperative policy; owns no storage and creates no work."""
     def __init__(self, session, control, emit, *, clock=time.monotonic,
                  cpu=time.process_time, resource_check=lambda: None,
-                 observer=None, observations=None):
+                 observer=None, observations=None, process_observations=None):
         self.session, self.runtime = session, session.core.runtime
         self.control, self.emit, self.clock = control, emit, clock
         self.resource_check, self.observer = resource_check, observer
         self.observations = observations
+        self.process_observations = process_observations
         self.phase_costs = {}
         self.cpu = BackgroundCpuWindow(clock, cpu)
         self.epoch_cpu_started = cpu()
@@ -285,6 +286,8 @@ class ServiceLoop:
             result["linux_observation"] = dict(counts=dict(self.observations.counts),
                 uncertain=self.observations.uncertain,
                 phases={name: dict(values) for name, values in self.phase_costs.items()})
+        if self.process_observations is not None:
+            result["process_observation"] = self.process_observations.status()
         return result
 
     def allowed(self):
@@ -316,6 +319,8 @@ class ServiceLoop:
         self.emit(dict(op='ready', ok=True, result=self.status()))
         if self.observations is not None:
             self.observations.start()
+        if self.process_observations is not None:
+            self.process_observations.start()
         while self.control.stop_reason is None:
             self.resource_check()
             self.cpu.allowed()
@@ -325,6 +330,8 @@ class ServiceLoop:
             deadline = self.next_service
             if self.observations is not None:
                 deadline = min(deadline, self.observations.due)
+            if self.process_observations is not None:
+                deadline = min(deadline, self.process_observations.due)
             request = self.control.read(min(.25, max(0.0, deadline-self.clock())))
             self.phase = 'RUNNING'
             if self.control.stop_reason is not None:
@@ -382,12 +389,17 @@ class ServiceLoop:
                 self.observations.poll(
                     lambda: self.control.stop_reason is None and self.clock() < observation_deadline
                     and self.allowed(), self.background_unit)
+                if self.process_observations is not None:
+                    self.process_observations.poll(
+                        lambda: self.control.stop_reason is None and self.clock() < observation_deadline
+                        and self.allowed(), self.background_unit, self.runtime)
         self.phase = 'STOPPING'
         self.mark('stop_safe', reason=self.control.stop_reason,
                   requested_at=self.control.requested_at)
 
 
-def serve(root, *, instream=None, outstream=None, core_factory=None, observer=None, linux_observation=False):
+def serve(root, *, instream=None, outstream=None, core_factory=None, observer=None, linux_observation=False,
+          process_observation=False, process_pin=None):
     """Opt-in service composition; factory/observer are trusted diagnostic hooks."""
     root = Path(root)
     instream = sys.stdin if instream is None else instream
@@ -396,6 +408,7 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
     output = FDOutput(outstream, control)
     old_handlers = {}
     loop = None
+    process_reader = None
     code = 1
     locked = False
     result = None
@@ -413,11 +426,24 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
             guard = ResourceCheck(data_dir)
             guard()
             _release_configuration(data_dir, False)
-            if linux_observation:
-                from anima.linux_observation import LinuxObservation, observation_core
+            process_observations = None
+            if process_pin is not None and not process_observation:
+                raise ServiceFailure("PROCESS_PROFILE_REQUIRED")
+            if process_observation:
+                from anima.process_observation import ProcReader, ProcessObservation
+                from anima.core.identity import Identity
                 if core_factory is not None:
                     raise ServiceFailure("INCOMPATIBLE_CORE_FACTORY")
-                core_factory = observation_core
+                process_reader = ProcReader(Identity(data_dir/"identity.json").get()["instance_id"])
+                process_observations = ProcessObservation(process_reader, process_pin)
+                core_factory = process_observations.core
+                linux_observation = True
+            if linux_observation:
+                from anima.linux_observation import LinuxObservation, observation_core
+                if not process_observation:
+                    if core_factory is not None:
+                        raise ServiceFailure("INCOMPATIBLE_CORE_FACTORY")
+                    core_factory = observation_core
             core = core_factory(data_dir) if core_factory is not None else _make_core(data_dir, False)[0]
             runtime = core.runtime
             if any(x is not None for x in (runtime.sleep_runtime, runtime.core_execution,
@@ -428,7 +454,7 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
             mark('startup_end')
             observations = LinuxObservation(core.core_events.ingress) if linux_observation else None
             loop = ServiceLoop(session, control, output, resource_check=guard, observer=observer,
-                               observations=observations)
+                               observations=observations, process_observations=process_observations)
             loop.run()
             # Only the normal path attempts sleep, exactly once. No finally retry.
             mark('shutdown_start')
@@ -457,6 +483,8 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
         mark('failure', reason=reason, phase=phase)
         try:
             extra = {}
+            if loop is not None and loop.process_observations is not None:
+                extra['uncertain_process_occurrence'] = loop.process_observations.uncertain
             if loop is not None and loop.observations is not None:
                 extra['uncertain_occurrence'] = loop.observations.uncertain
             output(dict(op='failed', ok=False, phase=phase, reason=reason, **extra,
@@ -464,6 +492,8 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
         except Exception:
             pass  # Broken output never triggers another storage operation.
     finally:
+        if process_reader is not None:
+            process_reader.close()
         for sig, previous in old_handlers.items():
             signal.signal(sig, previous)
         output.close()
@@ -476,8 +506,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir', type=Path, required=True)
     parser.add_argument("--linux-observation", action="store_true")
+    parser.add_argument("--process-observation", action="store_true")
+    parser.add_argument("--process-pin", type=Path)
     args = parser.parse_args(argv)
-    return serve(args.data_dir, linux_observation=args.linux_observation)
+    return serve(args.data_dir, linux_observation=args.linux_observation,
+                 process_observation=args.process_observation, process_pin=args.process_pin)
 
 
 if __name__ == '__main__':

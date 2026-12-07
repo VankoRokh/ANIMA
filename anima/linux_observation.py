@@ -28,11 +28,16 @@ RAM = Sensor("ram", "linux.proc.meminfo", "ram.available_bytes", 64 * 1024**2)
 SENSORS = (CPU, RAM)
 
 
-def observation_core(root):
+def observation_registrations():
     sources = {s.source: SourceRegistration(s.source, f"anima.linux.{s.code}.v1",
                ("state.property", "sensor.unavailable")) for s in SENSORS}
     rules = {(SUBJECT, s.predicate): PropertyRule(SUBJECT, s.predicate, "integer",
              DOMAIN, (s.source,), 150000) for s in SENSORS}
+    return sources, rules
+
+
+def observation_core(root):
+    sources, rules = observation_registrations()
     return build_core(root, sources=sources, properties=rules, goal_actions={},
                       enable_event_retrieval=True)
 
