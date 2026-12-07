@@ -253,3 +253,5 @@ snapshot: "полный SHA проверенного commit"
 ## F1.4.1 — service lifecycle
 
 [Канонический отчёт](ANIMA-F1.4-Service-Lifecycle-Report-RU.md) — **F1.4.1_PARTIAL_AWAITING_OWNER_RUNS**, exact implementation36e2a7a,127PASS targeted и3926collected IDs (3869baseline+57new). [Протокол](ANIMA-F1.4-Verification-Plan-RU.md) утверждён отдельным заданием;145immutable plans (143qualification/R-08/full regression) ещё NOT_RUN. Предыдущий раздел F1.4.0 отражает подготовку до разрешения реализации.
+
+[A1.1-R1 — диагностика задержки команд](ANIMA-A1.1-R1-Resource-Diagnostics-Report-RU.md). Офлайн-анализ завершён, причина относительного превышения UNKNOWN, исходный FAIL сохраняется.
