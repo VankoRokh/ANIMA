@@ -247,10 +247,12 @@ class ServiceLoop:
     """Stage-specific cooperative policy; owns no storage and creates no work."""
     def __init__(self, session, control, emit, *, clock=time.monotonic,
                  cpu=time.process_time, resource_check=lambda: None,
-                 observer=None):
+                 observer=None, observations=None):
         self.session, self.runtime = session, session.core.runtime
         self.control, self.emit, self.clock = control, emit, clock
         self.resource_check, self.observer = resource_check, observer
+        self.observations = observations
+        self.phase_costs = {}
         self.cpu = BackgroundCpuWindow(clock, cpu)
         self.epoch_cpu_started = cpu()
         self.command_cpu_total = 0.0
@@ -271,7 +273,7 @@ class ServiceLoop:
                           commands_seconds=self.command_cpu_total,
                           epoch_self_seconds=epoch, process_self_seconds=sample,
                           other_epoch_seconds=max(0.0, epoch-self.cpu.total-self.command_cpu_total))
-        return dict(schema=PROTOCOL, phase=self.phase,
+        result = dict(schema=PROTOCOL, phase=self.phase,
                     runtime=self.runtime.service_status(), counters=dict(self.counters),
                     max_turn_seconds=self.max_turn_seconds,
                     input_peak_bytes=self.control.peak_buffer,
@@ -279,12 +281,18 @@ class ServiceLoop:
                     cpu_window_seconds=self.cpu.used,
                     cpu_max_overshoot_seconds=self.cpu.max_overshoot)
 
+        if self.observations is not None:
+            result["linux_observation"] = dict(counts=dict(self.observations.counts),
+                uncertain=self.observations.uncertain,
+                phases={name: dict(values) for name, values in self.phase_costs.items()})
+        return result
+
     def allowed(self):
         self.resource_check()
         return self.cpu.allowed()
 
     @contextmanager
-    def background_unit(self):
+    def background_unit(self, phase="delivery", sensor=None):
         started, cpu_start = self.clock(), self.cpu.cpu()
         try:
             yield
@@ -292,7 +300,13 @@ class ServiceLoop:
             cost = max(0.0, self.cpu.cpu() - cpu_start)
             finished = self.clock()
             self.cpu.charge(cost, finished)
-            self.mark('background_unit', started=started, finished=finished,
+            if self.observations is not None:
+                values = self.phase_costs.setdefault(phase, dict(calls=0, cpu_s=0., wall_s=0.))
+                values["calls"] += 1
+                values["cpu_s"] += cost
+                values["wall_s"] += finished-started
+            detail = dict(phase=phase, sensor=sensor) if self.observations is not None else {}
+            self.mark('observation_phase' if sensor else 'background_unit', **detail, started=started, finished=finished,
                       cpu_seconds=cost, used_seconds=self.cpu.used,
                       window_started=self.cpu.started)
 
@@ -300,13 +314,18 @@ class ServiceLoop:
         self.phase = 'RUNNING'
         self.mark('ready')
         self.emit(dict(op='ready', ok=True, result=self.status()))
+        if self.observations is not None:
+            self.observations.start()
         while self.control.stop_reason is None:
             self.resource_check()
             self.cpu.allowed()
             # Read at most one control frame BEFORE admitting due background
             # work. A ready stop must not sit behind another service turn.
             self.phase = 'WAITING'
-            request = self.control.read(min(.25, max(0.0, self.next_service-self.clock())))
+            deadline = self.next_service
+            if self.observations is not None:
+                deadline = min(deadline, self.observations.due)
+            request = self.control.read(min(.25, max(0.0, deadline-self.clock())))
             self.phase = 'RUNNING'
             if self.control.stop_reason is not None:
                 break
@@ -358,12 +377,17 @@ class ServiceLoop:
                     self.next_service = self.clock() + delay
                 else:
                     self.next_service = max(now + .001, self.cpu.next_window())
+            if self.observations is not None and self.control.stop_reason is None:
+                observation_deadline = self.clock() + .1
+                self.observations.poll(
+                    lambda: self.control.stop_reason is None and self.clock() < observation_deadline
+                    and self.allowed(), self.background_unit)
         self.phase = 'STOPPING'
         self.mark('stop_safe', reason=self.control.stop_reason,
                   requested_at=self.control.requested_at)
 
 
-def serve(root, *, instream=None, outstream=None, core_factory=None, observer=None):
+def serve(root, *, instream=None, outstream=None, core_factory=None, observer=None, linux_observation=False):
     """Opt-in service composition; factory/observer are trusted diagnostic hooks."""
     root = Path(root)
     instream = sys.stdin if instream is None else instream
@@ -389,6 +413,11 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
             guard = ResourceCheck(data_dir)
             guard()
             _release_configuration(data_dir, False)
+            if linux_observation:
+                from anima.linux_observation import LinuxObservation, observation_core
+                if core_factory is not None:
+                    raise ServiceFailure("INCOMPATIBLE_CORE_FACTORY")
+                core_factory = observation_core
             core = core_factory(data_dir) if core_factory is not None else _make_core(data_dir, False)[0]
             runtime = core.runtime
             if any(x is not None for x in (runtime.sleep_runtime, runtime.core_execution,
@@ -397,7 +426,9 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
             session = _make_session(core)
             runtime.wake()
             mark('startup_end')
-            loop = ServiceLoop(session, control, output, resource_check=guard, observer=observer)
+            observations = LinuxObservation(core.core_events.ingress) if linux_observation else None
+            loop = ServiceLoop(session, control, output, resource_check=guard, observer=observer,
+                               observations=observations)
             loop.run()
             # Only the normal path attempts sleep, exactly once. No finally retry.
             mark('shutdown_start')
@@ -425,7 +456,10 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
             loop.phase = phase
         mark('failure', reason=reason, phase=phase)
         try:
-            output(dict(op='failed', ok=False, phase=phase, reason=reason,
+            extra = {}
+            if loop is not None and loop.observations is not None:
+                extra['uncertain_occurrence'] = loop.observations.uncertain
+            output(dict(op='failed', ok=False, phase=phase, reason=reason, **extra,
                         result=loop.status() if loop else None))
         except Exception:
             pass  # Broken output never triggers another storage operation.
@@ -441,8 +475,9 @@ def serve(root, *, instream=None, outstream=None, core_factory=None, observer=No
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir', type=Path, required=True)
+    parser.add_argument("--linux-observation", action="store_true")
     args = parser.parse_args(argv)
-    return serve(args.data_dir)
+    return serve(args.data_dir, linux_observation=args.linux_observation)
 
 
 if __name__ == '__main__':
