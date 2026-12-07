@@ -255,3 +255,5 @@ snapshot: "полный SHA проверенного commit"
 [Канонический отчёт](ANIMA-F1.4-Service-Lifecycle-Report-RU.md) — **F1.4.1_PARTIAL_AWAITING_OWNER_RUNS**, exact implementation36e2a7a,127PASS targeted и3926collected IDs (3869baseline+57new). [Протокол](ANIMA-F1.4-Verification-Plan-RU.md) утверждён отдельным заданием;145immutable plans (143qualification/R-08/full regression) ещё NOT_RUN. Предыдущий раздел F1.4.0 отражает подготовку до разрешения реализации.
 
 [A1.1-R1 — диагностика задержки команд](ANIMA-A1.1-R1-Resource-Diagnostics-Report-RU.md). Офлайн-анализ завершён, причина относительного превышения UNKNOWN, исходный FAIL сохраняется.
+
+[A1.2.1-D1 — диагностика ресурсной деградации](ANIMA-A1.2.1-D1-Resource-Diagnostics-Report-RU.md). A1.2.1_D1_READY_FOR_OWNER_REVIEW; P-10 FAIL сохранён, физический диагностический проект ожидает решения владельца.
