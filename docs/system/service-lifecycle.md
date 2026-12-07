@@ -14,6 +14,16 @@
 
 Реализовано как **явный opt-in**, implementation `36e2a7aea390d2cd9677b1b2574256787a725f7f`. Техническая квалификация не завершена: [отчёт F1.4.1](../TESTING/ANIMA-F1.4-Service-Lifecycle-Report-RU.md). Обычные `main`/CLI/`anima.release_v01` сохраняют прежний путь. Это не Standby, не Sleep consolidation и не автономный исполнитель целей.
 
+## Профиль наблюдений Linux
+
+Для локального Linux-хоста доступен явный флаг `--linux-observation`. Запускать на выделенном экземпляре с обычными правилами service lock:
+
+```bash
+.venv/bin/python -B -m anima.service --data-dir /home/vanko/ANIMA-Service-Instances/example-a11 --linux-observation
+```
+
+Сервис опрашивает CPU и доступную RAM каждые пять секунд. В ответах status и stopped поле linux_observation содержит исходы опросов и стоимость чтения, регистрации и доставки. Значения свойств и свежесть доступны через CoreIngress.read_belief. Правила публикации, ограничения ресурса и область подтверждения приведены в [отчёте A1.1](../TESTING/ANIMA-A1.1-Linux-Observation-Report-RU.md).
+
 ## Запуск и control
 
 Из корня репозитория, на отдельном совместимом приватном экземпляре:
