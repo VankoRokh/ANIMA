@@ -1,0 +1,18 @@
+# A1.2.1 · Предлагаемый план реализации
+
+Основание — [проект контракта](../ARCHITECTURE/ANIMA-A1.2-Process-Self-Observation-Contract-RU.md) и [протокол](../TESTING/ANIMA-A1.2-Verification-Plan-RU.md). План требует утверждения владельцем. Реализация не начата.
+
+| Пакет | Проблема и минимальное решение | Зависимости и риски | Проверка |
+| --- | --- | --- | --- |
+| I-01. Pin и парсер | Статическая доверенная привязка максимум двух процессов, bounded stat reader, правильное отделение comm, отбор только разрешённых полей. Сохранять incarnation вместо одного PID | Утвердить новые фиксированные чтения и pin manifest. При неизвестной identity отказ; при несовпадении после reopen ручная привязка | PID reuse, process exit, namespace/mount mismatch, denial, malformed/oversized input, отсутствие приватных полей |
+| I-02. Вычисления | CPU по двум прежним отсчётам, RSS из страниц, state/present с явной доступностью. Сброс CPU на reopen/ошибке | CLK_TCK/PAGESIZE и int64, multicore CPU>100%, недостоверность нулевого чтения. Последний отсчёт на объект | Эталонные fixtures, интервалы 4,5/5,5 с, guest/children, уменьшение counters, discontinuity |
+| I-03. Core composition | Повторное использование SourceRegistration, PropertyRule, CoreIngress и штатных проекций. Отдельные source права процессов и runtime | Максимум 11 новых правил, исключить вторую projection/state DB. Схема Core остаётся прежней | Authority negatives, exact identity/value/time, Belief/Raw/receipt |
+| I-04. Service и бюджеты | Один доверенный opt-in профиль, общий фоновый бюджет с A1.1, finite wait, общий лимит публикаций, bounded last-value state | Нужна небольшая композиция существующего LinuxObservation, текущий служебный интерфейс сохраняется для обычных клиентов. Не передавать обязательные новые аргументы специализированным core_factory | Stop между units, CPU-window transition, fair selection, pending8, командный порядок и старый профиль |
+| I-05. Внутреннее состояние | Использовать Runtime.service_status, ограниченное pending_event_ids(limit=8) и существующие service counters. Три атомарных persisted runtime-свойства | Опрос очереди перед собственным admission, счётчики завершённого предыдущего интервала. Избежать событий на каждый phase/tick и собственной петли телеметрии | Пустая очередь, low/high, NOT_CONFIGURED, failure, stale после остановки, неизменность диагностического retention |
+| I-06. Recovery и qualification | Прежние commit/dispatch/ref гарантии плюс ручной reopen pinned-процесса. Полные испытания после short preflight | Freshness и backlog не дают права drop/ack. Запись с uncertain ID требует прежнего terminal path | Точные ID после cut, SIGKILL на синтетическом экземпляре, отдельный R-08 и regression |
+
+Сначала реализовать чистые парсеры и детерминированные проверки, затем композицию с Core, последними — живой источник и ресурсные измерения. Все измерения на свежих экземплярах, scratch вне Evidence. При отрицательном short preflight сохранить результаты, локализовать фазу и передать решение владельцу. Приёмочные thresholds фиксируются до candidate.
+
+Необходимость нового scheduler, Resource Governor, формата Raw или новой state projection не установлена. Если при реализации окажется, что pin/recovery невозможно сохранить в существующих границах, представить конкретный конфликт владельцу до расширения scope. Для безопасного ограничения первого пакета допускается отдельное решение о self-only профиле. Оно требует собственной явной области и не считается выполнением внешнего наблюдения.
+
+Права на чтение новых фиксированных procfs metadata и локальная конфигурация pin входят в предлагаемое будущее решение. Текущая подготовка не меняет файловые полномочия и не создаёт рабочие настройки.
